@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	corev1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
 	"github.com/yuha0/vigo/internal/samsung"
@@ -146,15 +147,53 @@ func TestSetFavourite(t *testing.T) {
 	if errs[0] != nil || !errors.As(errs[1], &tvErr) || !errors.Is(errs[2], ErrNotFound) {
 		t.Errorf("outcomes = %v", errs)
 	}
+	// Shown as soon as the TV accepts it, before the next listing.
+	if got, _ := e.lib.Get(e.ctx, "tv:SAM-S2702"); !hasTag(got, "tv-category/"+favouritesCategory) {
+		t.Errorf("favourite not mirrored: %v", got.Tags)
+	}
+	_, events, cancel := e.svc.Subscribe()
+	defer cancel()
+	if _, err := e.lib.SetFavourite(e.ctx, []string{"tv:SAM-S2702"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.lib.Get(e.ctx, "tv:SAM-S2702"); hasTag(got, "tv-category/"+favouritesCategory) {
+		t.Error("favourite kept after removal")
+	}
+	waitLibraryChanged(t, events, "tv:SAM-S2702")
+	e.lib.refreshMirror(e.ctx)
+	if got, _ := e.lib.Get(e.ctx, "tv:SAM-S2702"); hasTag(got, "tv-category/"+favouritesCategory) {
+		t.Error("the listing brought the favourite back")
+	}
+}
+
+// A Favourites change made elsewhere, e.g. on the TV, reaches the web UI
+// with the next listing.
+func TestListingAnnouncesCategoryChange(t *testing.T) {
+	e := newEnv(t, "")
+	e.lib.refreshMirror(e.ctx)
+	_, events, cancel := e.svc.Subscribe()
+	defer cancel()
+	if err := e.svc.SetFavourite(e.ctx, "SAM-S2702", true); err != nil {
+		t.Fatal(err)
+	}
 	e.lib.refreshMirror(e.ctx)
 	if got, _ := e.lib.Get(e.ctx, "tv:SAM-S2702"); !hasTag(got, "tv-category/"+favouritesCategory) {
 		t.Errorf("favourite not mirrored: %v", got.Tags)
 	}
-	if _, err := e.lib.SetFavourite(e.ctx, []string{"tv:SAM-S2702"}, false); err != nil {
-		t.Fatal(err)
-	}
-	e.lib.refreshMirror(e.ctx)
-	if got, _ := e.lib.Get(e.ctx, "tv:SAM-S2702"); hasTag(got, "tv-category/"+favouritesCategory) {
-		t.Error("favourite kept after removal")
+	waitLibraryChanged(t, events, "tv:SAM-S2702")
+}
+
+func waitLibraryChanged(t *testing.T, events <-chan *corev1.WatchEventsResponse, id string) {
+	t.Helper()
+	deadline := time.After(3 * time.Second)
+	for {
+		select {
+		case ev := <-events:
+			if slices.Contains(ev.GetLibraryChanged().GetArtworkIds(), id) {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("no LibraryChanged for %s", id)
+		}
 	}
 }

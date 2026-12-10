@@ -172,9 +172,32 @@ func (l *Library) SetFavourite(ctx context.Context, ids []string, favourite bool
 			out[i] = errs.New(ErrInvalid, "%s is not on the TV", id)
 			continue
 		}
-		out[i] = l.o.TV.SetFavourite(ctx, a.TvContentId, favourite)
+		if out[i] = l.o.TV.SetFavourite(ctx, a.TvContentId, favourite); out[i] == nil {
+			l.mirrorFavourite(ctx, a.Id, a.TvContentId, favourite)
+		}
 	}
 	return out, nil
+}
+
+// mirrorFavourite records a change the TV accepted, so the artwork shows it
+// at once; the next listing, which SetFavourite asks for, confirms it.
+func (l *Library) mirrorFavourite(ctx context.Context, id, contentID string, favourite bool) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			UPDATE tv_items SET category_ids = CASE WHEN $2 THEN array_append(array_remove(category_ids, $3), $3)
+				ELSE array_remove(category_ids, $3) END
+			WHERE content_id = $1 AND gone_at IS NULL`, contentID, favourite, favouritesCategory); err != nil {
+			return err
+		}
+		return settle(ctx, tx, []string{id})
+	})
+	if err != nil {
+		l.log.Warn("record a Favourites change", "id", id, "err", err)
+		return
+	}
+	l.changed([]string{id}, nil)
 }
 
 // TVContentChanged implements tv.LibraryHook.

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -40,10 +41,15 @@ func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) erro
 	var changed, sources []string
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
 		present := make([]string, 0, len(arts))
+		var recategorized []string
 		for _, a := range arts {
 			present = append(present, a.ContentId)
-			if err := upsertTVItem(ctx, tx, a); err != nil {
+			moved, err := upsertTVItem(ctx, tx, a)
+			if err != nil {
 				return err
+			}
+			if moved {
+				recategorized = append(recategorized, a.ContentId)
 			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE tv_items SET missing_count = missing_count + 1
@@ -79,6 +85,17 @@ func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) erro
 		if err != nil {
 			return err
 		}
+		// An artwork that joined or left a category, e.g. Favourites changed
+		// on the TV, has new tags: announce it too.
+		rows, err = tx.Query(ctx, `SELECT id FROM artworks WHERE tv_content_id = ANY($1)`, recategorized)
+		if err != nil {
+			return err
+		}
+		moved, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		changed = append(changed, moved...)
 		return settle(ctx, tx, append(onTV, changed...))
 	})
 	if err != nil {
@@ -93,16 +110,27 @@ func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) erro
 	return nil
 }
 
-func upsertTVItem(ctx context.Context, q querier, a *corev1.Artwork) error {
-	_, err := q.Exec(ctx, `
+// upsertTVItem records art as present. It reports whether an item already
+// mirrored is now in other categories.
+func upsertTVItem(ctx context.Context, q querier, a *corev1.Artwork) (bool, error) {
+	// old reads the row as it was before this statement.
+	var moved bool
+	err := q.QueryRow(ctx, `
+		WITH old AS (SELECT category_ids FROM tv_items WHERE content_id = $1 AND gone_at IS NULL)
 		INSERT INTO tv_items (content_id, content_type, category_ids, width, height)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (content_id) DO UPDATE
 		SET content_type = $2, category_ids = $3, width = $4, height = $5,
 			last_seen = now(), missing_count = 0
-		WHERE tv_items.gone_at IS NULL`,
-		a.ContentId, contentTypeName(a.ContentType), a.CategoryIds, a.Width, a.Height)
-	return err
+		WHERE tv_items.gone_at IS NULL
+		RETURNING EXISTS (SELECT 1 FROM old) AND
+			(SELECT ARRAY(SELECT unnest(category_ids) ORDER BY 1) FROM old) IS DISTINCT FROM ARRAY(SELECT unnest($3::text[]) ORDER BY 1)`,
+		a.ContentId, contentTypeName(a.ContentType), a.CategoryIds, a.Width, a.Height).Scan(&moved)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A deleted item is not brought back.
+		return false, nil
+	}
+	return moved, err
 }
 
 // contentDeleted records proof that the TV no longer has contentID.
@@ -202,7 +230,7 @@ func (l *Library) link(ctx context.Context, artworkID string, art *corev1.Artwor
 		if _, err := tx.Exec(ctx, `DELETE FROM artworks WHERE id = $1`, tvArtworkID(art.ContentId)); err != nil {
 			return err
 		}
-		if err := upsertTVItem(ctx, tx, art); err != nil {
+		if _, err := upsertTVItem(ctx, tx, art); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE artworks SET tv_content_id = $2, linked = true, sync_error = '' WHERE id = $1`,
