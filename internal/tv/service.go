@@ -67,6 +67,8 @@ type Options struct {
 	ReconnectMax     time.Duration
 	// ThumbnailRetryInterval spaces retries of a fresh upload's thumbnail.
 	ThumbnailRetryInterval time.Duration
+	// SlideshowTick spaces checks of vigo's slideshow.
+	SlideshowTick time.Duration
 	// Prepare turns an upload into the JPEG sent to the TV; nil is
 	// imageprep.Prepare. Tests substitute a small canvas.
 	Prepare func(io.Reader, imageprep.Fit) ([]byte, error)
@@ -87,6 +89,7 @@ func (o *Options) setDefaults() {
 	def(&o.ReconnectMin, time.Second)
 	def(&o.ReconnectMax, time.Minute)
 	def(&o.ThumbnailRetryInterval, 3*time.Second)
+	def(&o.SlideshowTick, 15*time.Second)
 	if o.Log == nil {
 		o.Log = discardLogger()
 	}
@@ -122,6 +125,7 @@ type Service struct {
 	published     *corev1.Status
 	subs          map[*subscriber]struct{}
 	hook          LibraryHook
+	playlist      Playlist
 	announced     map[string]time.Time
 
 	pairMu     sync.Mutex
@@ -134,6 +138,9 @@ type Service struct {
 	// powerMu serialises the state-dependent power and art-mode commands so
 	// two concurrent ShowArt calls cannot both decide to send KEY_POWER.
 	powerMu sync.Mutex
+	// slideMu serialises changes to the slideshows, so vigo's never runs
+	// alongside the TV's.
+	slideMu sync.Mutex
 
 	refreshGroup singleflight.Group
 	refreshMu    sync.Mutex
@@ -150,16 +157,22 @@ type Service struct {
 
 	reconnect chan struct{}
 	pollNow   chan struct{}
+	slideKick chan struct{}
 }
 
 type state struct {
-	power     corev1.PowerState
-	artMode   corev1.ArtModeState
-	conn      corev1.ConnectionState
-	selected  *corev1.SelectedArt
-	slideshow *corev1.Slideshow
-	device    *corev1.Device
-	warnings  map[string]*corev1.Warning
+	power    corev1.PowerState
+	artMode  corev1.ArtModeState
+	conn     corev1.ConnectionState
+	selected *corev1.SelectedArt
+	// native is the TV's slideshow, nil until read.
+	native *corev1.NativeSlideshow
+	// vigo is the stored vigo slideshow, set once vigoLoaded.
+	vigo       VigoSlideshow
+	vigoLoaded bool
+	vigoCount  int32
+	device     *corev1.Device
+	warnings   map[string]*corev1.Warning
 }
 
 // New returns a standby service. Persisted state is loaded by Run, so a
@@ -179,6 +192,7 @@ func New(opts Options) (*Service, error) {
 		thumbs:    newThumbFetcher(),
 		reconnect: make(chan struct{}, 1),
 		pollNow:   make(chan struct{}, 1),
+		slideKick: make(chan struct{}, 1),
 		st: state{
 			conn:     corev1.ConnectionState_CONNECTION_STATE_STANDBY_REPLICA,
 			device:   &corev1.Device{},
@@ -203,8 +217,13 @@ func (s *Service) load(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("tv: load token: %w", err)
 	}
+	vigo, err := s.store.VigoSlideshow(ctx)
+	if err != nil {
+		return fmt.Errorf("tv: load vigo's slideshow: %w", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.st.vigo, s.st.vigoLoaded = vigo, true
 	s.overrides = overrides
 	s.token = strings.TrimSpace(token)
 	s.cfg = s.opts.Defaults.overlay(overrides)
@@ -243,6 +262,7 @@ func (s *Service) Run(ctx context.Context) error {
 	bg := Background(ctx)
 	wg.Go(func() { s.pollLoop(bg) })
 	wg.Go(func() { s.connLoop(bg) })
+	wg.Go(func() { s.vigoSlideshowLoop(bg) })
 	wg.Wait()
 
 	s.remoteMu.Lock()
@@ -352,7 +372,7 @@ func (s *Service) buildStatusLocked() *corev1.Status {
 	if st.selected != nil {
 		out.SelectedArt = proto.CloneOf(st.selected)
 	}
-	out.Slideshow = cloneSlideshow(st.slideshow)
+	out.Slideshow = slideshowStatus(st)
 	for _, code := range sortedKeys(st.warnings) {
 		out.Warnings = append(out.Warnings, proto.CloneOf(st.warnings[code]))
 	}

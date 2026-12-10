@@ -5,237 +5,255 @@
 package corev1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// AuthServiceName is the fully-qualified name of the AuthService service.
 	AuthServiceName = "vigo.core.v1.AuthService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AuthServiceGetAuthStateProcedure is the fully-qualified name of the AuthService's GetAuthState
-	// RPC.
+	// AuthServiceGetAuthStateProcedure is the procedure name of the AuthService's GetAuthState RPC.
 	AuthServiceGetAuthStateProcedure = "/vigo.core.v1.AuthService/GetAuthState"
-	// AuthServiceSetupPasswordProcedure is the fully-qualified name of the AuthService's SetupPassword
-	// RPC.
+	// AuthServiceSetupPasswordProcedure is the procedure name of the AuthService's SetupPassword RPC.
 	AuthServiceSetupPasswordProcedure = "/vigo.core.v1.AuthService/SetupPassword"
-	// AuthServiceLoginProcedure is the fully-qualified name of the AuthService's Login RPC.
+	// AuthServiceLoginProcedure is the procedure name of the AuthService's Login RPC.
 	AuthServiceLoginProcedure = "/vigo.core.v1.AuthService/Login"
-	// AuthServiceLogoutProcedure is the fully-qualified name of the AuthService's Logout RPC.
+	// AuthServiceLogoutProcedure is the procedure name of the AuthService's Logout RPC.
 	AuthServiceLogoutProcedure = "/vigo.core.v1.AuthService/Logout"
-	// AuthServiceChangePasswordProcedure is the fully-qualified name of the AuthService's
-	// ChangePassword RPC.
+	// AuthServiceChangePasswordProcedure is the procedure name of the AuthService's ChangePassword RPC.
 	AuthServiceChangePasswordProcedure = "/vigo.core.v1.AuthService/ChangePassword"
+)
+
+var (
+	authServiceGetAuthStateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_auth_proto.Services().ByName("AuthService").Methods().ByName("GetAuthState"),
+			Procedure:  AuthServiceGetAuthStateProcedure,
+		}
+	})
+	authServiceSetupPasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_auth_proto.Services().ByName("AuthService").Methods().ByName("SetupPassword"),
+			Procedure:  AuthServiceSetupPasswordProcedure,
+		}
+	})
+	authServiceLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_auth_proto.Services().ByName("AuthService").Methods().ByName("Login"),
+			Procedure:  AuthServiceLoginProcedure,
+		}
+	})
+	authServiceLogoutSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_auth_proto.Services().ByName("AuthService").Methods().ByName("Logout"),
+			Procedure:  AuthServiceLogoutProcedure,
+		}
+	})
+	authServiceChangePasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_auth_proto.Services().ByName("AuthService").Methods().ByName("ChangePassword"),
+			Procedure:  AuthServiceChangePasswordProcedure,
+		}
+	})
 )
 
 // AuthServiceClient is a client for the vigo.core.v1.AuthService service.
 type AuthServiceClient interface {
 	// Callable without a session.
-	GetAuthState(context.Context, *connect.Request[v1.GetAuthStateRequest]) (*connect.Response[v1.GetAuthStateResponse], error)
+	GetAuthState(context.Context, *v1.GetAuthStateRequest) (*v1.GetAuthStateResponse, error)
 	// Sets the first password and starts a session. Callable without a session,
 	// and only while no password is set; afterwards it fails with
 	// failed_precondition.
-	SetupPassword(context.Context, *connect.Request[v1.SetupPasswordRequest]) (*connect.Response[v1.SetupPasswordResponse], error)
+	SetupPassword(context.Context, *v1.SetupPasswordRequest) (*v1.SetupPasswordResponse, error)
 	// Starts a session. Callable without a session. Wrong passwords and rate
 	// limiting both fail with unauthenticated or resource_exhausted, without
 	// saying which part was wrong.
-	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	Login(context.Context, *v1.LoginRequest) (*v1.LoginResponse, error)
 	// Ends the current session.
-	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
+	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	// Requires the current password. Ends every other session.
-	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
+	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
 }
 
-// NewAuthServiceClient constructs a client for the vigo.core.v1.AuthService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) AuthServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	authServiceMethods := v1.File_vigo_core_v1_auth_proto.Services().ByName("AuthService").Methods()
-	return &authServiceClient{
-		getAuthState: connect.NewClient[v1.GetAuthStateRequest, v1.GetAuthStateResponse](
-			httpClient,
-			baseURL+AuthServiceGetAuthStateProcedure,
-			connect.WithSchema(authServiceMethods.ByName("GetAuthState")),
-			connect.WithClientOptions(opts...),
-		),
-		setupPassword: connect.NewClient[v1.SetupPasswordRequest, v1.SetupPasswordResponse](
-			httpClient,
-			baseURL+AuthServiceSetupPasswordProcedure,
-			connect.WithSchema(authServiceMethods.ByName("SetupPassword")),
-			connect.WithClientOptions(opts...),
-		),
-		login: connect.NewClient[v1.LoginRequest, v1.LoginResponse](
-			httpClient,
-			baseURL+AuthServiceLoginProcedure,
-			connect.WithSchema(authServiceMethods.ByName("Login")),
-			connect.WithClientOptions(opts...),
-		),
-		logout: connect.NewClient[v1.LogoutRequest, v1.LogoutResponse](
-			httpClient,
-			baseURL+AuthServiceLogoutProcedure,
-			connect.WithSchema(authServiceMethods.ByName("Logout")),
-			connect.WithClientOptions(opts...),
-		),
-		changePassword: connect.NewClient[v1.ChangePasswordRequest, v1.ChangePasswordResponse](
-			httpClient,
-			baseURL+AuthServiceChangePasswordProcedure,
-			connect.WithSchema(authServiceMethods.ByName("ChangePassword")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// authServiceClient implements AuthServiceClient.
-type authServiceClient struct {
-	getAuthState   *connect.Client[v1.GetAuthStateRequest, v1.GetAuthStateResponse]
-	setupPassword  *connect.Client[v1.SetupPasswordRequest, v1.SetupPasswordResponse]
-	login          *connect.Client[v1.LoginRequest, v1.LoginResponse]
-	logout         *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
-	changePassword *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
-}
-
-// GetAuthState calls vigo.core.v1.AuthService.GetAuthState.
-func (c *authServiceClient) GetAuthState(ctx context.Context, req *connect.Request[v1.GetAuthStateRequest]) (*connect.Response[v1.GetAuthStateResponse], error) {
-	return c.getAuthState.CallUnary(ctx, req)
-}
-
-// SetupPassword calls vigo.core.v1.AuthService.SetupPassword.
-func (c *authServiceClient) SetupPassword(ctx context.Context, req *connect.Request[v1.SetupPasswordRequest]) (*connect.Response[v1.SetupPasswordResponse], error) {
-	return c.setupPassword.CallUnary(ctx, req)
-}
-
-// Login calls vigo.core.v1.AuthService.Login.
-func (c *authServiceClient) Login(ctx context.Context, req *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
-	return c.login.CallUnary(ctx, req)
-}
-
-// Logout calls vigo.core.v1.AuthService.Logout.
-func (c *authServiceClient) Logout(ctx context.Context, req *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error) {
-	return c.logout.CallUnary(ctx, req)
-}
-
-// ChangePassword calls vigo.core.v1.AuthService.ChangePassword.
-func (c *authServiceClient) ChangePassword(ctx context.Context, req *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error) {
-	return c.changePassword.CallUnary(ctx, req)
+// NewAuthServiceClient constructs a client for the vigo.core.v1.AuthService service. Multiple
+// service clients may share a single connect.Client.
+func NewAuthServiceClient(client *connect.Client) AuthServiceClient {
+	return &authServiceClient{client: client}
 }
 
 // AuthServiceHandler is an implementation of the vigo.core.v1.AuthService service.
 type AuthServiceHandler interface {
 	// Callable without a session.
-	GetAuthState(context.Context, *connect.Request[v1.GetAuthStateRequest]) (*connect.Response[v1.GetAuthStateResponse], error)
+	GetAuthState(context.Context, *v1.GetAuthStateRequest) (*v1.GetAuthStateResponse, error)
 	// Sets the first password and starts a session. Callable without a session,
 	// and only while no password is set; afterwards it fails with
 	// failed_precondition.
-	SetupPassword(context.Context, *connect.Request[v1.SetupPasswordRequest]) (*connect.Response[v1.SetupPasswordResponse], error)
+	SetupPassword(context.Context, *v1.SetupPasswordRequest) (*v1.SetupPasswordResponse, error)
 	// Starts a session. Callable without a session. Wrong passwords and rate
 	// limiting both fail with unauthenticated or resource_exhausted, without
 	// saying which part was wrong.
-	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	Login(context.Context, *v1.LoginRequest) (*v1.LoginResponse, error)
 	// Ends the current session.
-	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
+	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	// Requires the current password. Ends every other session.
-	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
+	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
 }
 
-// NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
-// on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	authServiceMethods := v1.File_vigo_core_v1_auth_proto.Services().ByName("AuthService").Methods()
-	authServiceGetAuthStateHandler := connect.NewUnaryHandler(
-		AuthServiceGetAuthStateProcedure,
-		svc.GetAuthState,
-		connect.WithSchema(authServiceMethods.ByName("GetAuthState")),
-		connect.WithHandlerOptions(opts...),
+// RegisterAuthServiceHandler registers svc as the vigo.core.v1.AuthService implementation on
+// server.
+func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) {
+	adapter := authServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: authServiceGetAuthStateSpec(), Handler: adapter.getAuthState},
+		connect.Method{Spec: authServiceSetupPasswordSpec(), Handler: adapter.setupPassword},
+		connect.Method{Spec: authServiceLoginSpec(), Handler: adapter.login},
+		connect.Method{Spec: authServiceLogoutSpec(), Handler: adapter.logout},
+		connect.Method{Spec: authServiceChangePasswordSpec(), Handler: adapter.changePassword},
 	)
-	authServiceSetupPasswordHandler := connect.NewUnaryHandler(
-		AuthServiceSetupPasswordProcedure,
-		svc.SetupPassword,
-		connect.WithSchema(authServiceMethods.ByName("SetupPassword")),
-		connect.WithHandlerOptions(opts...),
-	)
-	authServiceLoginHandler := connect.NewUnaryHandler(
-		AuthServiceLoginProcedure,
-		svc.Login,
-		connect.WithSchema(authServiceMethods.ByName("Login")),
-		connect.WithHandlerOptions(opts...),
-	)
-	authServiceLogoutHandler := connect.NewUnaryHandler(
-		AuthServiceLogoutProcedure,
-		svc.Logout,
-		connect.WithSchema(authServiceMethods.ByName("Logout")),
-		connect.WithHandlerOptions(opts...),
-	)
-	authServiceChangePasswordHandler := connect.NewUnaryHandler(
-		AuthServiceChangePasswordProcedure,
-		svc.ChangePassword,
-		connect.WithSchema(authServiceMethods.ByName("ChangePassword")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/vigo.core.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case AuthServiceGetAuthStateProcedure:
-			authServiceGetAuthStateHandler.ServeHTTP(w, r)
-		case AuthServiceSetupPasswordProcedure:
-			authServiceSetupPasswordHandler.ServeHTTP(w, r)
-		case AuthServiceLoginProcedure:
-			authServiceLoginHandler.ServeHTTP(w, r)
-		case AuthServiceLogoutProcedure:
-			authServiceLogoutHandler.ServeHTTP(w, r)
-		case AuthServiceChangePasswordProcedure:
-			authServiceChangePasswordHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedAuthServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAuthServiceHandler struct{}
 
-func (UnimplementedAuthServiceHandler) GetAuthState(context.Context, *connect.Request[v1.GetAuthStateRequest]) (*connect.Response[v1.GetAuthStateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.AuthService.GetAuthState is not implemented"))
+func (UnimplementedAuthServiceHandler) GetAuthState(context.Context, *v1.GetAuthStateRequest) (*v1.GetAuthStateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.AuthService.GetAuthState is not implemented")
 }
 
-func (UnimplementedAuthServiceHandler) SetupPassword(context.Context, *connect.Request[v1.SetupPasswordRequest]) (*connect.Response[v1.SetupPasswordResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.AuthService.SetupPassword is not implemented"))
+func (UnimplementedAuthServiceHandler) SetupPassword(context.Context, *v1.SetupPasswordRequest) (*v1.SetupPasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.AuthService.SetupPassword is not implemented")
 }
 
-func (UnimplementedAuthServiceHandler) Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.AuthService.Login is not implemented"))
+func (UnimplementedAuthServiceHandler) Login(context.Context, *v1.LoginRequest) (*v1.LoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.AuthService.Login is not implemented")
 }
 
-func (UnimplementedAuthServiceHandler) Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.AuthService.Logout is not implemented"))
+func (UnimplementedAuthServiceHandler) Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.AuthService.Logout is not implemented")
 }
 
-func (UnimplementedAuthServiceHandler) ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.AuthService.ChangePassword is not implemented"))
+func (UnimplementedAuthServiceHandler) ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.AuthService.ChangePassword is not implemented")
+}
+
+type authServiceClient struct {
+	client *connect.Client
+}
+
+func (c *authServiceClient) GetAuthState(ctx context.Context, req *v1.GetAuthStateRequest) (*v1.GetAuthStateResponse, error) {
+	var res v1.GetAuthStateResponse
+	if err := c.client.CallUnary(ctx, authServiceGetAuthStateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) SetupPassword(ctx context.Context, req *v1.SetupPasswordRequest) (*v1.SetupPasswordResponse, error) {
+	var res v1.SetupPasswordResponse
+	if err := c.client.CallUnary(ctx, authServiceSetupPasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) Login(ctx context.Context, req *v1.LoginRequest) (*v1.LoginResponse, error) {
+	var res v1.LoginResponse
+	if err := c.client.CallUnary(ctx, authServiceLoginSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) Logout(ctx context.Context, req *v1.LogoutRequest) (*v1.LogoutResponse, error) {
+	var res v1.LogoutResponse
+	if err := c.client.CallUnary(ctx, authServiceLogoutSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) ChangePassword(ctx context.Context, req *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error) {
+	var res v1.ChangePasswordResponse
+	if err := c.client.CallUnary(ctx, authServiceChangePasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type authServiceHandler struct{ svc AuthServiceHandler }
+
+func (h authServiceHandler) getAuthState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAuthStateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAuthState(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) setupPassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetupPasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetupPassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) login(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Login(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) logout(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LogoutRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Logout(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) changePassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChangePasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChangePassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

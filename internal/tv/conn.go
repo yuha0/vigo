@@ -176,6 +176,10 @@ func (s *Service) handleEvent(ctx context.Context, conn samsung.ArtConn, ev sams
 	case "slideshow_changed":
 		// Sent for changes made on the TV, not over the API.
 		s.refreshSlideshow(ctx, conn)
+	case "favorite_changed":
+		if h := s.libraryHook(); h != nil {
+			h.TVContentChanged()
+		}
 	case "image_added":
 		id := str("content_id")
 		if id == "" {

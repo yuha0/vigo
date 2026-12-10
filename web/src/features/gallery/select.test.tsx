@@ -164,3 +164,23 @@ describe("Gallery select mode", () => {
     expect(within(await screen.findByRole("dialog", { name: "vik-beach.jpg" })).queryByRole("button", { name: "Refresh thumbnail" })).not.toBeInTheDocument();
   });
 });
+
+describe("Gallery select mode: slideshows", () => {
+  it("adds the selection to vigo's slideshow, then removes it", async () => {
+    const { user, backend } = await gallery("/gallery");
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(box("vik-beach.jpg"));
+    await user.click(box("aurora.jpg"));
+    // Uploads can't be Favourites.
+    expect(within(bar()).getByRole("button", { name: "Add to Favourites" })).toBeDisabled();
+
+    await user.click(within(bar()).getByRole("button", { name: /^Add to vigo slideshow/ }));
+    await waitFor(() => expect(backend.tv.status.slideshow?.vigo?.artworkCount).toBe(2));
+    expect(await screen.findByText("Added to vigo slideshow: 2 artworks")).toBeInTheDocument();
+    await waitFor(() => expect(within(bar()).getByRole("button", { name: /^Remove from vigo slideshow/ })).toBeEnabled());
+
+    await user.click(within(bar()).getByRole("button", { name: /^Remove from vigo slideshow/ }));
+    await waitFor(() => expect(backend.tv.status.slideshow?.vigo?.artworkCount).toBe(0));
+    expect(idOf(backend, "vik-beach.jpg")).toBeTruthy();
+  });
+});

@@ -56,6 +56,26 @@ service LibraryService {
   // artwork id; the reconciler replaces the TV copy.
   rpc CropArtwork(CropArtworkRequest) returns (CropArtworkResponse);
 
+  // Adds artworks to vigo's slideshow, at the end, or removes them. Members
+  // carry the system tag slideshow/vigo.
+  rpc SetVigoSlideshowMembership(SetVigoSlideshowMembershipRequest) returns (SetVigoSlideshowMembershipResponse);
+
+  // vigo slideshow's artworks in play order, including those not on the TV
+  // yet, which it skips until they are.
+  rpc ListVigoSlideshow(ListVigoSlideshowRequest) returns (ListVigoSlideshowResponse);
+
+  // Replaces vigo slideshow's artworks and their order in one step: ids
+  // become positions 1..n and every other artwork leaves it. expected_ids
+  // are the artworks, in order, the caller started from; if the slideshow
+  // has changed since, nothing is saved and the call fails with aborted.
+  rpc SaveVigoSlideshow(SaveVigoSlideshowRequest) returns (SaveVigoSlideshowResponse);
+
+  // Adds artworks to the TV's Favourites (tag tv-category/MY-C0004), which
+  // the native slideshow can play, or removes them. The TV decides: it takes
+  // Art Store artworks and refuses uploads, which then fail with
+  // failed_precondition in their result.
+  rpc SetFavourite(SetFavouriteRequest) returns (SetFavouriteResponse);
+
   rpc ListSources(ListSourcesRequest) returns (ListSourcesResponse);
 
   // Starts a reconciliation of one source now instead of at the next
@@ -115,6 +135,8 @@ message LibraryArtwork {
   // Set when sync_state is ERROR.
   string sync_error = 10;
   google.protobuf.Timestamp updated_at = 11;
+  // Position in vigo slideshow, 1 first; 0 is not in it.
+  int32 vigo_slideshow_position = 12;
 }
 
 message ListArtworksRequest {
@@ -244,6 +266,40 @@ message DeleteArtworksRequest {
 }
 
 message DeleteArtworksResponse {
+  repeated ItemResult results = 1;
+}
+
+message SetVigoSlideshowMembershipRequest {
+  repeated string ids = 1;
+  // True adds, false removes.
+  bool included = 2;
+}
+
+message SetVigoSlideshowMembershipResponse {
+  repeated ItemResult results = 1;
+}
+
+message ListVigoSlideshowRequest {}
+
+message ListVigoSlideshowResponse {
+  repeated LibraryArtwork artworks = 1;
+}
+
+message SaveVigoSlideshowRequest {
+  repeated string ids = 1;
+  repeated string expected_ids = 2;
+}
+
+message SaveVigoSlideshowResponse {
+  repeated LibraryArtwork artworks = 1;
+}
+
+message SetFavouriteRequest {
+  repeated string ids = 1;
+  bool favourite = 2;
+}
+
+message SetFavouriteResponse {
   repeated ItemResult results = 1;
 }
 

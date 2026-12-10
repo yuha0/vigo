@@ -286,6 +286,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) error {
 		return err
 	}
 	svc.SetLibraryHook(lib)
+	svc.SetPlaylist(lib)
 	for _, s := range sources.All() {
 		log.Info("art source", "source", s.ID(), "kind", s.Kind(), "display", s.Display(),
 			"writable", source.CanWrite(s), "editable", source.CanEdit(s))

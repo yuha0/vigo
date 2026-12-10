@@ -430,6 +430,15 @@ func (a *artConn) SetSlideshowStatus(ctx context.Context, s Slideshow) error {
 	return err
 }
 
+func (a *artConn) ChangeFavorite(ctx context.Context, contentID string, on bool) error {
+	status := "off"
+	if on {
+		status = "on"
+	}
+	_, err := a.request(ctx, map[string]any{"request": "change_favorite", "content_id": contentID, "status": status})
+	return err
+}
+
 func (a *artConn) DeleteImages(ctx context.Context, contentIDs []string) ([]string, error) {
 	list := make([]map[string]string, len(contentIDs))
 	for i, id := range contentIDs {

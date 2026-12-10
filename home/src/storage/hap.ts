@@ -5,7 +5,7 @@ import type { StateStore } from "./state";
 
 /**
  * The storage HAP-NodeJS persists pairings and identifiers into, backed by vigo-core.
- * HAP-NodeJS 2.2.3 only calls getItem, setItemSync and removeItemSync on HAPStorage.storage(),
+ * HAP-NodeJS 2.3.1 only calls getItem, setItemSync and removeItemSync on HAPStorage.storage(),
  * with JSON-serialisable values, and expects reads of what it just wrote to be immediate.
  */
 export class HapStorage {
@@ -54,7 +54,7 @@ interface HapStorageInternals {
 /**
  * Makes HAP-NodeJS use `storage` instead of its file store. HAPStorage has no public hook for
  * this, so it sets the private `HAPStorage.INSTANCE.localStore`, which `storage()` returns once
- * set. Must run before any HAP object reads or writes storage. hap-nodejs is pinned to 2.2.3, and
+ * set. Must run before any HAP object reads or writes storage. hap-nodejs is pinned to 2.3.1, and
  * storage/hap-internals.test.ts fails if these internals change.
  */
 export function installHapStorage(storage: HapStorage): void {

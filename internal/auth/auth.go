@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
@@ -110,13 +110,13 @@ func New(o Options) *Service {
 }
 
 var (
-	errWrongPassword = connect.NewError(connect.CodeUnauthenticated, errors.New("Wrong password."))
-	errRateLimited   = connect.NewError(connect.CodeResourceExhausted, errors.New("Too many attempts. Wait a minute and try again."))
-	errNoSession     = connect.NewError(connect.CodeUnauthenticated, errors.New("Sign in to continue."))
+	errWrongPassword = connect.NewError(connect.CodeUnauthenticated, "Wrong password.")
+	errRateLimited   = connect.NewError(connect.CodeResourceExhausted, "Too many attempts. Wait a minute and try again.")
+	errNoSession     = connect.NewError(connect.CodeUnauthenticated, "Sign in to continue.")
 )
 
 func internal(err error) error {
-	return connect.NewError(connect.CodeUnavailable, errors.New("The database is unavailable; try again shortly."))
+	return connect.NewError(connect.CodeUnavailable, "The database is unavailable; try again shortly.")
 }
 
 // hash and verify run in a bounded number of slots.
@@ -154,8 +154,11 @@ func cookie(token string, expires time.Time) *http.Cookie {
 	return c
 }
 
-func tokenFrom(h http.Header) string {
-	r := http.Request{Header: h}
+// headers is what both net/http and Connect headers offer.
+type headers interface{ Values(key string) []string }
+
+func tokenFrom(h headers) string {
+	r := http.Request{Header: http.Header{"Cookie": h.Values("Cookie")}}
 	c, err := r.Cookie(CookieName)
 	if err != nil {
 		return ""
@@ -220,7 +223,7 @@ func (s *Service) passwordHash(ctx context.Context) (string, bool, error) {
 // clientAddr is the client's address: the connection's, or the last
 // untrusted hop of X-Forwarded-For when the connection comes from a trusted
 // proxy.
-func (s *Service) clientAddr(remote string, h http.Header) string {
+func (s *Service) clientAddr(remote string, h headers) string {
 	host, _, err := net.SplitHostPort(remote)
 	if err != nil {
 		host = remote
@@ -256,37 +259,39 @@ func (s *Service) trusted(a netip.Addr) bool {
 	return false
 }
 
-func (s *Service) GetAuthState(ctx context.Context, req *connect.Request[corev1.GetAuthStateRequest]) (*connect.Response[corev1.GetAuthStateResponse], error) {
+func (s *Service) GetAuthState(ctx context.Context, req *corev1.GetAuthStateRequest) (*corev1.GetAuthStateResponse, error) {
+	info, _ := connect.CallInfoForServerContext(ctx)
 	_, set, err := s.passwordHash(ctx)
 	if err != nil {
 		return nil, internal(err)
 	}
-	ok, err := s.Valid(ctx, tokenFrom(req.Header()))
+	ok, err := s.Valid(ctx, tokenFrom(info.RequestHeader()))
 	if err != nil {
 		return nil, internal(err)
 	}
-	return connect.NewResponse(&corev1.GetAuthStateResponse{
+	return &corev1.GetAuthStateResponse{
 		PasswordSet:       set,
 		Authenticated:     set && ok,
 		MinPasswordLength: MinPasswordLength,
-	}), nil
+	}, nil
 }
 
-func (s *Service) SetupPassword(ctx context.Context, req *connect.Request[corev1.SetupPasswordRequest]) (*connect.Response[corev1.SetupPasswordResponse], error) {
-	if !s.limit.allow(s.clientAddr(req.Peer().Addr, req.Header())) {
+func (s *Service) SetupPassword(ctx context.Context, req *corev1.SetupPasswordRequest) (*corev1.SetupPasswordResponse, error) {
+	info, _ := connect.CallInfoForServerContext(ctx)
+	if !s.limit.allow(s.clientAddr(info.PeerAddr, info.RequestHeader())) {
 		return nil, errRateLimited
 	}
-	if err := checkPassword(req.Msg.Password); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	if err := checkPassword(req.Password); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 	if _, set, err := s.passwordHash(ctx); err != nil {
 		return nil, internal(err)
 	} else if set {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("A password is already set; sign in instead."))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "A password is already set; sign in instead.")
 	}
 	var phc string
 	var herr error
-	if err := s.work(ctx, func() { phc, herr = hashPassword(req.Msg.Password, s.params) }); err != nil {
+	if err := s.work(ctx, func() { phc, herr = hashPassword(req.Password, s.params) }); err != nil {
 		return nil, err
 	}
 	if herr != nil {
@@ -307,14 +312,14 @@ func (s *Service) SetupPassword(ctx context.Context, req *connect.Request[corev1
 		return err
 	})
 	if errors.Is(err, errAlreadySet) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("A password is already set; sign in instead."))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "A password is already set; sign in instead.")
 	}
 	if err != nil {
 		return nil, internal(err)
 	}
 	s.log.Info("web password set")
-	resp := connect.NewResponse(&corev1.SetupPasswordResponse{})
-	resp.Header().Add("Set-Cookie", c.String())
+	resp := &corev1.SetupPasswordResponse{}
+	info.ResponseHeader().Add("Set-Cookie", c.String())
 	return resp, nil
 }
 
@@ -341,18 +346,19 @@ func (s *Service) checkCurrent(ctx context.Context, password string) (bool, erro
 	return ok, nil
 }
 
-func (s *Service) Login(ctx context.Context, req *connect.Request[corev1.LoginRequest]) (*connect.Response[corev1.LoginResponse], error) {
-	if !s.limit.allow(s.clientAddr(req.Peer().Addr, req.Header())) {
+func (s *Service) Login(ctx context.Context, req *corev1.LoginRequest) (*corev1.LoginResponse, error) {
+	info, _ := connect.CallInfoForServerContext(ctx)
+	if !s.limit.allow(s.clientAddr(info.PeerAddr, info.RequestHeader())) {
 		s.logins.WithLabelValues("rate_limited").Inc()
 		return nil, errRateLimited
 	}
-	ok, err := s.checkCurrent(ctx, req.Msg.Password)
+	ok, err := s.checkCurrent(ctx, req.Password)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		s.logins.WithLabelValues("wrong_password").Inc()
-		s.log.Warn("failed sign-in", "client", s.clientAddr(req.Peer().Addr, req.Header()))
+		s.log.Warn("failed sign-in", "client", s.clientAddr(info.PeerAddr, info.RequestHeader()))
 		return nil, errWrongPassword
 	}
 	c, err := s.createSession(ctx, nil)
@@ -363,51 +369,53 @@ func (s *Service) Login(ctx context.Context, req *connect.Request[corev1.LoginRe
 		s.log.Warn("delete expired sessions", "err", err)
 	}
 	s.logins.WithLabelValues("ok").Inc()
-	resp := connect.NewResponse(&corev1.LoginResponse{})
-	resp.Header().Add("Set-Cookie", c.String())
+	resp := &corev1.LoginResponse{}
+	info.ResponseHeader().Add("Set-Cookie", c.String())
 	return resp, nil
 }
 
-func (s *Service) Logout(ctx context.Context, req *connect.Request[corev1.LogoutRequest]) (*connect.Response[corev1.LogoutResponse], error) {
-	token := tokenFrom(req.Header())
+func (s *Service) Logout(ctx context.Context, req *corev1.LogoutRequest) (*corev1.LogoutResponse, error) {
+	info, _ := connect.CallInfoForServerContext(ctx)
+	token := tokenFrom(info.RequestHeader())
 	if ok, err := s.Valid(ctx, token); err != nil {
 		return nil, internal(err)
 	} else if !ok {
-		e := connect.NewError(connect.CodeUnauthenticated, errNoSession.Unwrap())
-		e.Meta().Add("Set-Cookie", cookie("", time.Time{}).String())
-		return nil, e
+		// Response headers go out with an error too, so the stale cookie is cleared.
+		info.ResponseHeader().Add("Set-Cookie", cookie("", time.Time{}).String())
+		return nil, errNoSession
 	}
 	if _, err := s.pool.Exec(ctx, `DELETE FROM web_sessions WHERE token_hash = $1`, hashToken(token)); err != nil {
 		return nil, internal(err)
 	}
-	resp := connect.NewResponse(&corev1.LogoutResponse{})
-	resp.Header().Add("Set-Cookie", cookie("", time.Time{}).String())
+	resp := &corev1.LogoutResponse{}
+	info.ResponseHeader().Add("Set-Cookie", cookie("", time.Time{}).String())
 	return resp, nil
 }
 
-func (s *Service) ChangePassword(ctx context.Context, req *connect.Request[corev1.ChangePasswordRequest]) (*connect.Response[corev1.ChangePasswordResponse], error) {
-	token := tokenFrom(req.Header())
+func (s *Service) ChangePassword(ctx context.Context, req *corev1.ChangePasswordRequest) (*corev1.ChangePasswordResponse, error) {
+	info, _ := connect.CallInfoForServerContext(ctx)
+	token := tokenFrom(info.RequestHeader())
 	if ok, err := s.Valid(ctx, token); err != nil {
 		return nil, internal(err)
 	} else if !ok {
 		return nil, errNoSession
 	}
-	if !s.limit.allow(s.clientAddr(req.Peer().Addr, req.Header())) {
+	if !s.limit.allow(s.clientAddr(info.PeerAddr, info.RequestHeader())) {
 		return nil, errRateLimited
 	}
-	if err := checkPassword(req.Msg.NewPassword); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	if err := checkPassword(req.NewPassword); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	ok, err := s.checkCurrent(ctx, req.Msg.CurrentPassword)
+	ok, err := s.checkCurrent(ctx, req.CurrentPassword)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("The current password is wrong."))
+		return nil, connect.NewError(connect.CodePermissionDenied, "The current password is wrong.")
 	}
 	var phc string
 	var herr error
-	if err := s.work(ctx, func() { phc, herr = hashPassword(req.Msg.NewPassword, s.params) }); err != nil {
+	if err := s.work(ctx, func() { phc, herr = hashPassword(req.NewPassword, s.params) }); err != nil {
 		return nil, err
 	}
 	if herr != nil {
@@ -424,7 +432,7 @@ func (s *Service) ChangePassword(ctx context.Context, req *connect.Request[corev
 		return nil, internal(err)
 	}
 	s.log.Info("web password changed; other sessions ended")
-	return connect.NewResponse(&corev1.ChangePasswordResponse{}), nil
+	return &corev1.ChangePasswordResponse{}, nil
 }
 
 // Reset removes the password and every session, so the next visitor sets

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/yuha0/vigo/internal/db"
 	"github.com/yuha0/vigo/internal/db/dbtest"
@@ -360,5 +361,41 @@ func TestVerifyFullTLS(t *testing.T) {
 	if d, err := db.Open(ctx, o); err == nil {
 		d.Close()
 		t.Error("connected with a CA that did not sign the server certificate")
+	}
+}
+
+// The config document's sections are written independently.
+func TestConfigSections(t *testing.T) {
+	e := dbtest.Open(t)
+	ctx := context.Background()
+	s := e.DB.TV()
+
+	if v, err := s.VigoSlideshow(ctx); err != nil || v != tv.DefaultVigoSlideshow {
+		t.Errorf("unset vigo slideshow = %+v, %v", v, err)
+	}
+	cfg := tv.Config{Host: "192.0.2.10", Port: 8002, ClientName: "vigo"}
+	if err := s.SetConfig(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	v := tv.VigoSlideshow{Running: true, IntervalMinutes: 15, Shuffle: true, LastContentID: "MY_F0001", LastChangedAt: at}
+	if err := s.SetVigoSlideshow(ctx, v); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Config(ctx); got != cfg {
+		t.Errorf("config after writing the slideshow = %+v", got)
+	}
+	got, err := s.VigoSlideshow(ctx)
+	if err != nil || !got.LastChangedAt.Equal(at) {
+		t.Fatalf("vigo slideshow = %+v, %v", got, err)
+	}
+	got.LastChangedAt = at
+	if got != v {
+		t.Errorf("vigo slideshow = %+v, want %+v", got, v)
+	}
+	cfg.Port = 8001
+	s.SetConfig(ctx, cfg)
+	if got, _ := s.VigoSlideshow(ctx); !got.Running || got.IntervalMinutes != 15 {
+		t.Errorf("slideshow after writing the config = %+v", got)
 	}
 }

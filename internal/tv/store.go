@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"time"
 )
 
 // Store is what the service persists. internal/db implements it on
@@ -32,7 +33,27 @@ type Store interface {
 	// is acknowledged; any later new model is not, until an operator
 	// acknowledges it.
 	ObserveModel(ctx context.Context, model string) (ModelObservation, error)
+
+	// VigoSlideshow returns vigo's slideshow, or DefaultVigoSlideshow when
+	// none was stored.
+	VigoSlideshow(ctx context.Context) (VigoSlideshow, error)
+	SetVigoSlideshow(ctx context.Context, v VigoSlideshow) error
 }
+
+// VigoSlideshow is vigo's own slideshow (docs/design.md "Slideshows"). The
+// database is its only record.
+type VigoSlideshow struct {
+	Running         bool
+	IntervalMinutes int
+	Shuffle         bool
+	// LastContentID is the artwork the slideshow last selected or tried, at
+	// LastChangedAt; the zero time makes the next change due at once.
+	LastContentID string
+	LastChangedAt time.Time
+}
+
+// DefaultVigoSlideshow is vigo's slideshow before it was ever set.
+var DefaultVigoSlideshow = VigoSlideshow{IntervalMinutes: 60}
 
 type ModelObservation struct {
 	Acknowledged bool
@@ -51,10 +72,24 @@ type MemoryStore struct {
 	uploads       map[string]int64
 	models        []string
 	acked         map[string]bool
+	vigoSlideshow VigoSlideshow
 }
 
 func NewMemoryStore() *MemoryStore {
-	return &MemoryStore{uploads: map[string]int64{}, acked: map[string]bool{}}
+	return &MemoryStore{uploads: map[string]int64{}, acked: map[string]bool{}, vigoSlideshow: DefaultVigoSlideshow}
+}
+
+func (m *MemoryStore) VigoSlideshow(context.Context) (VigoSlideshow, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.vigoSlideshow, nil
+}
+
+func (m *MemoryStore) SetVigoSlideshow(_ context.Context, v VigoSlideshow) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.vigoSlideshow = v
+	return nil
 }
 
 func (m *MemoryStore) Config(context.Context) (Config, error) {

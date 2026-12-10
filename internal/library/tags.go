@@ -23,6 +23,8 @@ type facts struct {
 	categories  []string
 	onTV        bool
 	refs        []ref
+	// inVigoSlideshow: the artwork is in vigo's slideshow.
+	inVigoSlideshow bool
 	// Upright dimensions; unknown (0) for TV-only artworks, whose reported
 	// dimensions are unreliable (swapped for uploads, docs/tv-api.md §5).
 	width, height int
@@ -72,6 +74,9 @@ func systemTags(f facts) []string {
 				add("tv-category/" + c)
 			}
 		}
+	}
+	if f.inVigoSlideshow {
+		add(tagVigoSlideshow)
 	}
 	if !f.tvOnly && f.width > 0 && f.height > 0 {
 		if lowResolution(f.width, f.height) {

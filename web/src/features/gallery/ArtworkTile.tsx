@@ -1,9 +1,25 @@
-import { Check, CircleAlert, Clock, Crop, Ellipsis, Folder, LoaderCircle, Smartphone, Store, Trash2, UploadCloud, ZoomIn } from "lucide-react";
+import {
+  Check,
+  CircleAlert,
+  Clock,
+  Crop,
+  Ellipsis,
+  Folder,
+  GalleryHorizontalEnd,
+  Heart,
+  LoaderCircle,
+  Smartphone,
+  Store,
+  Trash2,
+  UploadCloud,
+  ZoomIn,
+  type LucideProps,
+} from "lucide-react";
 import { memo, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
 import { ArtImage } from "@/components/ArtImage";
 import { SyncState, type LibraryArtwork } from "@/gen/vigo/core/v1/library_pb";
-import { ASPECT, artworkName, hasTag, isDeleting, issueText, LOW_RES, provenance } from "@/features/gallery/tags";
+import { ASPECT, artworkName, FAVOURITE, hasTag, isDeleting, issueText, LOW_RES, provenance, VIGO_SLIDESHOW } from "@/features/gallery/tags";
 import { useArtApi } from "@/lib/backend";
 import { haptic } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -78,6 +94,38 @@ export function ProvenanceBadge({ artwork }: { artwork: LibraryArtwork }) {
       <Icon className="size-3" aria-hidden="true" />
       {/* Narrow phone tiles get the icon only; the section heading and caption carry the words. */}
       <span className="sr-only sm:not-sr-only">{label}</span>
+    </span>
+  );
+}
+
+/** vigo's slideshow, wherever it is marked. */
+export function SlideshowIcon(props: LucideProps) {
+  return <GalleryHorizontalEnd {...props} />;
+}
+
+/** Marks for vigo's slideshow and the TV's Favourites. */
+function MembershipMarks({ artwork: a }: { artwork: LibraryArtwork }) {
+  const marks = [
+    hasTag(a, FAVOURITE) && { label: "In Favourites", icon: <Heart className="fill-current text-rose-500" /> },
+    hasTag(a, VIGO_SLIDESHOW) && {
+      label: `In vigo slideshow, number ${a.vigoSlideshowPosition}`,
+      icon: <span className="text-[0.6875rem] font-semibold tabular-nums">{a.vigoSlideshowPosition}</span>,
+    },
+  ].filter((m) => !!m);
+  if (!marks.length) return null;
+  return (
+    <span className="flex gap-1">
+      {marks.map((m) => (
+        <span
+          key={m.label}
+          role="img"
+          aria-label={m.label}
+          title={m.label}
+          className="flex size-6 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-sm ring-1 ring-black/10 backdrop-blur-md [&_svg]:size-3.5"
+        >
+          {m.icon}
+        </span>
+      ))}
     </span>
   );
 }
@@ -230,7 +278,8 @@ export const ArtworkTile = memo(function ArtworkTile({
             Selecting…
           </span>
         )}
-        <span className="absolute top-2 right-2">
+        <span className="absolute top-2 right-2 flex items-center gap-1">
+          <MembershipMarks artwork={a} />
           <ProvenanceBadge artwork={a} />
         </span>
         {selectMode && (

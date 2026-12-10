@@ -29,7 +29,7 @@ const (
 )
 
 const artworkColumns = `a.id, a.tv_content_id, COALESCE(t.content_type, ''),
-	a.width, a.height, a.size_bytes, a.sync_state, a.sync_error, a.updated_at, a.added_at`
+	a.width, a.height, a.size_bytes, a.sync_state, a.sync_error, a.updated_at, a.added_at, a.vigo_slideshow_position`
 
 const artworkFrom = `FROM artworks a LEFT JOIN tv_items t ON t.content_id = a.tv_content_id AND t.gone_at IS NULL`
 
@@ -42,7 +42,7 @@ func scanArtwork(row pgx.Row) (*corev1.LibraryArtwork, time.Time, error) {
 		updated time.Time
 		added   time.Time
 	)
-	if err := row.Scan(&a.Id, &cid, &ctype, &a.Width, &a.Height, &a.SizeBytes, &state, &a.SyncError, &updated, &added); err != nil {
+	if err := row.Scan(&a.Id, &cid, &ctype, &a.Width, &a.Height, &a.SizeBytes, &state, &a.SyncError, &updated, &added, &a.VigoSlideshowPosition); err != nil {
 		return nil, time.Time{}, err
 	}
 	if cid != nil {
@@ -459,6 +459,18 @@ func (l *Library) Crop(ctx context.Context, id string, rect *corev1.Rect) (*core
 	sum := sha256.Sum256(out)
 	newID, err := l.index(ctx, src.ID(), e, out, hex.EncodeToString(sum[:]))
 	if err != nil {
+		return nil, err
+	}
+	// The cropped artwork keeps its place in vigo's slideshow.
+	if err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			UPDATE artworks a SET vigo_slideshow_position = CASE WHEN a.id = $1 THEN 0 ELSE o.p END
+			FROM (SELECT vigo_slideshow_position AS p FROM artworks WHERE id = $1) o
+			WHERE o.p > 0 AND a.id IN ($1, $2)`, id, newID); err != nil {
+			return err
+		}
+		return settle(ctx, tx, []string{id, newID})
+	}); err != nil {
 		return nil, err
 	}
 	l.log.Info("cropped artwork", "artwork", id, "new_artwork", newID, "source", src.ID(), "path", p)

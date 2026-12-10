@@ -10,13 +10,12 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"regexp"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 
 	integrationv1 "github.com/yuha0/vigo/gen/go/vigo/integration/v1"
 	"github.com/yuha0/vigo/gen/go/vigo/integration/v1/integrationv1connect"
@@ -67,11 +66,11 @@ func New(o Options) *Service {
 func caller(ctx context.Context) (kind, identity string, err error) {
 	id, ok := pki.Peer(ctx)
 	if !ok {
-		return "", "", connect.NewError(connect.CodeUnauthenticated, errors.New("no client certificate"))
+		return "", "", connect.NewError(connect.CodeUnauthenticated, "no client certificate")
 	}
 	kind, ok = pki.IntegrationKind(id)
 	if !ok {
-		return "", "", connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s is not an integration identity", id))
+		return "", "", connect.Errorf(connect.CodePermissionDenied, "%s is not an integration identity", id)
 	}
 	return kind, id, nil
 }
@@ -84,34 +83,34 @@ func hashLease(lease string) []byte {
 func dbError(err error) error {
 	switch {
 	case errors.Is(err, db.ErrNotLeader):
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the lease is not the current leadership of this kind"))
+		return connect.NewError(connect.CodeFailedPrecondition, "the lease is not the current leadership of this kind")
 	case errors.Is(err, db.ErrVersionMismatch):
-		return connect.NewError(connect.CodeAborted, errors.New("the stored version differs from expected_version"))
+		return connect.NewError(connect.CodeAborted, "the stored version differs from expected_version")
 	case errors.Is(err, context.Canceled):
-		return connect.NewError(connect.CodeCanceled, err)
+		return connect.NewError(connect.CodeCanceled, err.Error()).WithCause(err)
 	case errors.Is(err, context.DeadlineExceeded):
-		return connect.NewError(connect.CodeDeadlineExceeded, err)
+		return connect.NewError(connect.CodeDeadlineExceeded, err.Error()).WithCause(err)
 	}
-	return connect.NewError(connect.CodeUnavailable, err)
+	return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 }
 
 // AcquireLeadership backs the stream with an advisory lock for the kind on
 // its own database session: STANDBY first, LEADER once the lock is taken,
 // and the stream ends when the session dies or the client goes away.
-func (s *Service) AcquireLeadership(ctx context.Context, req *connect.Request[integrationv1.AcquireLeadershipRequest], stream *connect.ServerStream[integrationv1.AcquireLeadershipResponse]) error {
+func (s *Service) AcquireLeadership(ctx context.Context, req *integrationv1.AcquireLeadershipRequest, stream integrationv1connect.IntegrationServiceAcquireLeadershipServerStream) error {
 	kind, identity, err := caller(ctx)
 	if err != nil {
 		return err
 	}
-	instance := req.Msg.Instance
+	instance := req.Instance
 	if len(instance) > maxInstanceBytes {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("instance is too long"))
+		return connect.NewError(connect.CodeInvalidArgument, "instance is too long")
 	}
 	log := s.log.With("kind", kind, "instance", instance)
 
 	conn, err := s.opts.DB.Dedicated(ctx)
 	if err != nil {
-		return connect.NewError(connect.CodeUnavailable, err)
+		return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}
 	lock := s.opts.DB.IntegrationLock(kind)
 	defer db.Release(conn, lock)
@@ -125,7 +124,7 @@ func (s *Service) AcquireLeadership(ctx context.Context, req *connect.Request[in
 			if ctx.Err() != nil {
 				return nil
 			}
-			return connect.NewError(connect.CodeUnavailable, err)
+			return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 		}
 		if ok {
 			break
@@ -139,12 +138,12 @@ func (s *Service) AcquireLeadership(ctx context.Context, req *connect.Request[in
 
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
-		return connect.NewError(connect.CodeInternal, err)
+		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	lease := base64.RawURLEncoding.EncodeToString(raw)
 	leaseHash := hashLease(lease)
 	if err := s.opts.DB.ClaimIntegration(ctx, conn, kind, instance, identity, leaseHash); err != nil {
-		return connect.NewError(connect.CodeUnavailable, err)
+		return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}
 	if s.opts.Metrics != nil {
 		g := s.opts.Metrics.IntegrationLeader.WithLabelValues(kind)
@@ -172,7 +171,7 @@ func (s *Service) AcquireLeadership(ctx context.Context, req *connect.Request[in
 					return nil
 				}
 				log.Error("integration leadership session lost", "err", err)
-				return connect.NewError(connect.CodeUnavailable, errors.New("the database session backing this leadership was lost"))
+				return connect.NewError(connect.CodeUnavailable, "the database session backing this leadership was lost")
 			}
 			if err := s.opts.DB.TouchIntegration(ctx, kind, leaseHash); err != nil && ctx.Err() == nil {
 				log.Warn("update integration last_seen", "err", err)
@@ -181,23 +180,23 @@ func (s *Service) AcquireLeadership(ctx context.Context, req *connect.Request[in
 	}
 }
 
-func (s *Service) Register(ctx context.Context, req *connect.Request[integrationv1.RegisterRequest]) (*connect.Response[integrationv1.RegisterResponse], error) {
+func (s *Service) Register(ctx context.Context, req *integrationv1.RegisterRequest) (*integrationv1.RegisterResponse, error) {
 	kind, _, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	u, err := url.Parse(req.Msg.Endpoint)
+	u, err := url.Parse(req.Endpoint)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("endpoint must be an https:// base URL, e.g. https://198.51.100.21:8081"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "endpoint must be an https:// base URL, e.g. https://198.51.100.21:8081")
 	}
-	if err := s.opts.DB.RegisterEndpoint(ctx, kind, hashLease(req.Msg.Lease), u.Scheme+"://"+u.Host); err != nil {
+	if err := s.opts.DB.RegisterEndpoint(ctx, kind, hashLease(req.Lease), u.Scheme+"://"+u.Host); err != nil {
 		return nil, dbError(err)
 	}
 	s.log.Info("integration registered", "kind", kind, "endpoint", u.Host)
-	return connect.NewResponse(&integrationv1.RegisterResponse{}), nil
+	return &integrationv1.RegisterResponse{}, nil
 }
 
-func (s *Service) ListState(ctx context.Context, _ *connect.Request[integrationv1.ListStateRequest]) (*connect.Response[integrationv1.ListStateResponse], error) {
+func (s *Service) ListState(ctx context.Context, _ *integrationv1.ListStateRequest) (*integrationv1.ListStateResponse, error) {
 	kind, _, err := caller(ctx)
 	if err != nil {
 		return nil, err
@@ -210,48 +209,48 @@ func (s *Service) ListState(ctx context.Context, _ *connect.Request[integrationv
 	for i, it := range items {
 		out[i] = &integrationv1.StateItem{Key: it.Key, Value: it.Value, Version: it.Version}
 	}
-	return connect.NewResponse(&integrationv1.ListStateResponse{Items: out}), nil
+	return &integrationv1.ListStateResponse{Items: out}, nil
 }
 
 func checkKey(key string) error {
 	if !keyPattern.MatchString(key) {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("key must match [-._a-zA-Z0-9]{1,200}"))
+		return connect.NewError(connect.CodeInvalidArgument, "key must match [-._a-zA-Z0-9]{1,200}")
 	}
 	return nil
 }
 
-func (s *Service) PutState(ctx context.Context, req *connect.Request[integrationv1.PutStateRequest]) (*connect.Response[integrationv1.PutStateResponse], error) {
+func (s *Service) PutState(ctx context.Context, req *integrationv1.PutStateRequest) (*integrationv1.PutStateResponse, error) {
 	kind, _, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	m := req.Msg
+	m := req
 	if err := checkKey(m.Key); err != nil {
 		return nil, err
 	}
 	if len(m.Value) > maxValueBytes {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("value is larger than %d bytes", maxValueBytes))
+		return nil, connect.Errorf(connect.CodeInvalidArgument, "value is larger than %d bytes", maxValueBytes)
 	}
 	if m.ExpectedVersion < 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected_version must not be negative"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "expected_version must not be negative")
 	}
 	v, err := s.opts.DB.PutState(ctx, kind, hashLease(m.Lease), m.Key, m.Value, m.ExpectedVersion)
 	if err != nil {
 		return nil, dbError(err)
 	}
-	return connect.NewResponse(&integrationv1.PutStateResponse{Version: v}), nil
+	return &integrationv1.PutStateResponse{Version: v}, nil
 }
 
-func (s *Service) DeleteState(ctx context.Context, req *connect.Request[integrationv1.DeleteStateRequest]) (*connect.Response[integrationv1.DeleteStateResponse], error) {
+func (s *Service) DeleteState(ctx context.Context, req *integrationv1.DeleteStateRequest) (*integrationv1.DeleteStateResponse, error) {
 	kind, _, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkKey(req.Msg.Key); err != nil {
+	if err := checkKey(req.Key); err != nil {
 		return nil, err
 	}
-	if err := s.opts.DB.DeleteState(ctx, kind, hashLease(req.Msg.Lease), req.Msg.Key); err != nil {
+	if err := s.opts.DB.DeleteState(ctx, kind, hashLease(req.Lease), req.Key); err != nil {
 		return nil, dbError(err)
 	}
-	return connect.NewResponse(&integrationv1.DeleteStateResponse{}), nil
+	return &integrationv1.DeleteStateResponse{}, nil
 }

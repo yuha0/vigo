@@ -97,6 +97,8 @@ type artworkRow struct {
 	size        int64
 	contentType *string
 	categories  []string
+	// inVigoSlideshow: the artwork is in vigo's slideshow.
+	inVigoSlideshow bool
 }
 
 // settle recomputes the derived state of artworks from the facts: their
@@ -110,18 +112,21 @@ func settle(ctx context.Context, q querier, ids []string) error {
 			return fmt.Errorf("settle %s: %w", id, err)
 		}
 	}
-	return nil
+	// Every artwork deleted is settled, so this closes the gap one leaves in
+	// vigo slideshow.
+	return compactVigoSlideshow(ctx, q)
 }
 
 func settleOne(ctx context.Context, q querier, id string) error {
 	var a artworkRow
 	err := q.QueryRow(ctx, `
 		SELECT a.id, a.hash, a.tv_content_id, a.linked, a.tv_deleted_at IS NOT NULL, a.sync_state, a.sync_error,
-		       a.width, a.height, a.size_bytes, t.content_type, COALESCE(t.category_ids, '{}')
+		       a.width, a.height, a.size_bytes, t.content_type, COALESCE(t.category_ids, '{}'),
+		       a.vigo_slideshow_position > 0
 		FROM artworks a LEFT JOIN tv_items t ON t.content_id = a.tv_content_id AND t.gone_at IS NULL
 		WHERE a.id = $1`, id).
 		Scan(&a.id, &a.hash, &a.contentID, &a.linked, &a.tvDeleted, &a.state, &a.syncError,
-			&a.width, &a.height, &a.size, &a.contentType, &a.categories)
+			&a.width, &a.height, &a.size, &a.contentType, &a.categories, &a.inVigoSlideshow)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -133,7 +138,7 @@ func settleOne(ctx context.Context, q querier, id string) error {
 		return err
 	}
 
-	f := facts{categories: a.categories}
+	f := facts{categories: a.categories, inVigoSlideshow: a.inVigoSlideshow}
 	if a.contentType != nil {
 		f.contentType = *a.contentType
 		f.onTV = true

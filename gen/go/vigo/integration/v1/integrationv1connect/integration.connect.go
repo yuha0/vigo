@@ -5,49 +5,78 @@
 package integrationv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/yuha0/vigo/gen/go/vigo/integration/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// IntegrationServiceName is the fully-qualified name of the IntegrationService service.
 	IntegrationServiceName = "vigo.integration.v1.IntegrationService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// IntegrationServiceAcquireLeadershipProcedure is the fully-qualified name of the
-	// IntegrationService's AcquireLeadership RPC.
+	// IntegrationServiceAcquireLeadershipProcedure is the procedure name of the IntegrationService's
+	// AcquireLeadership RPC.
 	IntegrationServiceAcquireLeadershipProcedure = "/vigo.integration.v1.IntegrationService/AcquireLeadership"
-	// IntegrationServiceRegisterProcedure is the fully-qualified name of the IntegrationService's
-	// Register RPC.
+	// IntegrationServiceRegisterProcedure is the procedure name of the IntegrationService's Register
+	// RPC.
 	IntegrationServiceRegisterProcedure = "/vigo.integration.v1.IntegrationService/Register"
-	// IntegrationServiceListStateProcedure is the fully-qualified name of the IntegrationService's
-	// ListState RPC.
+	// IntegrationServiceListStateProcedure is the procedure name of the IntegrationService's ListState
+	// RPC.
 	IntegrationServiceListStateProcedure = "/vigo.integration.v1.IntegrationService/ListState"
-	// IntegrationServicePutStateProcedure is the fully-qualified name of the IntegrationService's
-	// PutState RPC.
+	// IntegrationServicePutStateProcedure is the procedure name of the IntegrationService's PutState
+	// RPC.
 	IntegrationServicePutStateProcedure = "/vigo.integration.v1.IntegrationService/PutState"
-	// IntegrationServiceDeleteStateProcedure is the fully-qualified name of the IntegrationService's
+	// IntegrationServiceDeleteStateProcedure is the procedure name of the IntegrationService's
 	// DeleteState RPC.
 	IntegrationServiceDeleteStateProcedure = "/vigo.integration.v1.IntegrationService/DeleteState"
+)
+
+var (
+	integrationServiceAcquireLeadershipSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_vigo_integration_v1_integration_proto.Services().ByName("IntegrationService").Methods().ByName("AcquireLeadership"),
+			Procedure:  IntegrationServiceAcquireLeadershipProcedure,
+		}
+	})
+	integrationServiceRegisterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_integration_v1_integration_proto.Services().ByName("IntegrationService").Methods().ByName("Register"),
+			Procedure:  IntegrationServiceRegisterProcedure,
+		}
+	})
+	integrationServiceListStateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_integration_v1_integration_proto.Services().ByName("IntegrationService").Methods().ByName("ListState"),
+			Procedure:  IntegrationServiceListStateProcedure,
+		}
+	})
+	integrationServicePutStateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_integration_v1_integration_proto.Services().ByName("IntegrationService").Methods().ByName("PutState"),
+			Procedure:  IntegrationServicePutStateProcedure,
+		}
+	})
+	integrationServiceDeleteStateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_integration_v1_integration_proto.Services().ByName("IntegrationService").Methods().ByName("DeleteState"),
+			Procedure:  IntegrationServiceDeleteStateProcedure,
+		}
+	})
 )
 
 // IntegrationServiceClient is a client for the vigo.integration.v1.IntegrationService service.
@@ -58,95 +87,44 @@ type IntegrationServiceClient interface {
 	// first message reports the current role; a standby later receives LEADER
 	// when it wins. Once LEADER, the role never reverts on the same stream: the
 	// stream ends instead, and the integration must stop acting as leader.
-	AcquireLeadership(context.Context, *connect.Request[v1.AcquireLeadershipRequest]) (*connect.ServerStreamForClient[v1.AcquireLeadershipResponse], error)
+	AcquireLeadership(context.Context, *v1.AcquireLeadershipRequest) (IntegrationServiceAcquireLeadershipClientStream, error)
 	// Records where vigo-core can reach the caller. Only the current leader of
 	// a kind may register; others get failed_precondition.
-	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
+	Register(context.Context, *v1.RegisterRequest) (*v1.RegisterResponse, error)
 	// Returns all persisted state of the caller's kind.
-	ListState(context.Context, *connect.Request[v1.ListStateRequest]) (*connect.Response[v1.ListStateResponse], error)
+	ListState(context.Context, *v1.ListStateRequest) (*v1.ListStateResponse, error)
 	// Writes one item. Only the current leader may write.
-	PutState(context.Context, *connect.Request[v1.PutStateRequest]) (*connect.Response[v1.PutStateResponse], error)
+	PutState(context.Context, *v1.PutStateRequest) (*v1.PutStateResponse, error)
 	// Deletes one item. Deleting a missing key succeeds. Only the current
 	// leader may delete.
-	DeleteState(context.Context, *connect.Request[v1.DeleteStateRequest]) (*connect.Response[v1.DeleteStateResponse], error)
+	DeleteState(context.Context, *v1.DeleteStateRequest) (*v1.DeleteStateResponse, error)
 }
 
 // NewIntegrationServiceClient constructs a client for the vigo.integration.v1.IntegrationService
-// service. By default, it uses the Connect protocol with the binary Protobuf Codec, asks for
-// gzipped responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply
-// the connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewIntegrationServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) IntegrationServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	integrationServiceMethods := v1.File_vigo_integration_v1_integration_proto.Services().ByName("IntegrationService").Methods()
-	return &integrationServiceClient{
-		acquireLeadership: connect.NewClient[v1.AcquireLeadershipRequest, v1.AcquireLeadershipResponse](
-			httpClient,
-			baseURL+IntegrationServiceAcquireLeadershipProcedure,
-			connect.WithSchema(integrationServiceMethods.ByName("AcquireLeadership")),
-			connect.WithClientOptions(opts...),
-		),
-		register: connect.NewClient[v1.RegisterRequest, v1.RegisterResponse](
-			httpClient,
-			baseURL+IntegrationServiceRegisterProcedure,
-			connect.WithSchema(integrationServiceMethods.ByName("Register")),
-			connect.WithClientOptions(opts...),
-		),
-		listState: connect.NewClient[v1.ListStateRequest, v1.ListStateResponse](
-			httpClient,
-			baseURL+IntegrationServiceListStateProcedure,
-			connect.WithSchema(integrationServiceMethods.ByName("ListState")),
-			connect.WithClientOptions(opts...),
-		),
-		putState: connect.NewClient[v1.PutStateRequest, v1.PutStateResponse](
-			httpClient,
-			baseURL+IntegrationServicePutStateProcedure,
-			connect.WithSchema(integrationServiceMethods.ByName("PutState")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteState: connect.NewClient[v1.DeleteStateRequest, v1.DeleteStateResponse](
-			httpClient,
-			baseURL+IntegrationServiceDeleteStateProcedure,
-			connect.WithSchema(integrationServiceMethods.ByName("DeleteState")),
-			connect.WithClientOptions(opts...),
-		),
+// service. Multiple service clients may share a single connect.Client.
+func NewIntegrationServiceClient(client *connect.Client) IntegrationServiceClient {
+	return &integrationServiceClient{client: client}
+}
+
+// IntegrationServiceAcquireLeadershipClientStream is the client stream for the IntegrationService's
+// AcquireLeadership RPC.
+type IntegrationServiceAcquireLeadershipClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s IntegrationServiceAcquireLeadershipClientStream) Receive() (*v1.AcquireLeadershipResponse, error) {
+	var res v1.AcquireLeadershipResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
 	}
+	return &res, nil
 }
 
-// integrationServiceClient implements IntegrationServiceClient.
-type integrationServiceClient struct {
-	acquireLeadership *connect.Client[v1.AcquireLeadershipRequest, v1.AcquireLeadershipResponse]
-	register          *connect.Client[v1.RegisterRequest, v1.RegisterResponse]
-	listState         *connect.Client[v1.ListStateRequest, v1.ListStateResponse]
-	putState          *connect.Client[v1.PutStateRequest, v1.PutStateResponse]
-	deleteState       *connect.Client[v1.DeleteStateRequest, v1.DeleteStateResponse]
-}
-
-// AcquireLeadership calls vigo.integration.v1.IntegrationService.AcquireLeadership.
-func (c *integrationServiceClient) AcquireLeadership(ctx context.Context, req *connect.Request[v1.AcquireLeadershipRequest]) (*connect.ServerStreamForClient[v1.AcquireLeadershipResponse], error) {
-	return c.acquireLeadership.CallServerStream(ctx, req)
-}
-
-// Register calls vigo.integration.v1.IntegrationService.Register.
-func (c *integrationServiceClient) Register(ctx context.Context, req *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error) {
-	return c.register.CallUnary(ctx, req)
-}
-
-// ListState calls vigo.integration.v1.IntegrationService.ListState.
-func (c *integrationServiceClient) ListState(ctx context.Context, req *connect.Request[v1.ListStateRequest]) (*connect.Response[v1.ListStateResponse], error) {
-	return c.listState.CallUnary(ctx, req)
-}
-
-// PutState calls vigo.integration.v1.IntegrationService.PutState.
-func (c *integrationServiceClient) PutState(ctx context.Context, req *connect.Request[v1.PutStateRequest]) (*connect.Response[v1.PutStateResponse], error) {
-	return c.putState.CallUnary(ctx, req)
-}
-
-// DeleteState calls vigo.integration.v1.IntegrationService.DeleteState.
-func (c *integrationServiceClient) DeleteState(ctx context.Context, req *connect.Request[v1.DeleteStateRequest]) (*connect.Response[v1.DeleteStateResponse], error) {
-	return c.deleteState.CallUnary(ctx, req)
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s IntegrationServiceAcquireLeadershipClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // IntegrationServiceHandler is an implementation of the vigo.integration.v1.IntegrationService
@@ -158,93 +136,169 @@ type IntegrationServiceHandler interface {
 	// first message reports the current role; a standby later receives LEADER
 	// when it wins. Once LEADER, the role never reverts on the same stream: the
 	// stream ends instead, and the integration must stop acting as leader.
-	AcquireLeadership(context.Context, *connect.Request[v1.AcquireLeadershipRequest], *connect.ServerStream[v1.AcquireLeadershipResponse]) error
+	AcquireLeadership(context.Context, *v1.AcquireLeadershipRequest, IntegrationServiceAcquireLeadershipServerStream) error
 	// Records where vigo-core can reach the caller. Only the current leader of
 	// a kind may register; others get failed_precondition.
-	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
+	Register(context.Context, *v1.RegisterRequest) (*v1.RegisterResponse, error)
 	// Returns all persisted state of the caller's kind.
-	ListState(context.Context, *connect.Request[v1.ListStateRequest]) (*connect.Response[v1.ListStateResponse], error)
+	ListState(context.Context, *v1.ListStateRequest) (*v1.ListStateResponse, error)
 	// Writes one item. Only the current leader may write.
-	PutState(context.Context, *connect.Request[v1.PutStateRequest]) (*connect.Response[v1.PutStateResponse], error)
+	PutState(context.Context, *v1.PutStateRequest) (*v1.PutStateResponse, error)
 	// Deletes one item. Deleting a missing key succeeds. Only the current
 	// leader may delete.
-	DeleteState(context.Context, *connect.Request[v1.DeleteStateRequest]) (*connect.Response[v1.DeleteStateResponse], error)
+	DeleteState(context.Context, *v1.DeleteStateRequest) (*v1.DeleteStateResponse, error)
 }
 
-// NewIntegrationServiceHandler builds an HTTP handler from the service implementation. It returns
-// the path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewIntegrationServiceHandler(svc IntegrationServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	integrationServiceMethods := v1.File_vigo_integration_v1_integration_proto.Services().ByName("IntegrationService").Methods()
-	integrationServiceAcquireLeadershipHandler := connect.NewServerStreamHandler(
-		IntegrationServiceAcquireLeadershipProcedure,
-		svc.AcquireLeadership,
-		connect.WithSchema(integrationServiceMethods.ByName("AcquireLeadership")),
-		connect.WithHandlerOptions(opts...),
+// RegisterIntegrationServiceHandler registers svc as the vigo.integration.v1.IntegrationService
+// implementation on server.
+func RegisterIntegrationServiceHandler(server *connect.Server, svc IntegrationServiceHandler) {
+	adapter := integrationServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: integrationServiceAcquireLeadershipSpec(), Handler: adapter.acquireLeadership},
+		connect.Method{Spec: integrationServiceRegisterSpec(), Handler: adapter.register},
+		connect.Method{Spec: integrationServiceListStateSpec(), Handler: adapter.listState},
+		connect.Method{Spec: integrationServicePutStateSpec(), Handler: adapter.putState},
+		connect.Method{Spec: integrationServiceDeleteStateSpec(), Handler: adapter.deleteState},
 	)
-	integrationServiceRegisterHandler := connect.NewUnaryHandler(
-		IntegrationServiceRegisterProcedure,
-		svc.Register,
-		connect.WithSchema(integrationServiceMethods.ByName("Register")),
-		connect.WithHandlerOptions(opts...),
-	)
-	integrationServiceListStateHandler := connect.NewUnaryHandler(
-		IntegrationServiceListStateProcedure,
-		svc.ListState,
-		connect.WithSchema(integrationServiceMethods.ByName("ListState")),
-		connect.WithHandlerOptions(opts...),
-	)
-	integrationServicePutStateHandler := connect.NewUnaryHandler(
-		IntegrationServicePutStateProcedure,
-		svc.PutState,
-		connect.WithSchema(integrationServiceMethods.ByName("PutState")),
-		connect.WithHandlerOptions(opts...),
-	)
-	integrationServiceDeleteStateHandler := connect.NewUnaryHandler(
-		IntegrationServiceDeleteStateProcedure,
-		svc.DeleteState,
-		connect.WithSchema(integrationServiceMethods.ByName("DeleteState")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/vigo.integration.v1.IntegrationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case IntegrationServiceAcquireLeadershipProcedure:
-			integrationServiceAcquireLeadershipHandler.ServeHTTP(w, r)
-		case IntegrationServiceRegisterProcedure:
-			integrationServiceRegisterHandler.ServeHTTP(w, r)
-		case IntegrationServiceListStateProcedure:
-			integrationServiceListStateHandler.ServeHTTP(w, r)
-		case IntegrationServicePutStateProcedure:
-			integrationServicePutStateHandler.ServeHTTP(w, r)
-		case IntegrationServiceDeleteStateProcedure:
-			integrationServiceDeleteStateHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
+}
+
+// IntegrationServiceAcquireLeadershipServerStream is the server stream for the IntegrationService's
+// AcquireLeadership RPC.
+type IntegrationServiceAcquireLeadershipServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s IntegrationServiceAcquireLeadershipServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s IntegrationServiceAcquireLeadershipServerStream) Send(res *v1.AcquireLeadershipResponse) error {
+	return s.stream.Send(res)
 }
 
 // UnimplementedIntegrationServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedIntegrationServiceHandler struct{}
 
-func (UnimplementedIntegrationServiceHandler) AcquireLeadership(context.Context, *connect.Request[v1.AcquireLeadershipRequest], *connect.ServerStream[v1.AcquireLeadershipResponse]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("vigo.integration.v1.IntegrationService.AcquireLeadership is not implemented"))
+func (UnimplementedIntegrationServiceHandler) AcquireLeadership(context.Context, *v1.AcquireLeadershipRequest, IntegrationServiceAcquireLeadershipServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "vigo.integration.v1.IntegrationService.AcquireLeadership is not implemented")
 }
 
-func (UnimplementedIntegrationServiceHandler) Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.integration.v1.IntegrationService.Register is not implemented"))
+func (UnimplementedIntegrationServiceHandler) Register(context.Context, *v1.RegisterRequest) (*v1.RegisterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.integration.v1.IntegrationService.Register is not implemented")
 }
 
-func (UnimplementedIntegrationServiceHandler) ListState(context.Context, *connect.Request[v1.ListStateRequest]) (*connect.Response[v1.ListStateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.integration.v1.IntegrationService.ListState is not implemented"))
+func (UnimplementedIntegrationServiceHandler) ListState(context.Context, *v1.ListStateRequest) (*v1.ListStateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.integration.v1.IntegrationService.ListState is not implemented")
 }
 
-func (UnimplementedIntegrationServiceHandler) PutState(context.Context, *connect.Request[v1.PutStateRequest]) (*connect.Response[v1.PutStateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.integration.v1.IntegrationService.PutState is not implemented"))
+func (UnimplementedIntegrationServiceHandler) PutState(context.Context, *v1.PutStateRequest) (*v1.PutStateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.integration.v1.IntegrationService.PutState is not implemented")
 }
 
-func (UnimplementedIntegrationServiceHandler) DeleteState(context.Context, *connect.Request[v1.DeleteStateRequest]) (*connect.Response[v1.DeleteStateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.integration.v1.IntegrationService.DeleteState is not implemented"))
+func (UnimplementedIntegrationServiceHandler) DeleteState(context.Context, *v1.DeleteStateRequest) (*v1.DeleteStateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.integration.v1.IntegrationService.DeleteState is not implemented")
+}
+
+type integrationServiceClient struct {
+	client *connect.Client
+}
+
+func (c *integrationServiceClient) AcquireLeadership(ctx context.Context, req *v1.AcquireLeadershipRequest) (IntegrationServiceAcquireLeadershipClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, integrationServiceAcquireLeadershipSpec(), req)
+	if err != nil {
+		return IntegrationServiceAcquireLeadershipClientStream{}, err
+	}
+	return IntegrationServiceAcquireLeadershipClientStream{stream: stream}, nil
+}
+
+func (c *integrationServiceClient) Register(ctx context.Context, req *v1.RegisterRequest) (*v1.RegisterResponse, error) {
+	var res v1.RegisterResponse
+	if err := c.client.CallUnary(ctx, integrationServiceRegisterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *integrationServiceClient) ListState(ctx context.Context, req *v1.ListStateRequest) (*v1.ListStateResponse, error) {
+	var res v1.ListStateResponse
+	if err := c.client.CallUnary(ctx, integrationServiceListStateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *integrationServiceClient) PutState(ctx context.Context, req *v1.PutStateRequest) (*v1.PutStateResponse, error) {
+	var res v1.PutStateResponse
+	if err := c.client.CallUnary(ctx, integrationServicePutStateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *integrationServiceClient) DeleteState(ctx context.Context, req *v1.DeleteStateRequest) (*v1.DeleteStateResponse, error) {
+	var res v1.DeleteStateResponse
+	if err := c.client.CallUnary(ctx, integrationServiceDeleteStateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type integrationServiceHandler struct{ svc IntegrationServiceHandler }
+
+func (h integrationServiceHandler) acquireLeadership(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AcquireLeadershipRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.AcquireLeadership(ctx, &req, IntegrationServiceAcquireLeadershipServerStream{stream: stream})
+}
+
+func (h integrationServiceHandler) register(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RegisterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Register(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h integrationServiceHandler) listState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListStateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListState(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h integrationServiceHandler) putState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PutStateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PutState(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h integrationServiceHandler) deleteState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteStateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteState(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

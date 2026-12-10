@@ -2,8 +2,10 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -20,29 +22,58 @@ var _ tv.Store = (*TVStore)(nil)
 
 func (d *DB) TV() *TVStore { return &TVStore{d: d} }
 
-func (s *TVStore) Config(ctx context.Context) (tv.Config, error) {
-	var c tv.Config
-	err := s.d.pool.QueryRow(ctx, `SELECT tv_host, tv_port, client_name FROM config WHERE id = 1`).
-		Scan(&c.Host, &c.Port, &c.ClientName)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return tv.Config{}, nil
+// The config table holds one JSON document of sections; each section is
+// read and replaced on its own.
+
+// readSection decodes section key into dst; found is false when it was never
+// written.
+func (s *TVStore) readSection(ctx context.Context, key string, dst any) (found bool, err error) {
+	var raw []byte
+	err = s.d.pool.QueryRow(ctx, `SELECT settings -> $1 FROM config WHERE id = 1`, key).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && raw == nil) {
+		return false, nil
 	}
 	if err != nil {
-		return tv.Config{}, fmt.Errorf("db: read config: %w", err)
+		return false, fmt.Errorf("db: read config %s: %w", key, err)
 	}
-	return c, nil
+	if err := json.Unmarshal(raw, dst); err != nil {
+		return false, fmt.Errorf("db: decode config %s: %w", key, err)
+	}
+	return true, nil
+}
+
+// writeSection replaces section key with v, leaving the others.
+func (s *TVStore) writeSection(ctx context.Context, key string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	_, err = s.d.pool.Exec(ctx, `
+		INSERT INTO config (id, settings) VALUES (1, jsonb_build_object($1::text, $2::jsonb))
+		ON CONFLICT (id) DO UPDATE SET settings = config.settings || EXCLUDED.settings, updated_at = now()`,
+		key, b)
+	if err != nil {
+		return fmt.Errorf("db: write config %s: %w", key, err)
+	}
+	return nil
+}
+
+type tvSection struct {
+	Host       string `json:"host,omitempty"`
+	Port       int    `json:"port,omitempty"`
+	ClientName string `json:"client_name,omitempty"`
+}
+
+func (s *TVStore) Config(ctx context.Context) (tv.Config, error) {
+	var c tvSection
+	if _, err := s.readSection(ctx, "tv", &c); err != nil {
+		return tv.Config{}, err
+	}
+	return tv.Config{Host: c.Host, Port: c.Port, ClientName: c.ClientName}, nil
 }
 
 func (s *TVStore) SetConfig(ctx context.Context, c tv.Config) error {
-	_, err := s.d.pool.Exec(ctx, `
-		INSERT INTO config (id, tv_host, tv_port, client_name) VALUES (1, $1, $2, $3)
-		ON CONFLICT (id) DO UPDATE
-		SET tv_host = $1, tv_port = $2, client_name = $3, updated_at = now()`,
-		c.Host, c.Port, c.ClientName)
-	if err != nil {
-		return fmt.Errorf("db: write config: %w", err)
-	}
-	return nil
+	return s.writeSection(ctx, "tv", tvSection{Host: c.Host, Port: c.Port, ClientName: c.ClientName})
 }
 
 func (s *TVStore) Token(ctx context.Context) (string, error) {
@@ -154,4 +185,36 @@ func (d *DB) AcknowledgeModels(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("db: acknowledge models: %w", err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+type vigoSlideshowSection struct {
+	Running         bool       `json:"running"`
+	IntervalMinutes int        `json:"interval_minutes"`
+	Shuffle         bool       `json:"shuffle"`
+	LastContentID   string     `json:"last_content_id,omitempty"`
+	LastChangedAt   *time.Time `json:"last_changed_at,omitempty"`
+}
+
+func (s *TVStore) VigoSlideshow(ctx context.Context) (tv.VigoSlideshow, error) {
+	var v vigoSlideshowSection
+	found, err := s.readSection(ctx, "vigo_slideshow", &v)
+	if err != nil || !found {
+		return tv.DefaultVigoSlideshow, err
+	}
+	out := tv.VigoSlideshow{Running: v.Running, IntervalMinutes: v.IntervalMinutes, Shuffle: v.Shuffle, LastContentID: v.LastContentID}
+	if out.IntervalMinutes == 0 {
+		out.IntervalMinutes = tv.DefaultVigoSlideshow.IntervalMinutes
+	}
+	if v.LastChangedAt != nil {
+		out.LastChangedAt = *v.LastChangedAt
+	}
+	return out, nil
+}
+
+func (s *TVStore) SetVigoSlideshow(ctx context.Context, v tv.VigoSlideshow) error {
+	sec := vigoSlideshowSection{Running: v.Running, IntervalMinutes: v.IntervalMinutes, Shuffle: v.Shuffle, LastContentID: v.LastContentID}
+	if !v.LastChangedAt.IsZero() {
+		sec.LastChangedAt = &v.LastChangedAt
+	}
+	return s.writeSection(ctx, "vigo_slideshow", sec)
 }

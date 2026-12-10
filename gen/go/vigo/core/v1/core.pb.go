@@ -189,6 +189,113 @@ func (ConnectionState) EnumDescriptor() ([]byte, []int) {
 	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{2}
 }
 
+// The TV's own slideshow, which rotates through My Photos.
+type SlideshowKind int32
+
+const (
+	SlideshowKind_SLIDESHOW_KIND_UNSPECIFIED SlideshowKind = 0
+	SlideshowKind_SLIDESHOW_KIND_OFF         SlideshowKind = 1
+	// The TV's own slideshow.
+	SlideshowKind_SLIDESHOW_KIND_NATIVE SlideshowKind = 2
+	// vigo selects the next artwork on a timer.
+	SlideshowKind_SLIDESHOW_KIND_VIGO SlideshowKind = 3
+)
+
+// Enum value maps for SlideshowKind.
+var (
+	SlideshowKind_name = map[int32]string{
+		0: "SLIDESHOW_KIND_UNSPECIFIED",
+		1: "SLIDESHOW_KIND_OFF",
+		2: "SLIDESHOW_KIND_NATIVE",
+		3: "SLIDESHOW_KIND_VIGO",
+	}
+	SlideshowKind_value = map[string]int32{
+		"SLIDESHOW_KIND_UNSPECIFIED": 0,
+		"SLIDESHOW_KIND_OFF":         1,
+		"SLIDESHOW_KIND_NATIVE":      2,
+		"SLIDESHOW_KIND_VIGO":        3,
+	}
+)
+
+func (x SlideshowKind) Enum() *SlideshowKind {
+	p := new(SlideshowKind)
+	*p = x
+	return p
+}
+
+func (x SlideshowKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SlideshowKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_vigo_core_v1_core_proto_enumTypes[3].Descriptor()
+}
+
+func (SlideshowKind) Type() protoreflect.EnumType {
+	return &file_vigo_core_v1_core_proto_enumTypes[3]
+}
+
+func (x SlideshowKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SlideshowKind.Descriptor instead.
+func (SlideshowKind) EnumDescriptor() ([]byte, []int) {
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{3}
+}
+
+// What the native slideshow plays.
+type NativeSlideshowSource int32
+
+const (
+	NativeSlideshowSource_NATIVE_SLIDESHOW_SOURCE_UNSPECIFIED NativeSlideshowSource = 0
+	// Every upload (MY-C0002).
+	NativeSlideshowSource_NATIVE_SLIDESHOW_SOURCE_MY_PHOTOS NativeSlideshowSource = 1
+	// The TV's Favourites (MY-C0004), which take Art Store artworks only.
+	NativeSlideshowSource_NATIVE_SLIDESHOW_SOURCE_FAVOURITES NativeSlideshowSource = 2
+)
+
+// Enum value maps for NativeSlideshowSource.
+var (
+	NativeSlideshowSource_name = map[int32]string{
+		0: "NATIVE_SLIDESHOW_SOURCE_UNSPECIFIED",
+		1: "NATIVE_SLIDESHOW_SOURCE_MY_PHOTOS",
+		2: "NATIVE_SLIDESHOW_SOURCE_FAVOURITES",
+	}
+	NativeSlideshowSource_value = map[string]int32{
+		"NATIVE_SLIDESHOW_SOURCE_UNSPECIFIED": 0,
+		"NATIVE_SLIDESHOW_SOURCE_MY_PHOTOS":   1,
+		"NATIVE_SLIDESHOW_SOURCE_FAVOURITES":  2,
+	}
+)
+
+func (x NativeSlideshowSource) Enum() *NativeSlideshowSource {
+	p := new(NativeSlideshowSource)
+	*p = x
+	return p
+}
+
+func (x NativeSlideshowSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (NativeSlideshowSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_vigo_core_v1_core_proto_enumTypes[4].Descriptor()
+}
+
+func (NativeSlideshowSource) Type() protoreflect.EnumType {
+	return &file_vigo_core_v1_core_proto_enumTypes[4]
+}
+
+func (x NativeSlideshowSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use NativeSlideshowSource.Descriptor instead.
+func (NativeSlideshowSource) EnumDescriptor() ([]byte, []int) {
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{4}
+}
+
 type KeyAction int32
 
 const (
@@ -225,11 +332,11 @@ func (x KeyAction) String() string {
 }
 
 func (KeyAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_vigo_core_v1_core_proto_enumTypes[3].Descriptor()
+	return file_vigo_core_v1_core_proto_enumTypes[5].Descriptor()
 }
 
 func (KeyAction) Type() protoreflect.EnumType {
-	return &file_vigo_core_v1_core_proto_enumTypes[3]
+	return &file_vigo_core_v1_core_proto_enumTypes[5]
 }
 
 func (x KeyAction) Number() protoreflect.EnumNumber {
@@ -238,7 +345,7 @@ func (x KeyAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use KeyAction.Descriptor instead.
 func (KeyAction) EnumDescriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{3}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{5}
 }
 
 type ContentType int32
@@ -279,11 +386,11 @@ func (x ContentType) String() string {
 }
 
 func (ContentType) Descriptor() protoreflect.EnumDescriptor {
-	return file_vigo_core_v1_core_proto_enumTypes[4].Descriptor()
+	return file_vigo_core_v1_core_proto_enumTypes[6].Descriptor()
 }
 
 func (ContentType) Type() protoreflect.EnumType {
-	return &file_vigo_core_v1_core_proto_enumTypes[4]
+	return &file_vigo_core_v1_core_proto_enumTypes[6]
 }
 
 func (x ContentType) Number() protoreflect.EnumNumber {
@@ -292,7 +399,7 @@ func (x ContentType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContentType.Descriptor instead.
 func (ContentType) EnumDescriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{4}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{6}
 }
 
 type PairingState int32
@@ -334,11 +441,11 @@ func (x PairingState) String() string {
 }
 
 func (PairingState) Descriptor() protoreflect.EnumDescriptor {
-	return file_vigo_core_v1_core_proto_enumTypes[5].Descriptor()
+	return file_vigo_core_v1_core_proto_enumTypes[7].Descriptor()
 }
 
 func (PairingState) Type() protoreflect.EnumType {
-	return &file_vigo_core_v1_core_proto_enumTypes[5]
+	return &file_vigo_core_v1_core_proto_enumTypes[7]
 }
 
 func (x PairingState) Number() protoreflect.EnumNumber {
@@ -347,7 +454,7 @@ func (x PairingState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PairingState.Descriptor instead.
 func (PairingState) EnumDescriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{5}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{7}
 }
 
 type Status struct {
@@ -537,17 +644,16 @@ func (x *SelectedArt) GetPortraitMatteId() string {
 	return ""
 }
 
-// The TV's own slideshow, which rotates through My Photos.
+// At most one slideshow runs at a time.
 type Slideshow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Minutes between artworks; 0 means off.
-	IntervalMinutes int32 `protobuf:"varint,1,opt,name=interval_minutes,json=intervalMinutes,proto3" json:"interval_minutes,omitempty"`
-	// Random order instead of the TV's order.
-	Shuffle bool `protobuf:"varint,2,opt,name=shuffle,proto3" json:"shuffle,omitempty"`
-	// The intervals the TV accepts, ascending, without 0.
-	IntervalOptions []int32 `protobuf:"varint,3,rep,packed,name=interval_options,json=intervalOptions,proto3" json:"interval_options,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	Kind  SlideshowKind          `protobuf:"varint,1,opt,name=kind,proto3,enum=vigo.core.v1.SlideshowKind" json:"kind,omitempty"`
+	// As the TV reports it; unset until the TV has been read.
+	Native *NativeSlideshow `protobuf:"bytes,2,opt,name=native,proto3" json:"native,omitempty"`
+	// As stored in vigo's database.
+	Vigo          *VigoSlideshow `protobuf:"bytes,3,opt,name=vigo,proto3" json:"vigo,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Slideshow) Reset() {
@@ -580,21 +686,183 @@ func (*Slideshow) Descriptor() ([]byte, []int) {
 	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *Slideshow) GetIntervalMinutes() int32 {
+func (x *Slideshow) GetKind() SlideshowKind {
+	if x != nil {
+		return x.Kind
+	}
+	return SlideshowKind_SLIDESHOW_KIND_UNSPECIFIED
+}
+
+func (x *Slideshow) GetNative() *NativeSlideshow {
+	if x != nil {
+		return x.Native
+	}
+	return nil
+}
+
+func (x *Slideshow) GetVigo() *VigoSlideshow {
+	if x != nil {
+		return x.Vigo
+	}
+	return nil
+}
+
+type NativeSlideshow struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Minutes between artworks; 0 means off.
+	IntervalMinutes int32 `protobuf:"varint,1,opt,name=interval_minutes,json=intervalMinutes,proto3" json:"interval_minutes,omitempty"`
+	// Random order instead of the TV's order.
+	Shuffle bool                  `protobuf:"varint,2,opt,name=shuffle,proto3" json:"shuffle,omitempty"`
+	Source  NativeSlideshowSource `protobuf:"varint,3,opt,name=source,proto3,enum=vigo.core.v1.NativeSlideshowSource" json:"source,omitempty"`
+	// The intervals the TV accepts, ascending.
+	IntervalOptions []int32 `protobuf:"varint,4,rep,packed,name=interval_options,json=intervalOptions,proto3" json:"interval_options,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *NativeSlideshow) Reset() {
+	*x = NativeSlideshow{}
+	mi := &file_vigo_core_v1_core_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NativeSlideshow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NativeSlideshow) ProtoMessage() {}
+
+func (x *NativeSlideshow) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_core_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NativeSlideshow.ProtoReflect.Descriptor instead.
+func (*NativeSlideshow) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NativeSlideshow) GetIntervalMinutes() int32 {
 	if x != nil {
 		return x.IntervalMinutes
 	}
 	return 0
 }
 
-func (x *Slideshow) GetShuffle() bool {
+func (x *NativeSlideshow) GetShuffle() bool {
 	if x != nil {
 		return x.Shuffle
 	}
 	return false
 }
 
-func (x *Slideshow) GetIntervalOptions() []int32 {
+func (x *NativeSlideshow) GetSource() NativeSlideshowSource {
+	if x != nil {
+		return x.Source
+	}
+	return NativeSlideshowSource_NATIVE_SLIDESHOW_SOURCE_UNSPECIFIED
+}
+
+func (x *NativeSlideshow) GetIntervalOptions() []int32 {
+	if x != nil {
+		return x.IntervalOptions
+	}
+	return nil
+}
+
+// vigo's slideshow selects the next of its artworks (LibraryService
+// SetVigoSlideshowMembership) on a timer, only while the TV shows art.
+type VigoSlideshow struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Running bool                   `protobuf:"varint,1,opt,name=running,proto3" json:"running,omitempty"`
+	// Kept while stopped, for the next start.
+	IntervalMinutes int32 `protobuf:"varint,2,opt,name=interval_minutes,json=intervalMinutes,proto3" json:"interval_minutes,omitempty"`
+	Shuffle         bool  `protobuf:"varint,3,opt,name=shuffle,proto3" json:"shuffle,omitempty"`
+	// Artworks in the slideshow that are on the TV.
+	ArtworkCount int32 `protobuf:"varint,4,opt,name=artwork_count,json=artworkCount,proto3" json:"artwork_count,omitempty"`
+	// When the next artwork is due while running: unset when it is due at
+	// once, in the past when it is waiting for the TV to show art.
+	NextChangeAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=next_change_at,json=nextChangeAt,proto3" json:"next_change_at,omitempty"`
+	// The intervals vigo offers, ascending.
+	IntervalOptions []int32 `protobuf:"varint,6,rep,packed,name=interval_options,json=intervalOptions,proto3" json:"interval_options,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *VigoSlideshow) Reset() {
+	*x = VigoSlideshow{}
+	mi := &file_vigo_core_v1_core_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VigoSlideshow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VigoSlideshow) ProtoMessage() {}
+
+func (x *VigoSlideshow) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_core_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VigoSlideshow.ProtoReflect.Descriptor instead.
+func (*VigoSlideshow) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *VigoSlideshow) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+func (x *VigoSlideshow) GetIntervalMinutes() int32 {
+	if x != nil {
+		return x.IntervalMinutes
+	}
+	return 0
+}
+
+func (x *VigoSlideshow) GetShuffle() bool {
+	if x != nil {
+		return x.Shuffle
+	}
+	return false
+}
+
+func (x *VigoSlideshow) GetArtworkCount() int32 {
+	if x != nil {
+		return x.ArtworkCount
+	}
+	return 0
+}
+
+func (x *VigoSlideshow) GetNextChangeAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextChangeAt
+	}
+	return nil
+}
+
+func (x *VigoSlideshow) GetIntervalOptions() []int32 {
 	if x != nil {
 		return x.IntervalOptions
 	}
@@ -619,7 +887,7 @@ type Device struct {
 
 func (x *Device) Reset() {
 	*x = Device{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[3]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +899,7 @@ func (x *Device) String() string {
 func (*Device) ProtoMessage() {}
 
 func (x *Device) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[3]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +912,7 @@ func (x *Device) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Device.ProtoReflect.Descriptor instead.
 func (*Device) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{3}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Device) GetModel() string {
@@ -708,7 +976,7 @@ type Warning struct {
 
 func (x *Warning) Reset() {
 	*x = Warning{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[4]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +988,7 @@ func (x *Warning) String() string {
 func (*Warning) ProtoMessage() {}
 
 func (x *Warning) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[4]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +1001,7 @@ func (x *Warning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Warning.ProtoReflect.Descriptor instead.
 func (*Warning) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{4}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Warning) GetCode() string {
@@ -765,7 +1033,7 @@ type GetStatusRequest struct {
 
 func (x *GetStatusRequest) Reset() {
 	*x = GetStatusRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[5]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +1045,7 @@ func (x *GetStatusRequest) String() string {
 func (*GetStatusRequest) ProtoMessage() {}
 
 func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[5]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +1058,7 @@ func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetStatusRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{5}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{7}
 }
 
 type GetStatusResponse struct {
@@ -802,7 +1070,7 @@ type GetStatusResponse struct {
 
 func (x *GetStatusResponse) Reset() {
 	*x = GetStatusResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[6]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +1082,7 @@ func (x *GetStatusResponse) String() string {
 func (*GetStatusResponse) ProtoMessage() {}
 
 func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[6]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +1095,7 @@ func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetStatusResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{6}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetStatusResponse) GetStatus() *Status {
@@ -845,7 +1113,7 @@ type RefreshRequest struct {
 
 func (x *RefreshRequest) Reset() {
 	*x = RefreshRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[7]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -857,7 +1125,7 @@ func (x *RefreshRequest) String() string {
 func (*RefreshRequest) ProtoMessage() {}
 
 func (x *RefreshRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[7]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -870,7 +1138,7 @@ func (x *RefreshRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshRequest.ProtoReflect.Descriptor instead.
 func (*RefreshRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{7}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{9}
 }
 
 type RefreshResponse struct {
@@ -882,7 +1150,7 @@ type RefreshResponse struct {
 
 func (x *RefreshResponse) Reset() {
 	*x = RefreshResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[8]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1162,7 @@ func (x *RefreshResponse) String() string {
 func (*RefreshResponse) ProtoMessage() {}
 
 func (x *RefreshResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[8]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1175,7 @@ func (x *RefreshResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshResponse.ProtoReflect.Descriptor instead.
 func (*RefreshResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{8}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RefreshResponse) GetStatus() *Status {
@@ -925,7 +1193,7 @@ type WatchEventsRequest struct {
 
 func (x *WatchEventsRequest) Reset() {
 	*x = WatchEventsRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[9]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -937,7 +1205,7 @@ func (x *WatchEventsRequest) String() string {
 func (*WatchEventsRequest) ProtoMessage() {}
 
 func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[9]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -950,7 +1218,7 @@ func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchEventsRequest.ProtoReflect.Descriptor instead.
 func (*WatchEventsRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{9}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{11}
 }
 
 type WatchEventsResponse struct {
@@ -972,7 +1240,7 @@ type WatchEventsResponse struct {
 
 func (x *WatchEventsResponse) Reset() {
 	*x = WatchEventsResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[10]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -984,7 +1252,7 @@ func (x *WatchEventsResponse) String() string {
 func (*WatchEventsResponse) ProtoMessage() {}
 
 func (x *WatchEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[10]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -997,7 +1265,7 @@ func (x *WatchEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchEventsResponse.ProtoReflect.Descriptor instead.
 func (*WatchEventsResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{10}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WatchEventsResponse) GetTime() *timestamppb.Timestamp {
@@ -1125,16 +1393,19 @@ func (*WatchEventsResponse_LibraryChanged) isWatchEventsResponse_Event() {}
 
 type UpdateSlideshowRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 0 turns the slideshow off; otherwise one of Slideshow.interval_options.
-	IntervalMinutes int32 `protobuf:"varint,1,opt,name=interval_minutes,json=intervalMinutes,proto3" json:"interval_minutes,omitempty"`
-	Shuffle         bool  `protobuf:"varint,2,opt,name=shuffle,proto3" json:"shuffle,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	Kind  SlideshowKind          `protobuf:"varint,1,opt,name=kind,proto3,enum=vigo.core.v1.SlideshowKind" json:"kind,omitempty"`
+	// For NATIVE and VIGO: one of that slideshow's interval_options.
+	IntervalMinutes int32 `protobuf:"varint,2,opt,name=interval_minutes,json=intervalMinutes,proto3" json:"interval_minutes,omitempty"`
+	Shuffle         bool  `protobuf:"varint,3,opt,name=shuffle,proto3" json:"shuffle,omitempty"`
+	// For NATIVE; unspecified means MY_PHOTOS.
+	Source        NativeSlideshowSource `protobuf:"varint,4,opt,name=source,proto3,enum=vigo.core.v1.NativeSlideshowSource" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateSlideshowRequest) Reset() {
 	*x = UpdateSlideshowRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[11]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1146,7 +1417,7 @@ func (x *UpdateSlideshowRequest) String() string {
 func (*UpdateSlideshowRequest) ProtoMessage() {}
 
 func (x *UpdateSlideshowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[11]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1159,7 +1430,14 @@ func (x *UpdateSlideshowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSlideshowRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSlideshowRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{11}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *UpdateSlideshowRequest) GetKind() SlideshowKind {
+	if x != nil {
+		return x.Kind
+	}
+	return SlideshowKind_SLIDESHOW_KIND_UNSPECIFIED
 }
 
 func (x *UpdateSlideshowRequest) GetIntervalMinutes() int32 {
@@ -1176,6 +1454,13 @@ func (x *UpdateSlideshowRequest) GetShuffle() bool {
 	return false
 }
 
+func (x *UpdateSlideshowRequest) GetSource() NativeSlideshowSource {
+	if x != nil {
+		return x.Source
+	}
+	return NativeSlideshowSource_NATIVE_SLIDESHOW_SOURCE_UNSPECIFIED
+}
+
 type UpdateSlideshowResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -1185,7 +1470,7 @@ type UpdateSlideshowResponse struct {
 
 func (x *UpdateSlideshowResponse) Reset() {
 	*x = UpdateSlideshowResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[12]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1197,7 +1482,7 @@ func (x *UpdateSlideshowResponse) String() string {
 func (*UpdateSlideshowResponse) ProtoMessage() {}
 
 func (x *UpdateSlideshowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[12]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1210,7 +1495,7 @@ func (x *UpdateSlideshowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSlideshowResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSlideshowResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{12}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateSlideshowResponse) GetStatus() *Status {
@@ -1232,7 +1517,7 @@ type LibraryChanged struct {
 
 func (x *LibraryChanged) Reset() {
 	*x = LibraryChanged{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[13]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1529,7 @@ func (x *LibraryChanged) String() string {
 func (*LibraryChanged) ProtoMessage() {}
 
 func (x *LibraryChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[13]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1542,7 @@ func (x *LibraryChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryChanged.ProtoReflect.Descriptor instead.
 func (*LibraryChanged) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{13}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LibraryChanged) GetArtworkIds() []string {
@@ -1283,7 +1568,7 @@ type ArtDeleted struct {
 
 func (x *ArtDeleted) Reset() {
 	*x = ArtDeleted{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[14]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1580,7 @@ func (x *ArtDeleted) String() string {
 func (*ArtDeleted) ProtoMessage() {}
 
 func (x *ArtDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[14]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1593,7 @@ func (x *ArtDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtDeleted.ProtoReflect.Descriptor instead.
 func (*ArtDeleted) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{14}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ArtDeleted) GetContentIds() []string {
@@ -1328,7 +1613,7 @@ type ShowArtRequest struct {
 
 func (x *ShowArtRequest) Reset() {
 	*x = ShowArtRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[15]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1340,7 +1625,7 @@ func (x *ShowArtRequest) String() string {
 func (*ShowArtRequest) ProtoMessage() {}
 
 func (x *ShowArtRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[15]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1353,7 +1638,7 @@ func (x *ShowArtRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowArtRequest.ProtoReflect.Descriptor instead.
 func (*ShowArtRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{15}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ShowArtRequest) GetContentId() string {
@@ -1372,7 +1657,7 @@ type ShowArtResponse struct {
 
 func (x *ShowArtResponse) Reset() {
 	*x = ShowArtResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[16]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1384,7 +1669,7 @@ func (x *ShowArtResponse) String() string {
 func (*ShowArtResponse) ProtoMessage() {}
 
 func (x *ShowArtResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[16]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1397,7 +1682,7 @@ func (x *ShowArtResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowArtResponse.ProtoReflect.Descriptor instead.
 func (*ShowArtResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{16}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ShowArtResponse) GetStatus() *Status {
@@ -1416,7 +1701,7 @@ type SetArtModeRequest struct {
 
 func (x *SetArtModeRequest) Reset() {
 	*x = SetArtModeRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[17]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1428,7 +1713,7 @@ func (x *SetArtModeRequest) String() string {
 func (*SetArtModeRequest) ProtoMessage() {}
 
 func (x *SetArtModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[17]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1441,7 +1726,7 @@ func (x *SetArtModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetArtModeRequest.ProtoReflect.Descriptor instead.
 func (*SetArtModeRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{17}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetArtModeRequest) GetOn() bool {
@@ -1460,7 +1745,7 @@ type SetArtModeResponse struct {
 
 func (x *SetArtModeResponse) Reset() {
 	*x = SetArtModeResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[18]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1472,7 +1757,7 @@ func (x *SetArtModeResponse) String() string {
 func (*SetArtModeResponse) ProtoMessage() {}
 
 func (x *SetArtModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[18]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1485,7 +1770,7 @@ func (x *SetArtModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetArtModeResponse.ProtoReflect.Descriptor instead.
 func (*SetArtModeResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{18}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetArtModeResponse) GetStatus() *Status {
@@ -1511,7 +1796,7 @@ type Setting struct {
 
 func (x *Setting) Reset() {
 	*x = Setting{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[19]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1523,7 +1808,7 @@ func (x *Setting) String() string {
 func (*Setting) ProtoMessage() {}
 
 func (x *Setting) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[19]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1536,7 +1821,7 @@ func (x *Setting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Setting.ProtoReflect.Descriptor instead.
 func (*Setting) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{19}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Setting) GetKey() string {
@@ -1613,7 +1898,7 @@ type RangeSetting struct {
 
 func (x *RangeSetting) Reset() {
 	*x = RangeSetting{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[20]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1625,7 +1910,7 @@ func (x *RangeSetting) String() string {
 func (*RangeSetting) ProtoMessage() {}
 
 func (x *RangeSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[20]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1638,7 +1923,7 @@ func (x *RangeSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RangeSetting.ProtoReflect.Descriptor instead.
 func (*RangeSetting) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{20}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RangeSetting) GetValue() int32 {
@@ -1673,7 +1958,7 @@ type EnumSetting struct {
 
 func (x *EnumSetting) Reset() {
 	*x = EnumSetting{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[21]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1970,7 @@ func (x *EnumSetting) String() string {
 func (*EnumSetting) ProtoMessage() {}
 
 func (x *EnumSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[21]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1983,7 @@ func (x *EnumSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnumSetting.ProtoReflect.Descriptor instead.
 func (*EnumSetting) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{21}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *EnumSetting) GetValue() string {
@@ -1724,7 +2009,7 @@ type ToggleSetting struct {
 
 func (x *ToggleSetting) Reset() {
 	*x = ToggleSetting{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[22]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1736,7 +2021,7 @@ func (x *ToggleSetting) String() string {
 func (*ToggleSetting) ProtoMessage() {}
 
 func (x *ToggleSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[22]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1749,7 +2034,7 @@ func (x *ToggleSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToggleSetting.ProtoReflect.Descriptor instead.
 func (*ToggleSetting) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{22}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ToggleSetting) GetValue() bool {
@@ -1767,7 +2052,7 @@ type ListSettingsRequest struct {
 
 func (x *ListSettingsRequest) Reset() {
 	*x = ListSettingsRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[23]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1779,7 +2064,7 @@ func (x *ListSettingsRequest) String() string {
 func (*ListSettingsRequest) ProtoMessage() {}
 
 func (x *ListSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[23]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1792,7 +2077,7 @@ func (x *ListSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ListSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{23}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{25}
 }
 
 type ListSettingsResponse struct {
@@ -1804,7 +2089,7 @@ type ListSettingsResponse struct {
 
 func (x *ListSettingsResponse) Reset() {
 	*x = ListSettingsResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[24]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1816,7 +2101,7 @@ func (x *ListSettingsResponse) String() string {
 func (*ListSettingsResponse) ProtoMessage() {}
 
 func (x *ListSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[24]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1829,7 +2114,7 @@ func (x *ListSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ListSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{24}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListSettingsResponse) GetSettings() []*Setting {
@@ -1854,7 +2139,7 @@ type UpdateSettingRequest struct {
 
 func (x *UpdateSettingRequest) Reset() {
 	*x = UpdateSettingRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[25]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1866,7 +2151,7 @@ func (x *UpdateSettingRequest) String() string {
 func (*UpdateSettingRequest) ProtoMessage() {}
 
 func (x *UpdateSettingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[25]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1879,7 +2164,7 @@ func (x *UpdateSettingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{25}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateSettingRequest) GetKey() string {
@@ -1957,7 +2242,7 @@ type UpdateSettingResponse struct {
 
 func (x *UpdateSettingResponse) Reset() {
 	*x = UpdateSettingResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[26]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1969,7 +2254,7 @@ func (x *UpdateSettingResponse) String() string {
 func (*UpdateSettingResponse) ProtoMessage() {}
 
 func (x *UpdateSettingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[26]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1982,7 +2267,7 @@ func (x *UpdateSettingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{26}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpdateSettingResponse) GetSetting() *Setting {
@@ -2011,7 +2296,7 @@ type SendKeyRequest struct {
 
 func (x *SendKeyRequest) Reset() {
 	*x = SendKeyRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[27]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2023,7 +2308,7 @@ func (x *SendKeyRequest) String() string {
 func (*SendKeyRequest) ProtoMessage() {}
 
 func (x *SendKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[27]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2036,7 +2321,7 @@ func (x *SendKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendKeyRequest.ProtoReflect.Descriptor instead.
 func (*SendKeyRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{27}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SendKeyRequest) GetKey() string {
@@ -2061,7 +2346,7 @@ type SendKeyResponse struct {
 
 func (x *SendKeyResponse) Reset() {
 	*x = SendKeyResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[28]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2073,7 +2358,7 @@ func (x *SendKeyResponse) String() string {
 func (*SendKeyResponse) ProtoMessage() {}
 
 func (x *SendKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[28]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2086,7 +2371,7 @@ func (x *SendKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendKeyResponse.ProtoReflect.Descriptor instead.
 func (*SendKeyResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{28}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{30}
 }
 
 type Artwork struct {
@@ -2111,7 +2396,7 @@ type Artwork struct {
 
 func (x *Artwork) Reset() {
 	*x = Artwork{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[29]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2123,7 +2408,7 @@ func (x *Artwork) String() string {
 func (*Artwork) ProtoMessage() {}
 
 func (x *Artwork) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[29]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2136,7 +2421,7 @@ func (x *Artwork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Artwork.ProtoReflect.Descriptor instead.
 func (*Artwork) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{29}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *Artwork) GetContentId() string {
@@ -2219,7 +2504,7 @@ type ListArtRequest struct {
 
 func (x *ListArtRequest) Reset() {
 	*x = ListArtRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[30]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2231,7 +2516,7 @@ func (x *ListArtRequest) String() string {
 func (*ListArtRequest) ProtoMessage() {}
 
 func (x *ListArtRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[30]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2244,7 +2529,7 @@ func (x *ListArtRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArtRequest.ProtoReflect.Descriptor instead.
 func (*ListArtRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{30}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListArtRequest) GetCategoryId() string {
@@ -2264,7 +2549,7 @@ type ListArtResponse struct {
 
 func (x *ListArtResponse) Reset() {
 	*x = ListArtResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[31]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2276,7 +2561,7 @@ func (x *ListArtResponse) String() string {
 func (*ListArtResponse) ProtoMessage() {}
 
 func (x *ListArtResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[31]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2289,7 +2574,7 @@ func (x *ListArtResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArtResponse.ProtoReflect.Descriptor instead.
 func (*ListArtResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{31}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListArtResponse) GetArtworks() []*Artwork {
@@ -2315,7 +2600,7 @@ type SelectArtRequest struct {
 
 func (x *SelectArtRequest) Reset() {
 	*x = SelectArtRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[32]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2327,7 +2612,7 @@ func (x *SelectArtRequest) String() string {
 func (*SelectArtRequest) ProtoMessage() {}
 
 func (x *SelectArtRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[32]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2340,7 +2625,7 @@ func (x *SelectArtRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectArtRequest.ProtoReflect.Descriptor instead.
 func (*SelectArtRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{32}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SelectArtRequest) GetContentId() string {
@@ -2359,7 +2644,7 @@ type SelectArtResponse struct {
 
 func (x *SelectArtResponse) Reset() {
 	*x = SelectArtResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[33]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2371,7 +2656,7 @@ func (x *SelectArtResponse) String() string {
 func (*SelectArtResponse) ProtoMessage() {}
 
 func (x *SelectArtResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[33]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2384,7 +2669,7 @@ func (x *SelectArtResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectArtResponse.ProtoReflect.Descriptor instead.
 func (*SelectArtResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{33}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SelectArtResponse) GetStatus() *Status {
@@ -2403,7 +2688,7 @@ type DeleteArtRequest struct {
 
 func (x *DeleteArtRequest) Reset() {
 	*x = DeleteArtRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[34]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2415,7 +2700,7 @@ func (x *DeleteArtRequest) String() string {
 func (*DeleteArtRequest) ProtoMessage() {}
 
 func (x *DeleteArtRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[34]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2428,7 +2713,7 @@ func (x *DeleteArtRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArtRequest.ProtoReflect.Descriptor instead.
 func (*DeleteArtRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{34}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *DeleteArtRequest) GetContentIds() []string {
@@ -2447,7 +2732,7 @@ type DeleteArtResponse struct {
 
 func (x *DeleteArtResponse) Reset() {
 	*x = DeleteArtResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[35]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2459,7 +2744,7 @@ func (x *DeleteArtResponse) String() string {
 func (*DeleteArtResponse) ProtoMessage() {}
 
 func (x *DeleteArtResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[35]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2472,7 +2757,7 @@ func (x *DeleteArtResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArtResponse.ProtoReflect.Descriptor instead.
 func (*DeleteArtResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{35}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *DeleteArtResponse) GetDeletedContentIds() []string {
@@ -2490,7 +2775,7 @@ type ListMattesRequest struct {
 
 func (x *ListMattesRequest) Reset() {
 	*x = ListMattesRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[36]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2502,7 +2787,7 @@ func (x *ListMattesRequest) String() string {
 func (*ListMattesRequest) ProtoMessage() {}
 
 func (x *ListMattesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[36]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2515,7 +2800,7 @@ func (x *ListMattesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMattesRequest.ProtoReflect.Descriptor instead.
 func (*ListMattesRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{36}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{38}
 }
 
 type MatteColor struct {
@@ -2529,7 +2814,7 @@ type MatteColor struct {
 
 func (x *MatteColor) Reset() {
 	*x = MatteColor{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[37]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2541,7 +2826,7 @@ func (x *MatteColor) String() string {
 func (*MatteColor) ProtoMessage() {}
 
 func (x *MatteColor) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[37]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2554,7 +2839,7 @@ func (x *MatteColor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatteColor.ProtoReflect.Descriptor instead.
 func (*MatteColor) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{37}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *MatteColor) GetName() string {
@@ -2581,7 +2866,7 @@ type ListMattesResponse struct {
 
 func (x *ListMattesResponse) Reset() {
 	*x = ListMattesResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[38]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2593,7 +2878,7 @@ func (x *ListMattesResponse) String() string {
 func (*ListMattesResponse) ProtoMessage() {}
 
 func (x *ListMattesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[38]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2606,7 +2891,7 @@ func (x *ListMattesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMattesResponse.ProtoReflect.Descriptor instead.
 func (*ListMattesResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{38}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListMattesResponse) GetMatteTypes() []string {
@@ -2635,7 +2920,7 @@ type ChangeMatteRequest struct {
 
 func (x *ChangeMatteRequest) Reset() {
 	*x = ChangeMatteRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[39]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2647,7 +2932,7 @@ func (x *ChangeMatteRequest) String() string {
 func (*ChangeMatteRequest) ProtoMessage() {}
 
 func (x *ChangeMatteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[39]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2660,7 +2945,7 @@ func (x *ChangeMatteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMatteRequest.ProtoReflect.Descriptor instead.
 func (*ChangeMatteRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{39}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ChangeMatteRequest) GetContentId() string {
@@ -2693,7 +2978,7 @@ type ChangeMatteResponse struct {
 
 func (x *ChangeMatteResponse) Reset() {
 	*x = ChangeMatteResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[40]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2705,7 +2990,7 @@ func (x *ChangeMatteResponse) String() string {
 func (*ChangeMatteResponse) ProtoMessage() {}
 
 func (x *ChangeMatteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[40]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2718,7 +3003,7 @@ func (x *ChangeMatteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMatteResponse.ProtoReflect.Descriptor instead.
 func (*ChangeMatteResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{40}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ChangeMatteResponse) GetArtwork() *Artwork {
@@ -2740,7 +3025,7 @@ type Pairing struct {
 
 func (x *Pairing) Reset() {
 	*x = Pairing{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[41]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2752,7 +3037,7 @@ func (x *Pairing) String() string {
 func (*Pairing) ProtoMessage() {}
 
 func (x *Pairing) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[41]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2765,7 +3050,7 @@ func (x *Pairing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pairing.ProtoReflect.Descriptor instead.
 func (*Pairing) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{41}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *Pairing) GetState() PairingState {
@@ -2797,7 +3082,7 @@ type GetPairingRequest struct {
 
 func (x *GetPairingRequest) Reset() {
 	*x = GetPairingRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[42]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2809,7 +3094,7 @@ func (x *GetPairingRequest) String() string {
 func (*GetPairingRequest) ProtoMessage() {}
 
 func (x *GetPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[42]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2822,7 +3107,7 @@ func (x *GetPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPairingRequest.ProtoReflect.Descriptor instead.
 func (*GetPairingRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{42}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{44}
 }
 
 type GetPairingResponse struct {
@@ -2834,7 +3119,7 @@ type GetPairingResponse struct {
 
 func (x *GetPairingResponse) Reset() {
 	*x = GetPairingResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[43]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2846,7 +3131,7 @@ func (x *GetPairingResponse) String() string {
 func (*GetPairingResponse) ProtoMessage() {}
 
 func (x *GetPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[43]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2859,7 +3144,7 @@ func (x *GetPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPairingResponse.ProtoReflect.Descriptor instead.
 func (*GetPairingResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{43}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetPairingResponse) GetPairing() *Pairing {
@@ -2877,7 +3162,7 @@ type StartPairingRequest struct {
 
 func (x *StartPairingRequest) Reset() {
 	*x = StartPairingRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[44]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2889,7 +3174,7 @@ func (x *StartPairingRequest) String() string {
 func (*StartPairingRequest) ProtoMessage() {}
 
 func (x *StartPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[44]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2902,7 +3187,7 @@ func (x *StartPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartPairingRequest.ProtoReflect.Descriptor instead.
 func (*StartPairingRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{44}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{46}
 }
 
 type StartPairingResponse struct {
@@ -2914,7 +3199,7 @@ type StartPairingResponse struct {
 
 func (x *StartPairingResponse) Reset() {
 	*x = StartPairingResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[45]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2926,7 +3211,7 @@ func (x *StartPairingResponse) String() string {
 func (*StartPairingResponse) ProtoMessage() {}
 
 func (x *StartPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[45]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2939,7 +3224,7 @@ func (x *StartPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartPairingResponse.ProtoReflect.Descriptor instead.
 func (*StartPairingResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{45}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *StartPairingResponse) GetPairing() *Pairing {
@@ -2957,7 +3242,7 @@ type CancelPairingRequest struct {
 
 func (x *CancelPairingRequest) Reset() {
 	*x = CancelPairingRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[46]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2969,7 +3254,7 @@ func (x *CancelPairingRequest) String() string {
 func (*CancelPairingRequest) ProtoMessage() {}
 
 func (x *CancelPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[46]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2982,7 +3267,7 @@ func (x *CancelPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelPairingRequest.ProtoReflect.Descriptor instead.
 func (*CancelPairingRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{46}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{48}
 }
 
 type CancelPairingResponse struct {
@@ -2994,7 +3279,7 @@ type CancelPairingResponse struct {
 
 func (x *CancelPairingResponse) Reset() {
 	*x = CancelPairingResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[47]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3006,7 +3291,7 @@ func (x *CancelPairingResponse) String() string {
 func (*CancelPairingResponse) ProtoMessage() {}
 
 func (x *CancelPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[47]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3019,7 +3304,7 @@ func (x *CancelPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelPairingResponse.ProtoReflect.Descriptor instead.
 func (*CancelPairingResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{47}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CancelPairingResponse) GetPairing() *Pairing {
@@ -3042,7 +3327,7 @@ type Config struct {
 
 func (x *Config) Reset() {
 	*x = Config{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[48]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3054,7 +3339,7 @@ func (x *Config) String() string {
 func (*Config) ProtoMessage() {}
 
 func (x *Config) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[48]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3067,7 +3352,7 @@ func (x *Config) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Config.ProtoReflect.Descriptor instead.
 func (*Config) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{48}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *Config) GetTvHost() string {
@@ -3099,7 +3384,7 @@ type GetConfigRequest struct {
 
 func (x *GetConfigRequest) Reset() {
 	*x = GetConfigRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[49]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3111,7 +3396,7 @@ func (x *GetConfigRequest) String() string {
 func (*GetConfigRequest) ProtoMessage() {}
 
 func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[49]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3124,7 +3409,7 @@ func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetConfigRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{49}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{51}
 }
 
 type GetConfigResponse struct {
@@ -3136,7 +3421,7 @@ type GetConfigResponse struct {
 
 func (x *GetConfigResponse) Reset() {
 	*x = GetConfigResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[50]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3148,7 +3433,7 @@ func (x *GetConfigResponse) String() string {
 func (*GetConfigResponse) ProtoMessage() {}
 
 func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[50]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3161,7 +3446,7 @@ func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetConfigResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{50}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetConfigResponse) GetConfig() *Config {
@@ -3180,7 +3465,7 @@ type UpdateConfigRequest struct {
 
 func (x *UpdateConfigRequest) Reset() {
 	*x = UpdateConfigRequest{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[51]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3192,7 +3477,7 @@ func (x *UpdateConfigRequest) String() string {
 func (*UpdateConfigRequest) ProtoMessage() {}
 
 func (x *UpdateConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[51]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3205,7 +3490,7 @@ func (x *UpdateConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateConfigRequest.ProtoReflect.Descriptor instead.
 func (*UpdateConfigRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{51}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *UpdateConfigRequest) GetConfig() *Config {
@@ -3224,7 +3509,7 @@ type UpdateConfigResponse struct {
 
 func (x *UpdateConfigResponse) Reset() {
 	*x = UpdateConfigResponse{}
-	mi := &file_vigo_core_v1_core_proto_msgTypes[52]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3236,7 +3521,7 @@ func (x *UpdateConfigResponse) String() string {
 func (*UpdateConfigResponse) ProtoMessage() {}
 
 func (x *UpdateConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_core_proto_msgTypes[52]
+	mi := &file_vigo_core_v1_core_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3249,7 +3534,7 @@ func (x *UpdateConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateConfigResponse.ProtoReflect.Descriptor instead.
 func (*UpdateConfigResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{52}
+	return file_vigo_core_v1_core_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *UpdateConfigResponse) GetConfig() *Config {
@@ -3285,11 +3570,23 @@ const file_vigo_core_v1_core_proto_rawDesc = "" +
 	"\n" +
 	"content_id\x18\x01 \x01(\tR\tcontentId\x12\x19\n" +
 	"\bmatte_id\x18\x02 \x01(\tR\amatteId\x12*\n" +
-	"\x11portrait_matte_id\x18\x03 \x01(\tR\x0fportraitMatteIdJ\x04\b\x04\x10\x05R\tconfirmed\"{\n" +
-	"\tSlideshow\x12)\n" +
+	"\x11portrait_matte_id\x18\x03 \x01(\tR\x0fportraitMatteIdJ\x04\b\x04\x10\x05R\tconfirmed\"\xa4\x01\n" +
+	"\tSlideshow\x12/\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1b.vigo.core.v1.SlideshowKindR\x04kind\x125\n" +
+	"\x06native\x18\x02 \x01(\v2\x1d.vigo.core.v1.NativeSlideshowR\x06native\x12/\n" +
+	"\x04vigo\x18\x03 \x01(\v2\x1b.vigo.core.v1.VigoSlideshowR\x04vigo\"\xbe\x01\n" +
+	"\x0fNativeSlideshow\x12)\n" +
 	"\x10interval_minutes\x18\x01 \x01(\x05R\x0fintervalMinutes\x12\x18\n" +
-	"\ashuffle\x18\x02 \x01(\bR\ashuffle\x12)\n" +
-	"\x10interval_options\x18\x03 \x03(\x05R\x0fintervalOptions\"\x8c\x02\n" +
+	"\ashuffle\x18\x02 \x01(\bR\ashuffle\x12;\n" +
+	"\x06source\x18\x03 \x01(\x0e2#.vigo.core.v1.NativeSlideshowSourceR\x06source\x12)\n" +
+	"\x10interval_options\x18\x04 \x03(\x05R\x0fintervalOptions\"\x80\x02\n" +
+	"\rVigoSlideshow\x12\x18\n" +
+	"\arunning\x18\x01 \x01(\bR\arunning\x12)\n" +
+	"\x10interval_minutes\x18\x02 \x01(\x05R\x0fintervalMinutes\x12\x18\n" +
+	"\ashuffle\x18\x03 \x01(\bR\ashuffle\x12#\n" +
+	"\rartwork_count\x18\x04 \x01(\x05R\fartworkCount\x12@\n" +
+	"\x0enext_change_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\fnextChangeAt\x12)\n" +
+	"\x10interval_options\x18\x06 \x03(\x05R\x0fintervalOptions\"\x8c\x02\n" +
 	"\x06Device\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x1d\n" +
 	"\n" +
@@ -3320,10 +3617,12 @@ const file_vigo_core_v1_core_proto_rawDesc = "" +
 	"\x0fsetting_changed\x18\x06 \x01(\v2\x15.vigo.core.v1.SettingH\x00R\x0esettingChanged\x121\n" +
 	"\apairing\x18\a \x01(\v2\x15.vigo.core.v1.PairingH\x00R\apairing\x12G\n" +
 	"\x0flibrary_changed\x18\b \x01(\v2\x1c.vigo.core.v1.LibraryChangedH\x00R\x0elibraryChangedB\a\n" +
-	"\x05event\"]\n" +
-	"\x16UpdateSlideshowRequest\x12)\n" +
-	"\x10interval_minutes\x18\x01 \x01(\x05R\x0fintervalMinutes\x12\x18\n" +
-	"\ashuffle\x18\x02 \x01(\bR\ashuffle\"G\n" +
+	"\x05event\"\xcb\x01\n" +
+	"\x16UpdateSlideshowRequest\x12/\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1b.vigo.core.v1.SlideshowKindR\x04kind\x12)\n" +
+	"\x10interval_minutes\x18\x02 \x01(\x05R\x0fintervalMinutes\x12\x18\n" +
+	"\ashuffle\x18\x03 \x01(\bR\ashuffle\x12;\n" +
+	"\x06source\x18\x04 \x01(\x0e2#.vigo.core.v1.NativeSlideshowSourceR\x06source\"G\n" +
 	"\x17UpdateSlideshowResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.vigo.core.v1.StatusR\x06status\"P\n" +
 	"\x0eLibraryChanged\x12\x1f\n" +
@@ -3465,7 +3764,16 @@ const file_vigo_core_v1_core_proto_rawDesc = "" +
 	"\x1aCONNECTION_STATE_CONNECTED\x10\x03\x12\x1f\n" +
 	"\x1bCONNECTION_STATE_NOT_PAIRED\x10\x04\x12 \n" +
 	"\x1cCONNECTION_STATE_NO_ART_HOST\x10\x05\x12$\n" +
-	" CONNECTION_STATE_STANDBY_REPLICA\x10\x06*k\n" +
+	" CONNECTION_STATE_STANDBY_REPLICA\x10\x06*{\n" +
+	"\rSlideshowKind\x12\x1e\n" +
+	"\x1aSLIDESHOW_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12SLIDESHOW_KIND_OFF\x10\x01\x12\x19\n" +
+	"\x15SLIDESHOW_KIND_NATIVE\x10\x02\x12\x17\n" +
+	"\x13SLIDESHOW_KIND_VIGO\x10\x03*\x8f\x01\n" +
+	"\x15NativeSlideshowSource\x12'\n" +
+	"#NATIVE_SLIDESHOW_SOURCE_UNSPECIFIED\x10\x00\x12%\n" +
+	"!NATIVE_SLIDESHOW_SOURCE_MY_PHOTOS\x10\x01\x12&\n" +
+	"\"NATIVE_SLIDESHOW_SOURCE_FAVOURITES\x10\x02*k\n" +
 	"\tKeyAction\x12\x1a\n" +
 	"\x16KEY_ACTION_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10KEY_ACTION_CLICK\x10\x01\x12\x14\n" +
@@ -3522,156 +3830,167 @@ func file_vigo_core_v1_core_proto_rawDescGZIP() []byte {
 	return file_vigo_core_v1_core_proto_rawDescData
 }
 
-var file_vigo_core_v1_core_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_vigo_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_vigo_core_v1_core_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_vigo_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_vigo_core_v1_core_proto_goTypes = []any{
 	(PowerState)(0),                 // 0: vigo.core.v1.PowerState
 	(ArtModeState)(0),               // 1: vigo.core.v1.ArtModeState
 	(ConnectionState)(0),            // 2: vigo.core.v1.ConnectionState
-	(KeyAction)(0),                  // 3: vigo.core.v1.KeyAction
-	(ContentType)(0),                // 4: vigo.core.v1.ContentType
-	(PairingState)(0),               // 5: vigo.core.v1.PairingState
-	(*Status)(nil),                  // 6: vigo.core.v1.Status
-	(*SelectedArt)(nil),             // 7: vigo.core.v1.SelectedArt
-	(*Slideshow)(nil),               // 8: vigo.core.v1.Slideshow
-	(*Device)(nil),                  // 9: vigo.core.v1.Device
-	(*Warning)(nil),                 // 10: vigo.core.v1.Warning
-	(*GetStatusRequest)(nil),        // 11: vigo.core.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),       // 12: vigo.core.v1.GetStatusResponse
-	(*RefreshRequest)(nil),          // 13: vigo.core.v1.RefreshRequest
-	(*RefreshResponse)(nil),         // 14: vigo.core.v1.RefreshResponse
-	(*WatchEventsRequest)(nil),      // 15: vigo.core.v1.WatchEventsRequest
-	(*WatchEventsResponse)(nil),     // 16: vigo.core.v1.WatchEventsResponse
-	(*UpdateSlideshowRequest)(nil),  // 17: vigo.core.v1.UpdateSlideshowRequest
-	(*UpdateSlideshowResponse)(nil), // 18: vigo.core.v1.UpdateSlideshowResponse
-	(*LibraryChanged)(nil),          // 19: vigo.core.v1.LibraryChanged
-	(*ArtDeleted)(nil),              // 20: vigo.core.v1.ArtDeleted
-	(*ShowArtRequest)(nil),          // 21: vigo.core.v1.ShowArtRequest
-	(*ShowArtResponse)(nil),         // 22: vigo.core.v1.ShowArtResponse
-	(*SetArtModeRequest)(nil),       // 23: vigo.core.v1.SetArtModeRequest
-	(*SetArtModeResponse)(nil),      // 24: vigo.core.v1.SetArtModeResponse
-	(*Setting)(nil),                 // 25: vigo.core.v1.Setting
-	(*RangeSetting)(nil),            // 26: vigo.core.v1.RangeSetting
-	(*EnumSetting)(nil),             // 27: vigo.core.v1.EnumSetting
-	(*ToggleSetting)(nil),           // 28: vigo.core.v1.ToggleSetting
-	(*ListSettingsRequest)(nil),     // 29: vigo.core.v1.ListSettingsRequest
-	(*ListSettingsResponse)(nil),    // 30: vigo.core.v1.ListSettingsResponse
-	(*UpdateSettingRequest)(nil),    // 31: vigo.core.v1.UpdateSettingRequest
-	(*UpdateSettingResponse)(nil),   // 32: vigo.core.v1.UpdateSettingResponse
-	(*SendKeyRequest)(nil),          // 33: vigo.core.v1.SendKeyRequest
-	(*SendKeyResponse)(nil),         // 34: vigo.core.v1.SendKeyResponse
-	(*Artwork)(nil),                 // 35: vigo.core.v1.Artwork
-	(*ListArtRequest)(nil),          // 36: vigo.core.v1.ListArtRequest
-	(*ListArtResponse)(nil),         // 37: vigo.core.v1.ListArtResponse
-	(*SelectArtRequest)(nil),        // 38: vigo.core.v1.SelectArtRequest
-	(*SelectArtResponse)(nil),       // 39: vigo.core.v1.SelectArtResponse
-	(*DeleteArtRequest)(nil),        // 40: vigo.core.v1.DeleteArtRequest
-	(*DeleteArtResponse)(nil),       // 41: vigo.core.v1.DeleteArtResponse
-	(*ListMattesRequest)(nil),       // 42: vigo.core.v1.ListMattesRequest
-	(*MatteColor)(nil),              // 43: vigo.core.v1.MatteColor
-	(*ListMattesResponse)(nil),      // 44: vigo.core.v1.ListMattesResponse
-	(*ChangeMatteRequest)(nil),      // 45: vigo.core.v1.ChangeMatteRequest
-	(*ChangeMatteResponse)(nil),     // 46: vigo.core.v1.ChangeMatteResponse
-	(*Pairing)(nil),                 // 47: vigo.core.v1.Pairing
-	(*GetPairingRequest)(nil),       // 48: vigo.core.v1.GetPairingRequest
-	(*GetPairingResponse)(nil),      // 49: vigo.core.v1.GetPairingResponse
-	(*StartPairingRequest)(nil),     // 50: vigo.core.v1.StartPairingRequest
-	(*StartPairingResponse)(nil),    // 51: vigo.core.v1.StartPairingResponse
-	(*CancelPairingRequest)(nil),    // 52: vigo.core.v1.CancelPairingRequest
-	(*CancelPairingResponse)(nil),   // 53: vigo.core.v1.CancelPairingResponse
-	(*Config)(nil),                  // 54: vigo.core.v1.Config
-	(*GetConfigRequest)(nil),        // 55: vigo.core.v1.GetConfigRequest
-	(*GetConfigResponse)(nil),       // 56: vigo.core.v1.GetConfigResponse
-	(*UpdateConfigRequest)(nil),     // 57: vigo.core.v1.UpdateConfigRequest
-	(*UpdateConfigResponse)(nil),    // 58: vigo.core.v1.UpdateConfigResponse
-	(*timestamppb.Timestamp)(nil),   // 59: google.protobuf.Timestamp
+	(SlideshowKind)(0),              // 3: vigo.core.v1.SlideshowKind
+	(NativeSlideshowSource)(0),      // 4: vigo.core.v1.NativeSlideshowSource
+	(KeyAction)(0),                  // 5: vigo.core.v1.KeyAction
+	(ContentType)(0),                // 6: vigo.core.v1.ContentType
+	(PairingState)(0),               // 7: vigo.core.v1.PairingState
+	(*Status)(nil),                  // 8: vigo.core.v1.Status
+	(*SelectedArt)(nil),             // 9: vigo.core.v1.SelectedArt
+	(*Slideshow)(nil),               // 10: vigo.core.v1.Slideshow
+	(*NativeSlideshow)(nil),         // 11: vigo.core.v1.NativeSlideshow
+	(*VigoSlideshow)(nil),           // 12: vigo.core.v1.VigoSlideshow
+	(*Device)(nil),                  // 13: vigo.core.v1.Device
+	(*Warning)(nil),                 // 14: vigo.core.v1.Warning
+	(*GetStatusRequest)(nil),        // 15: vigo.core.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),       // 16: vigo.core.v1.GetStatusResponse
+	(*RefreshRequest)(nil),          // 17: vigo.core.v1.RefreshRequest
+	(*RefreshResponse)(nil),         // 18: vigo.core.v1.RefreshResponse
+	(*WatchEventsRequest)(nil),      // 19: vigo.core.v1.WatchEventsRequest
+	(*WatchEventsResponse)(nil),     // 20: vigo.core.v1.WatchEventsResponse
+	(*UpdateSlideshowRequest)(nil),  // 21: vigo.core.v1.UpdateSlideshowRequest
+	(*UpdateSlideshowResponse)(nil), // 22: vigo.core.v1.UpdateSlideshowResponse
+	(*LibraryChanged)(nil),          // 23: vigo.core.v1.LibraryChanged
+	(*ArtDeleted)(nil),              // 24: vigo.core.v1.ArtDeleted
+	(*ShowArtRequest)(nil),          // 25: vigo.core.v1.ShowArtRequest
+	(*ShowArtResponse)(nil),         // 26: vigo.core.v1.ShowArtResponse
+	(*SetArtModeRequest)(nil),       // 27: vigo.core.v1.SetArtModeRequest
+	(*SetArtModeResponse)(nil),      // 28: vigo.core.v1.SetArtModeResponse
+	(*Setting)(nil),                 // 29: vigo.core.v1.Setting
+	(*RangeSetting)(nil),            // 30: vigo.core.v1.RangeSetting
+	(*EnumSetting)(nil),             // 31: vigo.core.v1.EnumSetting
+	(*ToggleSetting)(nil),           // 32: vigo.core.v1.ToggleSetting
+	(*ListSettingsRequest)(nil),     // 33: vigo.core.v1.ListSettingsRequest
+	(*ListSettingsResponse)(nil),    // 34: vigo.core.v1.ListSettingsResponse
+	(*UpdateSettingRequest)(nil),    // 35: vigo.core.v1.UpdateSettingRequest
+	(*UpdateSettingResponse)(nil),   // 36: vigo.core.v1.UpdateSettingResponse
+	(*SendKeyRequest)(nil),          // 37: vigo.core.v1.SendKeyRequest
+	(*SendKeyResponse)(nil),         // 38: vigo.core.v1.SendKeyResponse
+	(*Artwork)(nil),                 // 39: vigo.core.v1.Artwork
+	(*ListArtRequest)(nil),          // 40: vigo.core.v1.ListArtRequest
+	(*ListArtResponse)(nil),         // 41: vigo.core.v1.ListArtResponse
+	(*SelectArtRequest)(nil),        // 42: vigo.core.v1.SelectArtRequest
+	(*SelectArtResponse)(nil),       // 43: vigo.core.v1.SelectArtResponse
+	(*DeleteArtRequest)(nil),        // 44: vigo.core.v1.DeleteArtRequest
+	(*DeleteArtResponse)(nil),       // 45: vigo.core.v1.DeleteArtResponse
+	(*ListMattesRequest)(nil),       // 46: vigo.core.v1.ListMattesRequest
+	(*MatteColor)(nil),              // 47: vigo.core.v1.MatteColor
+	(*ListMattesResponse)(nil),      // 48: vigo.core.v1.ListMattesResponse
+	(*ChangeMatteRequest)(nil),      // 49: vigo.core.v1.ChangeMatteRequest
+	(*ChangeMatteResponse)(nil),     // 50: vigo.core.v1.ChangeMatteResponse
+	(*Pairing)(nil),                 // 51: vigo.core.v1.Pairing
+	(*GetPairingRequest)(nil),       // 52: vigo.core.v1.GetPairingRequest
+	(*GetPairingResponse)(nil),      // 53: vigo.core.v1.GetPairingResponse
+	(*StartPairingRequest)(nil),     // 54: vigo.core.v1.StartPairingRequest
+	(*StartPairingResponse)(nil),    // 55: vigo.core.v1.StartPairingResponse
+	(*CancelPairingRequest)(nil),    // 56: vigo.core.v1.CancelPairingRequest
+	(*CancelPairingResponse)(nil),   // 57: vigo.core.v1.CancelPairingResponse
+	(*Config)(nil),                  // 58: vigo.core.v1.Config
+	(*GetConfigRequest)(nil),        // 59: vigo.core.v1.GetConfigRequest
+	(*GetConfigResponse)(nil),       // 60: vigo.core.v1.GetConfigResponse
+	(*UpdateConfigRequest)(nil),     // 61: vigo.core.v1.UpdateConfigRequest
+	(*UpdateConfigResponse)(nil),    // 62: vigo.core.v1.UpdateConfigResponse
+	(*timestamppb.Timestamp)(nil),   // 63: google.protobuf.Timestamp
 }
 var file_vigo_core_v1_core_proto_depIdxs = []int32{
 	0,  // 0: vigo.core.v1.Status.power:type_name -> vigo.core.v1.PowerState
 	1,  // 1: vigo.core.v1.Status.art_mode:type_name -> vigo.core.v1.ArtModeState
 	2,  // 2: vigo.core.v1.Status.connection:type_name -> vigo.core.v1.ConnectionState
-	7,  // 3: vigo.core.v1.Status.selected_art:type_name -> vigo.core.v1.SelectedArt
-	9,  // 4: vigo.core.v1.Status.device:type_name -> vigo.core.v1.Device
-	10, // 5: vigo.core.v1.Status.warnings:type_name -> vigo.core.v1.Warning
-	59, // 6: vigo.core.v1.Status.updated_at:type_name -> google.protobuf.Timestamp
-	8,  // 7: vigo.core.v1.Status.slideshow:type_name -> vigo.core.v1.Slideshow
-	59, // 8: vigo.core.v1.Warning.since:type_name -> google.protobuf.Timestamp
-	6,  // 9: vigo.core.v1.GetStatusResponse.status:type_name -> vigo.core.v1.Status
-	6,  // 10: vigo.core.v1.RefreshResponse.status:type_name -> vigo.core.v1.Status
-	59, // 11: vigo.core.v1.WatchEventsResponse.time:type_name -> google.protobuf.Timestamp
-	6,  // 12: vigo.core.v1.WatchEventsResponse.status:type_name -> vigo.core.v1.Status
-	35, // 13: vigo.core.v1.WatchEventsResponse.art_added:type_name -> vigo.core.v1.Artwork
-	20, // 14: vigo.core.v1.WatchEventsResponse.art_deleted:type_name -> vigo.core.v1.ArtDeleted
-	7,  // 15: vigo.core.v1.WatchEventsResponse.art_selected:type_name -> vigo.core.v1.SelectedArt
-	25, // 16: vigo.core.v1.WatchEventsResponse.setting_changed:type_name -> vigo.core.v1.Setting
-	47, // 17: vigo.core.v1.WatchEventsResponse.pairing:type_name -> vigo.core.v1.Pairing
-	19, // 18: vigo.core.v1.WatchEventsResponse.library_changed:type_name -> vigo.core.v1.LibraryChanged
-	6,  // 19: vigo.core.v1.UpdateSlideshowResponse.status:type_name -> vigo.core.v1.Status
-	6,  // 20: vigo.core.v1.ShowArtResponse.status:type_name -> vigo.core.v1.Status
-	6,  // 21: vigo.core.v1.SetArtModeResponse.status:type_name -> vigo.core.v1.Status
-	26, // 22: vigo.core.v1.Setting.range:type_name -> vigo.core.v1.RangeSetting
-	27, // 23: vigo.core.v1.Setting.enum:type_name -> vigo.core.v1.EnumSetting
-	28, // 24: vigo.core.v1.Setting.toggle:type_name -> vigo.core.v1.ToggleSetting
-	25, // 25: vigo.core.v1.ListSettingsResponse.settings:type_name -> vigo.core.v1.Setting
-	25, // 26: vigo.core.v1.UpdateSettingResponse.setting:type_name -> vigo.core.v1.Setting
-	3,  // 27: vigo.core.v1.SendKeyRequest.action:type_name -> vigo.core.v1.KeyAction
-	4,  // 28: vigo.core.v1.Artwork.content_type:type_name -> vigo.core.v1.ContentType
-	59, // 29: vigo.core.v1.Artwork.image_date:type_name -> google.protobuf.Timestamp
-	35, // 30: vigo.core.v1.ListArtResponse.artworks:type_name -> vigo.core.v1.Artwork
-	6,  // 31: vigo.core.v1.SelectArtResponse.status:type_name -> vigo.core.v1.Status
-	43, // 32: vigo.core.v1.ListMattesResponse.colors:type_name -> vigo.core.v1.MatteColor
-	35, // 33: vigo.core.v1.ChangeMatteResponse.artwork:type_name -> vigo.core.v1.Artwork
-	5,  // 34: vigo.core.v1.Pairing.state:type_name -> vigo.core.v1.PairingState
-	59, // 35: vigo.core.v1.Pairing.deadline:type_name -> google.protobuf.Timestamp
-	47, // 36: vigo.core.v1.GetPairingResponse.pairing:type_name -> vigo.core.v1.Pairing
-	47, // 37: vigo.core.v1.StartPairingResponse.pairing:type_name -> vigo.core.v1.Pairing
-	47, // 38: vigo.core.v1.CancelPairingResponse.pairing:type_name -> vigo.core.v1.Pairing
-	54, // 39: vigo.core.v1.GetConfigResponse.config:type_name -> vigo.core.v1.Config
-	54, // 40: vigo.core.v1.UpdateConfigRequest.config:type_name -> vigo.core.v1.Config
-	54, // 41: vigo.core.v1.UpdateConfigResponse.config:type_name -> vigo.core.v1.Config
-	11, // 42: vigo.core.v1.TVService.GetStatus:input_type -> vigo.core.v1.GetStatusRequest
-	15, // 43: vigo.core.v1.TVService.WatchEvents:input_type -> vigo.core.v1.WatchEventsRequest
-	13, // 44: vigo.core.v1.TVService.Refresh:input_type -> vigo.core.v1.RefreshRequest
-	21, // 45: vigo.core.v1.TVService.ShowArt:input_type -> vigo.core.v1.ShowArtRequest
-	23, // 46: vigo.core.v1.TVService.SetArtMode:input_type -> vigo.core.v1.SetArtModeRequest
-	29, // 47: vigo.core.v1.TVService.ListSettings:input_type -> vigo.core.v1.ListSettingsRequest
-	31, // 48: vigo.core.v1.TVService.UpdateSetting:input_type -> vigo.core.v1.UpdateSettingRequest
-	33, // 49: vigo.core.v1.TVService.SendKey:input_type -> vigo.core.v1.SendKeyRequest
-	17, // 50: vigo.core.v1.TVService.UpdateSlideshow:input_type -> vigo.core.v1.UpdateSlideshowRequest
-	36, // 51: vigo.core.v1.ArtService.ListArt:input_type -> vigo.core.v1.ListArtRequest
-	38, // 52: vigo.core.v1.ArtService.SelectArt:input_type -> vigo.core.v1.SelectArtRequest
-	40, // 53: vigo.core.v1.ArtService.DeleteArt:input_type -> vigo.core.v1.DeleteArtRequest
-	42, // 54: vigo.core.v1.ArtService.ListMattes:input_type -> vigo.core.v1.ListMattesRequest
-	45, // 55: vigo.core.v1.ArtService.ChangeMatte:input_type -> vigo.core.v1.ChangeMatteRequest
-	48, // 56: vigo.core.v1.PairingService.GetPairing:input_type -> vigo.core.v1.GetPairingRequest
-	50, // 57: vigo.core.v1.PairingService.StartPairing:input_type -> vigo.core.v1.StartPairingRequest
-	52, // 58: vigo.core.v1.PairingService.CancelPairing:input_type -> vigo.core.v1.CancelPairingRequest
-	55, // 59: vigo.core.v1.ConfigService.GetConfig:input_type -> vigo.core.v1.GetConfigRequest
-	57, // 60: vigo.core.v1.ConfigService.UpdateConfig:input_type -> vigo.core.v1.UpdateConfigRequest
-	12, // 61: vigo.core.v1.TVService.GetStatus:output_type -> vigo.core.v1.GetStatusResponse
-	16, // 62: vigo.core.v1.TVService.WatchEvents:output_type -> vigo.core.v1.WatchEventsResponse
-	14, // 63: vigo.core.v1.TVService.Refresh:output_type -> vigo.core.v1.RefreshResponse
-	22, // 64: vigo.core.v1.TVService.ShowArt:output_type -> vigo.core.v1.ShowArtResponse
-	24, // 65: vigo.core.v1.TVService.SetArtMode:output_type -> vigo.core.v1.SetArtModeResponse
-	30, // 66: vigo.core.v1.TVService.ListSettings:output_type -> vigo.core.v1.ListSettingsResponse
-	32, // 67: vigo.core.v1.TVService.UpdateSetting:output_type -> vigo.core.v1.UpdateSettingResponse
-	34, // 68: vigo.core.v1.TVService.SendKey:output_type -> vigo.core.v1.SendKeyResponse
-	18, // 69: vigo.core.v1.TVService.UpdateSlideshow:output_type -> vigo.core.v1.UpdateSlideshowResponse
-	37, // 70: vigo.core.v1.ArtService.ListArt:output_type -> vigo.core.v1.ListArtResponse
-	39, // 71: vigo.core.v1.ArtService.SelectArt:output_type -> vigo.core.v1.SelectArtResponse
-	41, // 72: vigo.core.v1.ArtService.DeleteArt:output_type -> vigo.core.v1.DeleteArtResponse
-	44, // 73: vigo.core.v1.ArtService.ListMattes:output_type -> vigo.core.v1.ListMattesResponse
-	46, // 74: vigo.core.v1.ArtService.ChangeMatte:output_type -> vigo.core.v1.ChangeMatteResponse
-	49, // 75: vigo.core.v1.PairingService.GetPairing:output_type -> vigo.core.v1.GetPairingResponse
-	51, // 76: vigo.core.v1.PairingService.StartPairing:output_type -> vigo.core.v1.StartPairingResponse
-	53, // 77: vigo.core.v1.PairingService.CancelPairing:output_type -> vigo.core.v1.CancelPairingResponse
-	56, // 78: vigo.core.v1.ConfigService.GetConfig:output_type -> vigo.core.v1.GetConfigResponse
-	58, // 79: vigo.core.v1.ConfigService.UpdateConfig:output_type -> vigo.core.v1.UpdateConfigResponse
-	61, // [61:80] is the sub-list for method output_type
-	42, // [42:61] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	9,  // 3: vigo.core.v1.Status.selected_art:type_name -> vigo.core.v1.SelectedArt
+	13, // 4: vigo.core.v1.Status.device:type_name -> vigo.core.v1.Device
+	14, // 5: vigo.core.v1.Status.warnings:type_name -> vigo.core.v1.Warning
+	63, // 6: vigo.core.v1.Status.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 7: vigo.core.v1.Status.slideshow:type_name -> vigo.core.v1.Slideshow
+	3,  // 8: vigo.core.v1.Slideshow.kind:type_name -> vigo.core.v1.SlideshowKind
+	11, // 9: vigo.core.v1.Slideshow.native:type_name -> vigo.core.v1.NativeSlideshow
+	12, // 10: vigo.core.v1.Slideshow.vigo:type_name -> vigo.core.v1.VigoSlideshow
+	4,  // 11: vigo.core.v1.NativeSlideshow.source:type_name -> vigo.core.v1.NativeSlideshowSource
+	63, // 12: vigo.core.v1.VigoSlideshow.next_change_at:type_name -> google.protobuf.Timestamp
+	63, // 13: vigo.core.v1.Warning.since:type_name -> google.protobuf.Timestamp
+	8,  // 14: vigo.core.v1.GetStatusResponse.status:type_name -> vigo.core.v1.Status
+	8,  // 15: vigo.core.v1.RefreshResponse.status:type_name -> vigo.core.v1.Status
+	63, // 16: vigo.core.v1.WatchEventsResponse.time:type_name -> google.protobuf.Timestamp
+	8,  // 17: vigo.core.v1.WatchEventsResponse.status:type_name -> vigo.core.v1.Status
+	39, // 18: vigo.core.v1.WatchEventsResponse.art_added:type_name -> vigo.core.v1.Artwork
+	24, // 19: vigo.core.v1.WatchEventsResponse.art_deleted:type_name -> vigo.core.v1.ArtDeleted
+	9,  // 20: vigo.core.v1.WatchEventsResponse.art_selected:type_name -> vigo.core.v1.SelectedArt
+	29, // 21: vigo.core.v1.WatchEventsResponse.setting_changed:type_name -> vigo.core.v1.Setting
+	51, // 22: vigo.core.v1.WatchEventsResponse.pairing:type_name -> vigo.core.v1.Pairing
+	23, // 23: vigo.core.v1.WatchEventsResponse.library_changed:type_name -> vigo.core.v1.LibraryChanged
+	3,  // 24: vigo.core.v1.UpdateSlideshowRequest.kind:type_name -> vigo.core.v1.SlideshowKind
+	4,  // 25: vigo.core.v1.UpdateSlideshowRequest.source:type_name -> vigo.core.v1.NativeSlideshowSource
+	8,  // 26: vigo.core.v1.UpdateSlideshowResponse.status:type_name -> vigo.core.v1.Status
+	8,  // 27: vigo.core.v1.ShowArtResponse.status:type_name -> vigo.core.v1.Status
+	8,  // 28: vigo.core.v1.SetArtModeResponse.status:type_name -> vigo.core.v1.Status
+	30, // 29: vigo.core.v1.Setting.range:type_name -> vigo.core.v1.RangeSetting
+	31, // 30: vigo.core.v1.Setting.enum:type_name -> vigo.core.v1.EnumSetting
+	32, // 31: vigo.core.v1.Setting.toggle:type_name -> vigo.core.v1.ToggleSetting
+	29, // 32: vigo.core.v1.ListSettingsResponse.settings:type_name -> vigo.core.v1.Setting
+	29, // 33: vigo.core.v1.UpdateSettingResponse.setting:type_name -> vigo.core.v1.Setting
+	5,  // 34: vigo.core.v1.SendKeyRequest.action:type_name -> vigo.core.v1.KeyAction
+	6,  // 35: vigo.core.v1.Artwork.content_type:type_name -> vigo.core.v1.ContentType
+	63, // 36: vigo.core.v1.Artwork.image_date:type_name -> google.protobuf.Timestamp
+	39, // 37: vigo.core.v1.ListArtResponse.artworks:type_name -> vigo.core.v1.Artwork
+	8,  // 38: vigo.core.v1.SelectArtResponse.status:type_name -> vigo.core.v1.Status
+	47, // 39: vigo.core.v1.ListMattesResponse.colors:type_name -> vigo.core.v1.MatteColor
+	39, // 40: vigo.core.v1.ChangeMatteResponse.artwork:type_name -> vigo.core.v1.Artwork
+	7,  // 41: vigo.core.v1.Pairing.state:type_name -> vigo.core.v1.PairingState
+	63, // 42: vigo.core.v1.Pairing.deadline:type_name -> google.protobuf.Timestamp
+	51, // 43: vigo.core.v1.GetPairingResponse.pairing:type_name -> vigo.core.v1.Pairing
+	51, // 44: vigo.core.v1.StartPairingResponse.pairing:type_name -> vigo.core.v1.Pairing
+	51, // 45: vigo.core.v1.CancelPairingResponse.pairing:type_name -> vigo.core.v1.Pairing
+	58, // 46: vigo.core.v1.GetConfigResponse.config:type_name -> vigo.core.v1.Config
+	58, // 47: vigo.core.v1.UpdateConfigRequest.config:type_name -> vigo.core.v1.Config
+	58, // 48: vigo.core.v1.UpdateConfigResponse.config:type_name -> vigo.core.v1.Config
+	15, // 49: vigo.core.v1.TVService.GetStatus:input_type -> vigo.core.v1.GetStatusRequest
+	19, // 50: vigo.core.v1.TVService.WatchEvents:input_type -> vigo.core.v1.WatchEventsRequest
+	17, // 51: vigo.core.v1.TVService.Refresh:input_type -> vigo.core.v1.RefreshRequest
+	25, // 52: vigo.core.v1.TVService.ShowArt:input_type -> vigo.core.v1.ShowArtRequest
+	27, // 53: vigo.core.v1.TVService.SetArtMode:input_type -> vigo.core.v1.SetArtModeRequest
+	33, // 54: vigo.core.v1.TVService.ListSettings:input_type -> vigo.core.v1.ListSettingsRequest
+	35, // 55: vigo.core.v1.TVService.UpdateSetting:input_type -> vigo.core.v1.UpdateSettingRequest
+	37, // 56: vigo.core.v1.TVService.SendKey:input_type -> vigo.core.v1.SendKeyRequest
+	21, // 57: vigo.core.v1.TVService.UpdateSlideshow:input_type -> vigo.core.v1.UpdateSlideshowRequest
+	40, // 58: vigo.core.v1.ArtService.ListArt:input_type -> vigo.core.v1.ListArtRequest
+	42, // 59: vigo.core.v1.ArtService.SelectArt:input_type -> vigo.core.v1.SelectArtRequest
+	44, // 60: vigo.core.v1.ArtService.DeleteArt:input_type -> vigo.core.v1.DeleteArtRequest
+	46, // 61: vigo.core.v1.ArtService.ListMattes:input_type -> vigo.core.v1.ListMattesRequest
+	49, // 62: vigo.core.v1.ArtService.ChangeMatte:input_type -> vigo.core.v1.ChangeMatteRequest
+	52, // 63: vigo.core.v1.PairingService.GetPairing:input_type -> vigo.core.v1.GetPairingRequest
+	54, // 64: vigo.core.v1.PairingService.StartPairing:input_type -> vigo.core.v1.StartPairingRequest
+	56, // 65: vigo.core.v1.PairingService.CancelPairing:input_type -> vigo.core.v1.CancelPairingRequest
+	59, // 66: vigo.core.v1.ConfigService.GetConfig:input_type -> vigo.core.v1.GetConfigRequest
+	61, // 67: vigo.core.v1.ConfigService.UpdateConfig:input_type -> vigo.core.v1.UpdateConfigRequest
+	16, // 68: vigo.core.v1.TVService.GetStatus:output_type -> vigo.core.v1.GetStatusResponse
+	20, // 69: vigo.core.v1.TVService.WatchEvents:output_type -> vigo.core.v1.WatchEventsResponse
+	18, // 70: vigo.core.v1.TVService.Refresh:output_type -> vigo.core.v1.RefreshResponse
+	26, // 71: vigo.core.v1.TVService.ShowArt:output_type -> vigo.core.v1.ShowArtResponse
+	28, // 72: vigo.core.v1.TVService.SetArtMode:output_type -> vigo.core.v1.SetArtModeResponse
+	34, // 73: vigo.core.v1.TVService.ListSettings:output_type -> vigo.core.v1.ListSettingsResponse
+	36, // 74: vigo.core.v1.TVService.UpdateSetting:output_type -> vigo.core.v1.UpdateSettingResponse
+	38, // 75: vigo.core.v1.TVService.SendKey:output_type -> vigo.core.v1.SendKeyResponse
+	22, // 76: vigo.core.v1.TVService.UpdateSlideshow:output_type -> vigo.core.v1.UpdateSlideshowResponse
+	41, // 77: vigo.core.v1.ArtService.ListArt:output_type -> vigo.core.v1.ListArtResponse
+	43, // 78: vigo.core.v1.ArtService.SelectArt:output_type -> vigo.core.v1.SelectArtResponse
+	45, // 79: vigo.core.v1.ArtService.DeleteArt:output_type -> vigo.core.v1.DeleteArtResponse
+	48, // 80: vigo.core.v1.ArtService.ListMattes:output_type -> vigo.core.v1.ListMattesResponse
+	50, // 81: vigo.core.v1.ArtService.ChangeMatte:output_type -> vigo.core.v1.ChangeMatteResponse
+	53, // 82: vigo.core.v1.PairingService.GetPairing:output_type -> vigo.core.v1.GetPairingResponse
+	55, // 83: vigo.core.v1.PairingService.StartPairing:output_type -> vigo.core.v1.StartPairingResponse
+	57, // 84: vigo.core.v1.PairingService.CancelPairing:output_type -> vigo.core.v1.CancelPairingResponse
+	60, // 85: vigo.core.v1.ConfigService.GetConfig:output_type -> vigo.core.v1.GetConfigResponse
+	62, // 86: vigo.core.v1.ConfigService.UpdateConfig:output_type -> vigo.core.v1.UpdateConfigResponse
+	68, // [68:87] is the sub-list for method output_type
+	49, // [49:68] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_vigo_core_v1_core_proto_init() }
@@ -3679,7 +3998,7 @@ func file_vigo_core_v1_core_proto_init() {
 	if File_vigo_core_v1_core_proto != nil {
 		return
 	}
-	file_vigo_core_v1_core_proto_msgTypes[10].OneofWrappers = []any{
+	file_vigo_core_v1_core_proto_msgTypes[12].OneofWrappers = []any{
 		(*WatchEventsResponse_Status)(nil),
 		(*WatchEventsResponse_ArtAdded)(nil),
 		(*WatchEventsResponse_ArtDeleted)(nil),
@@ -3688,12 +4007,12 @@ func file_vigo_core_v1_core_proto_init() {
 		(*WatchEventsResponse_Pairing)(nil),
 		(*WatchEventsResponse_LibraryChanged)(nil),
 	}
-	file_vigo_core_v1_core_proto_msgTypes[19].OneofWrappers = []any{
+	file_vigo_core_v1_core_proto_msgTypes[21].OneofWrappers = []any{
 		(*Setting_Range)(nil),
 		(*Setting_Enum)(nil),
 		(*Setting_Toggle)(nil),
 	}
-	file_vigo_core_v1_core_proto_msgTypes[25].OneofWrappers = []any{
+	file_vigo_core_v1_core_proto_msgTypes[27].OneofWrappers = []any{
 		(*UpdateSettingRequest_IntValue)(nil),
 		(*UpdateSettingRequest_EnumValue)(nil),
 		(*UpdateSettingRequest_BoolValue)(nil),
@@ -3703,8 +4022,8 @@ func file_vigo_core_v1_core_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vigo_core_v1_core_proto_rawDesc), len(file_vigo_core_v1_core_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   53,
+			NumEnums:      8,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   4,
 		},

@@ -32,6 +32,8 @@ var (
 	ErrInvalid  = errors.New("invalid argument")
 	// ErrUnsupported: the source lacks the capability, e.g. it is read-only.
 	ErrUnsupported = errors.New("not supported by the source")
+	// ErrConflict: what the caller started from has changed since.
+	ErrConflict = errors.New("changed meanwhile")
 	// ErrNotRunning: this replica is not the leader.
 	ErrNotRunning = errors.New("the library runs on the leader replica only")
 )
@@ -45,6 +47,8 @@ type TV interface {
 	SetWarning(code, msg string)
 	ClearWarning(code string)
 	EmitLibraryChanged(artworkIDs, sourceIDs []string)
+	SetFavourite(ctx context.Context, contentID string, on bool) error
+	VigoSlideshowChanged()
 }
 
 var _ TV = (*tv.Service)(nil)
@@ -306,6 +310,8 @@ func (l *Library) changed(artworkIDs, sourceIDs []string) {
 		return
 	}
 	l.o.TV.EmitLibraryChanged(artworkIDs, sourceIDs)
+	// Artworks coming and going can change vigo's slideshow.
+	l.o.TV.VigoSlideshowChanged()
 	l.updateCounts(context.Background())
 }
 

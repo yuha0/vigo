@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	corev1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
@@ -17,7 +17,7 @@ import (
 	"github.com/yuha0/vigo/internal/library"
 )
 
-var errNoLibrary = connect.NewError(connect.CodeUnavailable, errors.New("the art library is not available"))
+var errNoLibrary = connect.NewError(connect.CodeUnavailable, "the art library is not available")
 
 type libraryHandlers struct {
 	lib *library.Library
@@ -32,79 +32,79 @@ func (h *libraryHandlers) get() (*library.Library, error) {
 	return h.lib, nil
 }
 
-func (h *libraryHandlers) ListArtworks(ctx context.Context, req *connect.Request[corev1.ListArtworksRequest]) (*connect.Response[corev1.ListArtworksResponse], error) {
+func (h *libraryHandlers) ListArtworks(ctx context.Context, req *corev1.ListArtworksRequest) (*corev1.ListArtworksResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	resp, err := lib.List(ctx, req.Msg)
+	resp, err := lib.List(ctx, req)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
-func (h *libraryHandlers) GetArtwork(ctx context.Context, req *connect.Request[corev1.GetArtworkRequest]) (*connect.Response[corev1.GetArtworkResponse], error) {
+func (h *libraryHandlers) GetArtwork(ctx context.Context, req *corev1.GetArtworkRequest) (*corev1.GetArtworkResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	a, err := lib.Get(ctx, req.Msg.Id)
+	a, err := lib.Get(ctx, req.Id)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.GetArtworkResponse{Artwork: a}), nil
+	return &corev1.GetArtworkResponse{Artwork: a}, nil
 }
 
-func (h *libraryHandlers) ListTags(ctx context.Context, req *connect.Request[corev1.ListTagsRequest]) (*connect.Response[corev1.ListTagsResponse], error) {
+func (h *libraryHandlers) ListTags(ctx context.Context, req *corev1.ListTagsRequest) (*corev1.ListTagsResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	tags, err := lib.ListTags(ctx, req.Msg.Prefix)
+	tags, err := lib.ListTags(ctx, req.Prefix)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.ListTagsResponse{Tags: tags}), nil
+	return &corev1.ListTagsResponse{Tags: tags}, nil
 }
 
-func (h *libraryHandlers) UpdateTags(ctx context.Context, req *connect.Request[corev1.UpdateTagsRequest]) (*connect.Response[corev1.UpdateTagsResponse], error) {
+func (h *libraryHandlers) UpdateTags(ctx context.Context, req *corev1.UpdateTagsRequest) (*corev1.UpdateTagsResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	a, err := lib.UpdateTags(ctx, req.Msg.ArtworkId, req.Msg.Add, req.Msg.Remove)
+	a, err := lib.UpdateTags(ctx, req.ArtworkId, req.Add, req.Remove)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.UpdateTagsResponse{Artwork: a}), nil
+	return &corev1.UpdateTagsResponse{Artwork: a}, nil
 }
 
-func (h *libraryHandlers) DeleteArtwork(ctx context.Context, req *connect.Request[corev1.DeleteArtworkRequest]) (*connect.Response[corev1.DeleteArtworkResponse], error) {
+func (h *libraryHandlers) DeleteArtwork(ctx context.Context, req *corev1.DeleteArtworkRequest) (*corev1.DeleteArtworkResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	a, err := lib.Delete(ctx, req.Msg.Id)
+	a, err := lib.Delete(ctx, req.Id)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.DeleteArtworkResponse{Artwork: a}), nil
+	return &corev1.DeleteArtworkResponse{Artwork: a}, nil
 }
 
-func (h *libraryHandlers) CropArtwork(ctx context.Context, req *connect.Request[corev1.CropArtworkRequest]) (*connect.Response[corev1.CropArtworkResponse], error) {
+func (h *libraryHandlers) CropArtwork(ctx context.Context, req *corev1.CropArtworkRequest) (*corev1.CropArtworkResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	a, err := lib.Crop(ctx, req.Msg.Id, req.Msg.Rect)
+	a, err := lib.Crop(ctx, req.Id, req.Rect)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.CropArtworkResponse{Artwork: a}), nil
+	return &corev1.CropArtworkResponse{Artwork: a}, nil
 }
 
-func (h *libraryHandlers) ListSources(ctx context.Context, _ *connect.Request[corev1.ListSourcesRequest]) (*connect.Response[corev1.ListSourcesResponse], error) {
+func (h *libraryHandlers) ListSources(ctx context.Context, _ *corev1.ListSourcesRequest) (*corev1.ListSourcesResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
@@ -113,18 +113,18 @@ func (h *libraryHandlers) ListSources(ctx context.Context, _ *connect.Request[co
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.ListSourcesResponse{Sources: s}), nil
+	return &corev1.ListSourcesResponse{Sources: s}, nil
 }
 
-func (h *libraryHandlers) SyncSource(ctx context.Context, req *connect.Request[corev1.SyncSourceRequest]) (*connect.Response[corev1.SyncSourceResponse], error) {
+func (h *libraryHandlers) SyncSource(ctx context.Context, req *corev1.SyncSourceRequest) (*corev1.SyncSourceResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	if err := lib.Sync(ctx, req.Msg.SourceId); err != nil {
+	if err := lib.Sync(ctx, req.SourceId); err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.SyncSourceResponse{}), nil
+	return &corev1.SyncSourceResponse{}, nil
 }
 
 // imageHandler serves a library rendition. Source renditions are
@@ -293,26 +293,74 @@ func itemResults(ids []string, outcomes []error) []*corev1.ItemResult {
 	return out
 }
 
-func (h *libraryHandlers) DeleteArtworks(ctx context.Context, req *connect.Request[corev1.DeleteArtworksRequest]) (*connect.Response[corev1.DeleteArtworksResponse], error) {
+func (h *libraryHandlers) DeleteArtworks(ctx context.Context, req *corev1.DeleteArtworksRequest) (*corev1.DeleteArtworksResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	outcomes, err := lib.DeleteMany(ctx, req.Msg.Ids)
+	outcomes, err := lib.DeleteMany(ctx, req.Ids)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.DeleteArtworksResponse{Results: itemResults(req.Msg.Ids, outcomes)}), nil
+	return &corev1.DeleteArtworksResponse{Results: itemResults(req.Ids, outcomes)}, nil
 }
 
-func (h *libraryHandlers) RefreshThumbnails(ctx context.Context, req *connect.Request[corev1.RefreshThumbnailsRequest]) (*connect.Response[corev1.RefreshThumbnailsResponse], error) {
+func (h *libraryHandlers) SetVigoSlideshowMembership(ctx context.Context, req *corev1.SetVigoSlideshowMembershipRequest) (*corev1.SetVigoSlideshowMembershipResponse, error) {
 	lib, err := h.get()
 	if err != nil {
 		return nil, err
 	}
-	outcomes, err := lib.RefreshThumbnails(ctx, req.Msg.Ids)
+	outcomes, err := lib.SetVigoSlideshowMembership(ctx, req.Ids, req.Included)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.RefreshThumbnailsResponse{Results: itemResults(req.Msg.Ids, outcomes)}), nil
+	return &corev1.SetVigoSlideshowMembershipResponse{Results: itemResults(req.Ids, outcomes)}, nil
+}
+
+func (h *libraryHandlers) ListVigoSlideshow(ctx context.Context, _ *corev1.ListVigoSlideshowRequest) (*corev1.ListVigoSlideshowResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	arts, err := lib.ListVigoSlideshow(ctx)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.ListVigoSlideshowResponse{Artworks: arts}, nil
+}
+
+func (h *libraryHandlers) SaveVigoSlideshow(ctx context.Context, req *corev1.SaveVigoSlideshowRequest) (*corev1.SaveVigoSlideshowResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	arts, err := lib.SaveVigoSlideshow(ctx, req.Ids, req.ExpectedIds)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.SaveVigoSlideshowResponse{Artworks: arts}, nil
+}
+
+func (h *libraryHandlers) SetFavourite(ctx context.Context, req *corev1.SetFavouriteRequest) (*corev1.SetFavouriteResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	outcomes, err := lib.SetFavourite(ctx, req.Ids, req.Favourite)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.SetFavouriteResponse{Results: itemResults(req.Ids, outcomes)}, nil
+}
+
+func (h *libraryHandlers) RefreshThumbnails(ctx context.Context, req *corev1.RefreshThumbnailsRequest) (*corev1.RefreshThumbnailsResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	outcomes, err := lib.RefreshThumbnails(ctx, req.Ids)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.RefreshThumbnailsResponse{Results: itemResults(req.Ids, outcomes)}, nil
 }

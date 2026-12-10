@@ -20,7 +20,7 @@ vigo is not affiliated with or endorsed by Samsung or Apple.
 
 - **Art Mode control.** Turn Art Mode on and off, and show art on demand, waking the TV correctly from whichever standby state it is in.
 - **Art selection** that follows the TV: the web app and Apple Home show the artwork the TV has selected, whoever changed it.
-- **Slideshow.** The TV's own slideshow over My Photos, in order or shuffled, every 3 minutes to every week.
+- **Two slideshows.** The TV's native slideshow over My Photos or Favourites (Art Store art you mark with a heart), or vigo slideshow, which plays any artworks you pick, uploads and Art Store alike, every minute to every week, in order or shuffled, and only while the TV shows art.
 - **Art settings** generated from what the TV reports: brightness, colour temperature, motion sensitivity, motion timer, brightness sensor. Every change is read back, and the UI says so when the TV acknowledges a change without applying it.
 - **Art library.** One index of everything on the TV and in your own folders, with thumbnails, tags, filters and search. Art Store items are clearly marked as not managed by vigo.
 - **Folder sync.** Point vigo at a directory of images and it keeps the TV in sync both ways: new files are uploaded, removed files are deleted from the TV, and art deleted on the TV is deleted from the folder. Images are oriented from EXIF and fitted to 3840×2160.

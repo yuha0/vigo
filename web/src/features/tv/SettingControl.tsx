@@ -152,7 +152,7 @@ function EnumControl({
   return (
     <Select value={value} disabled={disabled} onValueChange={(v) => onChange({ case: "enumValue", value: v })}>
       {/* Hugs its value, so the label beside it keeps one line on a phone. */}
-      <SelectTrigger className="w-auto gap-2 px-3.5 whitespace-nowrap" aria-labelledby={labelId}>
+      <SelectTrigger className="w-auto gap-2 px-3.5" aria-labelledby={labelId}>
         <SelectValue>{(meta.optionShort ?? label)(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent align="end" className="w-auto min-w-44">

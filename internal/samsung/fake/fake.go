@@ -702,6 +702,50 @@ func (a *artConn) SetSlideshowStatus(ctx context.Context, s samsung.Slideshow) e
 	return nil
 }
 
+// FavouritesCategory is the TV's Favourites category.
+const FavouritesCategory = "MY-C0004"
+
+// ChangeFavorite lists Art Store content under Favourites or removes it, and
+// emits favorite_changed. Uploads are refused with -7, as on the real TV
+// (docs/tv-api.md §5 "Slideshow").
+func (a *artConn) ChangeFavorite(ctx context.Context, contentID string, on bool) error {
+	tv := a.tv
+	tv.mu.Lock()
+	if err := a.begin("change_favorite:" + contentID + ":" + onOff(on)); err != nil {
+		tv.mu.Unlock()
+		return err
+	}
+	c, ok := tv.find(contentID)
+	if !ok || c.ContentType == "mobile" {
+		tv.mu.Unlock()
+		return &samsung.TVError{Request: "change_favorite", Code: "-7"}
+	}
+	fav := slices.ContainsFunc(tv.content, func(x samsung.Content) bool {
+		return x.ContentID == contentID && x.CategoryID == FavouritesCategory
+	})
+	switch {
+	case on && !fav:
+		c.CategoryID = FavouritesCategory
+		tv.content = append(tv.content, c)
+	case !on && fav:
+		tv.content = slices.DeleteFunc(tv.content, func(x samsung.Content) bool {
+			return x.ContentID == contentID && x.CategoryID == FavouritesCategory
+		})
+	}
+	tv.mu.Unlock()
+	tv.emit("favorite_changed", map[string]any{"content_id": contentID, "status": onOff(on)})
+	return nil
+}
+
+// IsFavourite reports whether content is listed under Favourites.
+func (tv *TV) IsFavourite(contentID string) bool {
+	tv.mu.Lock()
+	defer tv.mu.Unlock()
+	return slices.ContainsFunc(tv.content, func(x samsung.Content) bool {
+		return x.ContentID == contentID && x.CategoryID == FavouritesCategory
+	})
+}
+
 func normalSlideshow(s samsung.Slideshow) samsung.Slideshow {
 	if s.Value == "off" {
 		return samsung.Slideshow{Value: "off"}

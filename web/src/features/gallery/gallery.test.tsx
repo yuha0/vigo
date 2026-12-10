@@ -457,3 +457,42 @@ describe("Sources", () => {
     await waitFor(() => expect(backend.library.requests.length).toBeGreaterThan(before));
   });
 });
+
+describe("Slideshow membership", () => {
+  it("adds an artwork to vigo's slideshow and marks it", async () => {
+    const { user, backend } = await gallery("/gallery");
+    const sheet = await openDetails(user, "vik-beach.jpg");
+    // Favourites take only Art Store art, so uploads offer no heart.
+    expect(within(sheet).queryByRole("button", { name: /Favourites/ })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Add to vigo slideshow" }));
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: "In vigo slideshow" })).toHaveAttribute("aria-pressed", "true"));
+    expect(backend.tv.status.slideshow?.vigo?.artworkCount).toBe(1);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(within(tile("vik-beach.jpg")).getByRole("img", { name: "In vigo slideshow, number 1" })).toBeInTheDocument());
+
+    await user.click(within(tile("vik-beach.jpg")).getByRole("button", { name: "Details for vik-beach.jpg" }));
+    const again = await screen.findByRole("dialog", { name: "vik-beach.jpg" });
+    await user.click(within(again).getByRole("button", { name: "In vigo slideshow" }));
+    await waitFor(() => expect(within(again).getByRole("button", { name: "Add to vigo slideshow" })).toBeInTheDocument());
+    expect(backend.tv.status.slideshow?.vigo?.artworkCount).toBe(0);
+  });
+
+  it("marks Favourites and toggles them on Art Store art", async () => {
+    localStorage.setItem("vigo.gallery.scope", JSON.stringify({ store: true, local: false }));
+    const { user, backend } = await gallery("/gallery");
+    expect(within(tile("SAM-S00001")).getByRole("img", { name: "In Favourites" })).toBeInTheDocument();
+    expect(within(tile("SAM-F0101")).queryByRole("img", { name: "In Favourites" })).not.toBeInTheDocument();
+
+    const sheet = await openDetails(user, "SAM-F0101");
+    await user.click(within(sheet).getByRole("button", { name: "Add to Favourites" }));
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: "In Favourites" })).toHaveAttribute("aria-pressed", "true"));
+    expect(backend.tv.artworks.find((a) => a.contentId === "SAM-F0101")?.categoryIds).toContain("MY-C0004");
+    localStorage.clear();
+  });
+
+  it("opens filtered by a tag from the URL", async () => {
+    const { backend } = renderApp("/gallery?tag=slideshow%2Fvigo");
+    await waitFor(() => expect(lastRequest(backend).tags).toEqual(["slideshow/vigo"]));
+    expect(await screen.findByRole("button", { name: "Remove filter vigo slideshow" })).toBeInTheDocument();
+  });
+});

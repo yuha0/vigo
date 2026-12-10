@@ -7,6 +7,9 @@ import { HomeScreen } from "@/features/home/HomeScreen";
 
 const TvScreen = lazy(() => import("@/features/tv/TvScreen").then((m) => ({ default: m.TvScreen })));
 const GalleryScreen = lazy(() => import("@/features/gallery/GalleryScreen").then((m) => ({ default: m.GalleryScreen })));
+const VigoSlideshowScreen = lazy(() =>
+  import("@/features/gallery/VigoSlideshowScreen").then((m) => ({ default: m.VigoSlideshowScreen })),
+);
 const AppleHomeScreen = lazy(() => import("@/features/apple-home/AppleHomeScreen").then((m) => ({ default: m.AppleHomeScreen })));
 const SecurityScreen = lazy(() => import("@/features/auth/SecurityScreen").then((m) => ({ default: m.SecurityScreen })));
 const RemoteScreen = lazy(() => import("@/features/remote/RemoteScreen").then((m) => ({ default: m.RemoteScreen })));
@@ -19,6 +22,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomeScreen /> },
       { path: "tv", element: <TvScreen /> },
       { path: "gallery", element: <GalleryScreen /> },
+      { path: "gallery/slideshow", element: <VigoSlideshowScreen /> },
       {
         path: "integrations",
         children: [

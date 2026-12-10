@@ -59,7 +59,7 @@ func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) erro
 			SELECT 'tv:' || t.content_id, t.content_id, $1, t.width, t.height
 			FROM tv_items t
 			WHERE t.gone_at IS NULL AND NOT EXISTS (SELECT 1 FROM artworks a WHERE a.tv_content_id = t.content_id)
-			ON CONFLICT DO NOTHING RETURNING id`, stateTVOnly)
+			ON CONFLICT (id) DO NOTHING RETURNING id`, stateTVOnly)
 		if err != nil {
 			return err
 		}

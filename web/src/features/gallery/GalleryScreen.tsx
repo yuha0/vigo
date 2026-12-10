@@ -1,5 +1,6 @@
 import { Folder, ImagePlus, ListChecks, LoaderCircle, RefreshCw, Search, SlidersHorizontal, Tv, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { Page, PageHeader, Section } from "@/components/Page";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArtworkSheet } from "@/features/gallery/ArtworkSheet";
-import { ArtworkTile } from "@/features/gallery/ArtworkTile";
+import { ArtworkTile, SlideshowIcon } from "@/features/gallery/ArtworkTile";
 import { CropEditor } from "@/features/gallery/CropEditor";
 import { FilterSheet } from "@/features/gallery/FilterSheet";
 import { useArtworks, useScopeCounts, useSources, useTags } from "@/features/gallery/library-queries";
@@ -38,7 +39,9 @@ export function GalleryScreen() {
   const selectedId = selectedContentId(status);
   const { selectArtwork, pendingId } = useSelectArtwork();
 
-  const [tags, setTags] = useState<string[]>([]);
+  // Links may open the Gallery filtered, e.g. to vigo slideshow's artworks.
+  const [searchParams] = useSearchParams();
+  const [tags, setTags] = useState<string[]>(() => searchParams.getAll("tag"));
   const [search, setSearch] = useState("");
   const query = useDebounced(search, SEARCH_DEBOUNCE_MS);
   const { scope, toggle: toggleScope } = useScope();
@@ -157,6 +160,11 @@ export function GalleryScreen() {
         actions={
           <div className="flex flex-col items-end gap-1.5">
             <div className="flex gap-2">
+              <Button variant="outline" asChild>
+                <Link to="/gallery/slideshow" aria-label="vigo slideshow order">
+                  <SlideshowIcon /> <span className="hidden sm:inline">Slideshow</span>
+                </Link>
+              </Button>
               <Button variant={selecting ? "secondary" : "outline"} aria-pressed={selecting} onClick={() => (selecting ? exitSelect() : startSelect())}>
                 <ListChecks /> {selecting ? "Done" : "Select"}
               </Button>
