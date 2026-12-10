@@ -60,6 +60,28 @@ const (
 	LibraryServiceListSourcesProcedure = "/vigo.core.v1.LibraryService/ListSources"
 	// LibraryServiceSyncSourceProcedure is the procedure name of the LibraryService's SyncSource RPC.
 	LibraryServiceSyncSourceProcedure = "/vigo.core.v1.LibraryService/SyncSource"
+	// LibraryServiceSetArtworkTitleProcedure is the procedure name of the LibraryService's
+	// SetArtworkTitle RPC.
+	LibraryServiceSetArtworkTitleProcedure = "/vigo.core.v1.LibraryService/SetArtworkTitle"
+	// LibraryServiceCheckImportsProcedure is the procedure name of the LibraryService's CheckImports
+	// RPC.
+	LibraryServiceCheckImportsProcedure = "/vigo.core.v1.LibraryService/CheckImports"
+	// LibraryServiceImportStagedProcedure is the procedure name of the LibraryService's ImportStaged
+	// RPC.
+	LibraryServiceImportStagedProcedure = "/vigo.core.v1.LibraryService/ImportStaged"
+	// LibraryServiceDiscardStagedProcedure is the procedure name of the LibraryService's DiscardStaged
+	// RPC.
+	LibraryServiceDiscardStagedProcedure = "/vigo.core.v1.LibraryService/DiscardStaged"
+	// LibraryServiceSetWantOnTVProcedure is the procedure name of the LibraryService's SetWantOnTV RPC.
+	LibraryServiceSetWantOnTVProcedure = "/vigo.core.v1.LibraryService/SetWantOnTV"
+	// LibraryServiceSyncTVProcedure is the procedure name of the LibraryService's SyncTV RPC.
+	LibraryServiceSyncTVProcedure = "/vigo.core.v1.LibraryService/SyncTV"
+	// LibraryServiceGetTVStorageProcedure is the procedure name of the LibraryService's GetTVStorage
+	// RPC.
+	LibraryServiceGetTVStorageProcedure = "/vigo.core.v1.LibraryService/GetTVStorage"
+	// LibraryServiceSetTVStorageLimitProcedure is the procedure name of the LibraryService's
+	// SetTVStorageLimit RPC.
+	LibraryServiceSetTVStorageLimitProcedure = "/vigo.core.v1.LibraryService/SetTVStorageLimit"
 )
 
 var (
@@ -161,6 +183,62 @@ var (
 			Procedure:  LibraryServiceSyncSourceProcedure,
 		}
 	})
+	libraryServiceSetArtworkTitleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SetArtworkTitle"),
+			Procedure:  LibraryServiceSetArtworkTitleProcedure,
+		}
+	})
+	libraryServiceCheckImportsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("CheckImports"),
+			Procedure:  LibraryServiceCheckImportsProcedure,
+		}
+	})
+	libraryServiceImportStagedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("ImportStaged"),
+			Procedure:  LibraryServiceImportStagedProcedure,
+		}
+	})
+	libraryServiceDiscardStagedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("DiscardStaged"),
+			Procedure:  LibraryServiceDiscardStagedProcedure,
+		}
+	})
+	libraryServiceSetWantOnTVSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SetWantOnTV"),
+			Procedure:  LibraryServiceSetWantOnTVProcedure,
+		}
+	})
+	libraryServiceSyncTVSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SyncTV"),
+			Procedure:  LibraryServiceSyncTVProcedure,
+		}
+	})
+	libraryServiceGetTVStorageSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("GetTVStorage"),
+			Procedure:  LibraryServiceGetTVStorageProcedure,
+		}
+	})
+	libraryServiceSetTVStorageLimitSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SetTVStorageLimit"),
+			Procedure:  LibraryServiceSetTVStorageLimitProcedure,
+		}
+	})
 )
 
 // LibraryServiceClient is a client for the vigo.core.v1.LibraryService service.
@@ -173,10 +251,11 @@ type LibraryServiceClient interface {
 	// Adds and removes user tags. System tags (origin SYSTEM) cannot be changed
 	// here; attempting it is invalid_argument.
 	UpdateTags(context.Context, *v1.UpdateTagsRequest) (*v1.UpdateTagsResponse, error)
-	// Deletes an artwork everywhere it is synced: from its source and, through
-	// the reconciler, from the TV. The artwork stays listed with sync state
-	// PENDING_DELETE or DELETING until the TV confirms. TV_ONLY artworks are
-	// deleted from the TV directly, and only if they are uploads.
+	// Deletes an artwork from vigo. Its TV copy, if any, is deleted by the next
+	// TV sync; until then it stays listed (include_deleting) with sync state
+	// PENDING_DELETE or DELETING. Files in file sources are never touched.
+	// TV_ONLY artworks are deleted from the TV directly, and only if they are
+	// uploads.
 	DeleteArtwork(context.Context, *v1.DeleteArtworkRequest) (*v1.DeleteArtworkResponse, error)
 	// DeleteArtwork for several artworks. Each is handled independently; the
 	// response reports every id's outcome, so one failure does not stop the
@@ -188,10 +267,10 @@ type LibraryServiceClient interface {
 	// the TV's artwork does not change. Ids that are not TV-only fail with
 	// invalid_argument in their result.
 	RefreshThumbnails(context.Context, *v1.RefreshThumbnailsRequest) (*v1.RefreshThumbnailsResponse, error)
-	// Crops an artwork in place in its source to the given rectangle, in
-	// pixels of the upright (EXIF-applied) original. Requires a source that
-	// supports editing. The content changes, so the response carries the new
-	// artwork id; the reconciler replaces the TV copy.
+	// Crops an artwork stored in vigo to the given rectangle, in pixels of the
+	// stored image. The result is a new artwork that replaces the original,
+	// taking its title, want_on_tv, user tags and vigo slideshow position;
+	// the next TV sync replaces the TV copy.
 	CropArtwork(context.Context, *v1.CropArtworkRequest) (*v1.CropArtworkResponse, error)
 	// Adds artworks to vigo's slideshow, at the end, or removes them. Members
 	// carry the system tag slideshow/vigo.
@@ -210,9 +289,36 @@ type LibraryServiceClient interface {
 	// failed_precondition in their result.
 	SetFavourite(context.Context, *v1.SetFavouriteRequest) (*v1.SetFavouriteResponse, error)
 	ListSources(context.Context, *v1.ListSourcesRequest) (*v1.ListSourcesResponse, error)
-	// Starts a reconciliation of one source now instead of at the next
+	// Starts an import pass of one file source now instead of at the next
 	// interval. Returns once it has been queued.
 	SyncSource(context.Context, *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error)
+	// Sets or clears an artwork's title. Only artworks stored in vigo have
+	// titles (failed_precondition otherwise). A title another artwork has, or
+	// another artwork's name, is already_exists.
+	SetArtworkTitle(context.Context, *v1.SetArtworkTitleRequest) (*v1.SetArtworkTitleResponse, error)
+	// Reports which of the given SHA-256 hashes vigo already stores, so the
+	// browser can skip duplicates before uploading.
+	CheckImports(context.Context, *v1.CheckImportsRequest) (*v1.CheckImportsResponse, error)
+	// Imports staged photos into the upload source with their titles and
+	// crops. Every title is checked first: if any is in use, or used twice in
+	// the request, nothing is imported and the call fails with already_exists,
+	// its details listing the clashing staging ids (ImportStagedConflict).
+	// Otherwise each photo is imported on its own and reported in results.
+	ImportStaged(context.Context, *v1.ImportStagedRequest) (*v1.ImportStagedResponse, error)
+	// Removes staged photos that will not be imported.
+	DiscardStaged(context.Context, *v1.DiscardStagedRequest) (*v1.DiscardStagedResponse, error)
+	// Marks artworks stored in vigo as wanted on the TV, or not. The next TV
+	// sync acts on it. Art Store and other TV uploads fail with
+	// failed_precondition in their result.
+	SetWantOnTV(context.Context, *v1.SetWantOnTVRequest) (*v1.SetWantOnTVResponse, error)
+	// Starts a TV sync now: deletions, then uploads of wanted artworks if they
+	// fit the TV storage limit. Returns once it has been queued, with the
+	// storage figures it plans with; over_limit means it will upload nothing.
+	SyncTV(context.Context, *v1.SyncTVRequest) (*v1.SyncTVResponse, error)
+	// The TV storage vigo's uploads use, the limit, and the artworks that
+	// count against it.
+	GetTVStorage(context.Context, *v1.GetTVStorageRequest) (*v1.GetTVStorageResponse, error)
+	SetTVStorageLimit(context.Context, *v1.SetTVStorageLimitRequest) (*v1.SetTVStorageLimitResponse, error)
 }
 
 // NewLibraryServiceClient constructs a client for the vigo.core.v1.LibraryService service. Multiple
@@ -231,10 +337,11 @@ type LibraryServiceHandler interface {
 	// Adds and removes user tags. System tags (origin SYSTEM) cannot be changed
 	// here; attempting it is invalid_argument.
 	UpdateTags(context.Context, *v1.UpdateTagsRequest) (*v1.UpdateTagsResponse, error)
-	// Deletes an artwork everywhere it is synced: from its source and, through
-	// the reconciler, from the TV. The artwork stays listed with sync state
-	// PENDING_DELETE or DELETING until the TV confirms. TV_ONLY artworks are
-	// deleted from the TV directly, and only if they are uploads.
+	// Deletes an artwork from vigo. Its TV copy, if any, is deleted by the next
+	// TV sync; until then it stays listed (include_deleting) with sync state
+	// PENDING_DELETE or DELETING. Files in file sources are never touched.
+	// TV_ONLY artworks are deleted from the TV directly, and only if they are
+	// uploads.
 	DeleteArtwork(context.Context, *v1.DeleteArtworkRequest) (*v1.DeleteArtworkResponse, error)
 	// DeleteArtwork for several artworks. Each is handled independently; the
 	// response reports every id's outcome, so one failure does not stop the
@@ -246,10 +353,10 @@ type LibraryServiceHandler interface {
 	// the TV's artwork does not change. Ids that are not TV-only fail with
 	// invalid_argument in their result.
 	RefreshThumbnails(context.Context, *v1.RefreshThumbnailsRequest) (*v1.RefreshThumbnailsResponse, error)
-	// Crops an artwork in place in its source to the given rectangle, in
-	// pixels of the upright (EXIF-applied) original. Requires a source that
-	// supports editing. The content changes, so the response carries the new
-	// artwork id; the reconciler replaces the TV copy.
+	// Crops an artwork stored in vigo to the given rectangle, in pixels of the
+	// stored image. The result is a new artwork that replaces the original,
+	// taking its title, want_on_tv, user tags and vigo slideshow position;
+	// the next TV sync replaces the TV copy.
 	CropArtwork(context.Context, *v1.CropArtworkRequest) (*v1.CropArtworkResponse, error)
 	// Adds artworks to vigo's slideshow, at the end, or removes them. Members
 	// carry the system tag slideshow/vigo.
@@ -268,9 +375,36 @@ type LibraryServiceHandler interface {
 	// failed_precondition in their result.
 	SetFavourite(context.Context, *v1.SetFavouriteRequest) (*v1.SetFavouriteResponse, error)
 	ListSources(context.Context, *v1.ListSourcesRequest) (*v1.ListSourcesResponse, error)
-	// Starts a reconciliation of one source now instead of at the next
+	// Starts an import pass of one file source now instead of at the next
 	// interval. Returns once it has been queued.
 	SyncSource(context.Context, *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error)
+	// Sets or clears an artwork's title. Only artworks stored in vigo have
+	// titles (failed_precondition otherwise). A title another artwork has, or
+	// another artwork's name, is already_exists.
+	SetArtworkTitle(context.Context, *v1.SetArtworkTitleRequest) (*v1.SetArtworkTitleResponse, error)
+	// Reports which of the given SHA-256 hashes vigo already stores, so the
+	// browser can skip duplicates before uploading.
+	CheckImports(context.Context, *v1.CheckImportsRequest) (*v1.CheckImportsResponse, error)
+	// Imports staged photos into the upload source with their titles and
+	// crops. Every title is checked first: if any is in use, or used twice in
+	// the request, nothing is imported and the call fails with already_exists,
+	// its details listing the clashing staging ids (ImportStagedConflict).
+	// Otherwise each photo is imported on its own and reported in results.
+	ImportStaged(context.Context, *v1.ImportStagedRequest) (*v1.ImportStagedResponse, error)
+	// Removes staged photos that will not be imported.
+	DiscardStaged(context.Context, *v1.DiscardStagedRequest) (*v1.DiscardStagedResponse, error)
+	// Marks artworks stored in vigo as wanted on the TV, or not. The next TV
+	// sync acts on it. Art Store and other TV uploads fail with
+	// failed_precondition in their result.
+	SetWantOnTV(context.Context, *v1.SetWantOnTVRequest) (*v1.SetWantOnTVResponse, error)
+	// Starts a TV sync now: deletions, then uploads of wanted artworks if they
+	// fit the TV storage limit. Returns once it has been queued, with the
+	// storage figures it plans with; over_limit means it will upload nothing.
+	SyncTV(context.Context, *v1.SyncTVRequest) (*v1.SyncTVResponse, error)
+	// The TV storage vigo's uploads use, the limit, and the artworks that
+	// count against it.
+	GetTVStorage(context.Context, *v1.GetTVStorageRequest) (*v1.GetTVStorageResponse, error)
+	SetTVStorageLimit(context.Context, *v1.SetTVStorageLimitRequest) (*v1.SetTVStorageLimitResponse, error)
 }
 
 // RegisterLibraryServiceHandler registers svc as the vigo.core.v1.LibraryService implementation on
@@ -292,6 +426,14 @@ func RegisterLibraryServiceHandler(server *connect.Server, svc LibraryServiceHan
 		connect.Method{Spec: libraryServiceSetFavouriteSpec(), Handler: adapter.setFavourite},
 		connect.Method{Spec: libraryServiceListSourcesSpec(), Handler: adapter.listSources},
 		connect.Method{Spec: libraryServiceSyncSourceSpec(), Handler: adapter.syncSource},
+		connect.Method{Spec: libraryServiceSetArtworkTitleSpec(), Handler: adapter.setArtworkTitle},
+		connect.Method{Spec: libraryServiceCheckImportsSpec(), Handler: adapter.checkImports},
+		connect.Method{Spec: libraryServiceImportStagedSpec(), Handler: adapter.importStaged},
+		connect.Method{Spec: libraryServiceDiscardStagedSpec(), Handler: adapter.discardStaged},
+		connect.Method{Spec: libraryServiceSetWantOnTVSpec(), Handler: adapter.setWantOnTV},
+		connect.Method{Spec: libraryServiceSyncTVSpec(), Handler: adapter.syncTV},
+		connect.Method{Spec: libraryServiceGetTVStorageSpec(), Handler: adapter.getTVStorage},
+		connect.Method{Spec: libraryServiceSetTVStorageLimitSpec(), Handler: adapter.setTVStorageLimit},
 	)
 }
 
@@ -352,6 +494,38 @@ func (UnimplementedLibraryServiceHandler) ListSources(context.Context, *v1.ListS
 
 func (UnimplementedLibraryServiceHandler) SyncSource(context.Context, *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SyncSource is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) SetArtworkTitle(context.Context, *v1.SetArtworkTitleRequest) (*v1.SetArtworkTitleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SetArtworkTitle is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) CheckImports(context.Context, *v1.CheckImportsRequest) (*v1.CheckImportsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.CheckImports is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) ImportStaged(context.Context, *v1.ImportStagedRequest) (*v1.ImportStagedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.ImportStaged is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) DiscardStaged(context.Context, *v1.DiscardStagedRequest) (*v1.DiscardStagedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.DiscardStaged is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) SetWantOnTV(context.Context, *v1.SetWantOnTVRequest) (*v1.SetWantOnTVResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SetWantOnTV is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) SyncTV(context.Context, *v1.SyncTVRequest) (*v1.SyncTVResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SyncTV is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) GetTVStorage(context.Context, *v1.GetTVStorageRequest) (*v1.GetTVStorageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.GetTVStorage is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) SetTVStorageLimit(context.Context, *v1.SetTVStorageLimitRequest) (*v1.SetTVStorageLimitResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SetTVStorageLimit is not implemented")
 }
 
 type libraryServiceClient struct {
@@ -465,6 +639,70 @@ func (c *libraryServiceClient) ListSources(ctx context.Context, req *v1.ListSour
 func (c *libraryServiceClient) SyncSource(ctx context.Context, req *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error) {
 	var res v1.SyncSourceResponse
 	if err := c.client.CallUnary(ctx, libraryServiceSyncSourceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SetArtworkTitle(ctx context.Context, req *v1.SetArtworkTitleRequest) (*v1.SetArtworkTitleResponse, error) {
+	var res v1.SetArtworkTitleResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSetArtworkTitleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) CheckImports(ctx context.Context, req *v1.CheckImportsRequest) (*v1.CheckImportsResponse, error) {
+	var res v1.CheckImportsResponse
+	if err := c.client.CallUnary(ctx, libraryServiceCheckImportsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) ImportStaged(ctx context.Context, req *v1.ImportStagedRequest) (*v1.ImportStagedResponse, error) {
+	var res v1.ImportStagedResponse
+	if err := c.client.CallUnary(ctx, libraryServiceImportStagedSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) DiscardStaged(ctx context.Context, req *v1.DiscardStagedRequest) (*v1.DiscardStagedResponse, error) {
+	var res v1.DiscardStagedResponse
+	if err := c.client.CallUnary(ctx, libraryServiceDiscardStagedSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SetWantOnTV(ctx context.Context, req *v1.SetWantOnTVRequest) (*v1.SetWantOnTVResponse, error) {
+	var res v1.SetWantOnTVResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSetWantOnTVSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SyncTV(ctx context.Context, req *v1.SyncTVRequest) (*v1.SyncTVResponse, error) {
+	var res v1.SyncTVResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSyncTVSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) GetTVStorage(ctx context.Context, req *v1.GetTVStorageRequest) (*v1.GetTVStorageResponse, error) {
+	var res v1.GetTVStorageResponse
+	if err := c.client.CallUnary(ctx, libraryServiceGetTVStorageSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SetTVStorageLimit(ctx context.Context, req *v1.SetTVStorageLimitRequest) (*v1.SetTVStorageLimitResponse, error) {
+	var res v1.SetTVStorageLimitResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSetTVStorageLimitSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -634,6 +872,102 @@ func (h libraryServiceHandler) syncSource(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.SyncSource(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) setArtworkTitle(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetArtworkTitleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetArtworkTitle(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) checkImports(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckImportsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckImports(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) importStaged(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ImportStagedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ImportStaged(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) discardStaged(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DiscardStagedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DiscardStaged(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) setWantOnTV(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetWantOnTVRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetWantOnTV(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) syncTV(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SyncTVRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SyncTV(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) getTVStorage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetTVStorageRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetTVStorage(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) setTVStorageLimit(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetTVStorageLimitRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetTVStorageLimit(ctx, &req)
 	if err != nil {
 		return err
 	}

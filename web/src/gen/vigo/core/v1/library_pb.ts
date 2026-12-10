@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vigo/core/v1/library.proto.
  */
 export const file_vigo_core_v1_library: GenFile = /*@__PURE__*/
-  fileDesc("Chp2aWdvL2NvcmUvdjEvbGlicmFyeS5wcm90bxIMdmlnby5jb3JlLnYxIjwKA1RhZxIMCgRuYW1lGAEgASgJEicKBm9yaWdpbhgCIAEoDjIXLnZpZ28uY29yZS52MS5UYWdPcmlnaW4iLAoJU291cmNlUmVmEhEKCXNvdXJjZV9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIvQCCg5MaWJyYXJ5QXJ0d29yaxIKCgJpZBgBIAEoCRIVCg10dl9jb250ZW50X2lkGAIgASgJEi8KDGNvbnRlbnRfdHlwZRgDIAEoDjIZLnZpZ28uY29yZS52MS5Db250ZW50VHlwZRINCgV3aWR0aBgEIAEoBRIOCgZoZWlnaHQYBSABKAUSEgoKc2l6ZV9ieXRlcxgGIAEoAxIoCgdzb3VyY2VzGAcgAygLMhcudmlnby5jb3JlLnYxLlNvdXJjZVJlZhIfCgR0YWdzGAggAygLMhEudmlnby5jb3JlLnYxLlRhZxIrCgpzeW5jX3N0YXRlGAkgASgOMhcudmlnby5jb3JlLnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAogASgJEi4KCnVwZGF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh8KF3ZpZ29fc2xpZGVzaG93X3Bvc2l0aW9uGAwgASgFIqABChNMaXN0QXJ0d29ya3NSZXF1ZXN0EgwKBHRhZ3MYASADKAkSDQoFcXVlcnkYAiABKAkSGAoQaW5jbHVkZV9kZWxldGluZxgDIAEoCBIRCglwYWdlX3NpemUYBCABKAUSEgoKcGFnZV90b2tlbhgFIAEoCRIrCgZvcmlnaW4YBiABKA4yGy52aWdvLmNvcmUudjEuQXJ0d29ya09yaWdpbiJuChRMaXN0QXJ0d29ya3NSZXNwb25zZRIuCghhcnR3b3JrcxgBIAMoCzIcLnZpZ28uY29yZS52MS5MaWJyYXJ5QXJ0d29yaxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSDQoFdG90YWwYAyABKAUiHwoRR2V0QXJ0d29ya1JlcXVlc3QSCgoCaWQYASABKAkiQwoSR2V0QXJ0d29ya1Jlc3BvbnNlEi0KB2FydHdvcmsYASABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUFydHdvcmsiOQoIVGFnQ291bnQSHgoDdGFnGAEgASgLMhEudmlnby5jb3JlLnYxLlRhZxINCgVjb3VudBgCIAEoBSIhCg9MaXN0VGFnc1JlcXVlc3QSDgoGcHJlZml4GAEgASgJIjgKEExpc3RUYWdzUmVzcG9uc2USJAoEdGFncxgBIAMoCzIWLnZpZ28uY29yZS52MS5UYWdDb3VudCJEChFVcGRhdGVUYWdzUmVxdWVzdBISCgphcnR3b3JrX2lkGAEgASgJEgsKA2FkZBgCIAMoCRIOCgZyZW1vdmUYAyADKAkiQwoSVXBkYXRlVGFnc1Jlc3BvbnNlEi0KB2FydHdvcmsYASABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUFydHdvcmsiIgoURGVsZXRlQXJ0d29ya1JlcXVlc3QSCgoCaWQYASABKAkiRgoVRGVsZXRlQXJ0d29ya1Jlc3BvbnNlEi0KB2FydHdvcmsYASABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUFydHdvcmsiOwoEUmVjdBIJCgF4GAEgASgFEgkKAXkYAiABKAUSDQoFd2lkdGgYAyABKAUSDgoGaGVpZ2h0GAQgASgFIkIKEkNyb3BBcnR3b3JrUmVxdWVzdBIKCgJpZBgBIAEoCRIgCgRyZWN0GAIgASgLMhIudmlnby5jb3JlLnYxLlJlY3QiRAoTQ3JvcEFydHdvcmtSZXNwb25zZRItCgdhcnR3b3JrGAEgASgLMhwudmlnby5jb3JlLnYxLkxpYnJhcnlBcnR3b3JrItwBCgZTb3VyY2USCgoCaWQYASABKAkSDAoEa2luZBgCIAEoCRIPCgdkaXNwbGF5GAMgASgJEhAKCHdyaXRhYmxlGAQgASgIEhAKCGVkaXRhYmxlGAUgASgIEhUKDWFydHdvcmtfY291bnQYBiABKAUSDwoHc3luY2luZxgHIAEoCBIyCg5sYXN0X3N5bmNlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgJIAEoCUoECAoQC1INaGFsdGVkX3JlYXNvbiIUChJMaXN0U291cmNlc1JlcXVlc3QiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQudmlnby5jb3JlLnYxLlNvdXJjZSImChFTeW5jU291cmNlUmVxdWVzdBIRCglzb3VyY2VfaWQYASABKAkiFAoSU3luY1NvdXJjZVJlc3BvbnNlIkMKCkl0ZW1SZXN1bHQSCgoCaWQYASABKAkSEgoKZXJyb3JfY29kZRgCIAEoCRIVCg1lcnJvcl9tZXNzYWdlGAMgASgJIiQKFURlbGV0ZUFydHdvcmtzUmVxdWVzdBILCgNpZHMYASADKAkiQwoWRGVsZXRlQXJ0d29ya3NSZXNwb25zZRIpCgdyZXN1bHRzGAEgAygLMhgudmlnby5jb3JlLnYxLkl0ZW1SZXN1bHQiQgohU2V0Vmlnb1NsaWRlc2hvd01lbWJlcnNoaXBSZXF1ZXN0EgsKA2lkcxgBIAMoCRIQCghpbmNsdWRlZBgCIAEoCCJPCiJTZXRWaWdvU2xpZGVzaG93TWVtYmVyc2hpcFJlc3BvbnNlEikKB3Jlc3VsdHMYASADKAsyGC52aWdvLmNvcmUudjEuSXRlbVJlc3VsdCIaChhMaXN0Vmlnb1NsaWRlc2hvd1JlcXVlc3QiSwoZTGlzdFZpZ29TbGlkZXNob3dSZXNwb25zZRIuCghhcnR3b3JrcxgBIAMoCzIcLnZpZ28uY29yZS52MS5MaWJyYXJ5QXJ0d29yayI9ChhTYXZlVmlnb1NsaWRlc2hvd1JlcXVlc3QSCwoDaWRzGAEgAygJEhQKDGV4cGVjdGVkX2lkcxgCIAMoCSJLChlTYXZlVmlnb1NsaWRlc2hvd1Jlc3BvbnNlEi4KCGFydHdvcmtzGAEgAygLMhwudmlnby5jb3JlLnYxLkxpYnJhcnlBcnR3b3JrIjUKE1NldEZhdm91cml0ZVJlcXVlc3QSCwoDaWRzGAEgAygJEhEKCWZhdm91cml0ZRgCIAEoCCJBChRTZXRGYXZvdXJpdGVSZXNwb25zZRIpCgdyZXN1bHRzGAEgAygLMhgudmlnby5jb3JlLnYxLkl0ZW1SZXN1bHQiJwoYUmVmcmVzaFRodW1ibmFpbHNSZXF1ZXN0EgsKA2lkcxgBIAMoCSJGChlSZWZyZXNoVGh1bWJuYWlsc1Jlc3BvbnNlEikKB3Jlc3VsdHMYASADKAsyGC52aWdvLmNvcmUudjEuSXRlbVJlc3VsdCreAQoJU3luY1N0YXRlEhoKFlNZTkNfU1RBVEVfVU5TUEVDSUZJRUQQABIWChJTWU5DX1NUQVRFX0lOX1NZTkMQARIdChlTWU5DX1NUQVRFX1BFTkRJTkdfVVBMT0FEEAISGAoUU1lOQ19TVEFURV9VUExPQURJTkcQAxIdChlTWU5DX1NUQVRFX1BFTkRJTkdfREVMRVRFEAQSFwoTU1lOQ19TVEFURV9ERUxFVElORxAFEhQKEFNZTkNfU1RBVEVfRVJST1IQBhIWChJTWU5DX1NUQVRFX1RWX09OTFkQBypTCglUYWdPcmlnaW4SGgoWVEFHX09SSUdJTl9VTlNQRUNJRklFRBAAEhUKEVRBR19PUklHSU5fU1lTVEVNEAESEwoPVEFHX09SSUdJTl9VU0VSEAIqZwoNQXJ0d29ya09yaWdpbhIeChpBUlRXT1JLX09SSUdJTl9VTlNQRUNJRklFRBAAEhoKFkFSVFdPUktfT1JJR0lOX1NPVVJDRVMQARIaChZBUlRXT1JLX09SSUdJTl9UVl9PTkxZEAIyjgoKDkxpYnJhcnlTZXJ2aWNlElUKDExpc3RBcnR3b3JrcxIhLnZpZ28uY29yZS52MS5MaXN0QXJ0d29ya3NSZXF1ZXN0GiIudmlnby5jb3JlLnYxLkxpc3RBcnR3b3Jrc1Jlc3BvbnNlEk8KCkdldEFydHdvcmsSHy52aWdvLmNvcmUudjEuR2V0QXJ0d29ya1JlcXVlc3QaIC52aWdvLmNvcmUudjEuR2V0QXJ0d29ya1Jlc3BvbnNlEkkKCExpc3RUYWdzEh0udmlnby5jb3JlLnYxLkxpc3RUYWdzUmVxdWVzdBoeLnZpZ28uY29yZS52MS5MaXN0VGFnc1Jlc3BvbnNlEk8KClVwZGF0ZVRhZ3MSHy52aWdvLmNvcmUudjEuVXBkYXRlVGFnc1JlcXVlc3QaIC52aWdvLmNvcmUudjEuVXBkYXRlVGFnc1Jlc3BvbnNlElgKDURlbGV0ZUFydHdvcmsSIi52aWdvLmNvcmUudjEuRGVsZXRlQXJ0d29ya1JlcXVlc3QaIy52aWdvLmNvcmUudjEuRGVsZXRlQXJ0d29ya1Jlc3BvbnNlElsKDkRlbGV0ZUFydHdvcmtzEiMudmlnby5jb3JlLnYxLkRlbGV0ZUFydHdvcmtzUmVxdWVzdBokLnZpZ28uY29yZS52MS5EZWxldGVBcnR3b3Jrc1Jlc3BvbnNlEmQKEVJlZnJlc2hUaHVtYm5haWxzEiYudmlnby5jb3JlLnYxLlJlZnJlc2hUaHVtYm5haWxzUmVxdWVzdBonLnZpZ28uY29yZS52MS5SZWZyZXNoVGh1bWJuYWlsc1Jlc3BvbnNlElIKC0Nyb3BBcnR3b3JrEiAudmlnby5jb3JlLnYxLkNyb3BBcnR3b3JrUmVxdWVzdBohLnZpZ28uY29yZS52MS5Dcm9wQXJ0d29ya1Jlc3BvbnNlEn8KGlNldFZpZ29TbGlkZXNob3dNZW1iZXJzaGlwEi8udmlnby5jb3JlLnYxLlNldFZpZ29TbGlkZXNob3dNZW1iZXJzaGlwUmVxdWVzdBowLnZpZ28uY29yZS52MS5TZXRWaWdvU2xpZGVzaG93TWVtYmVyc2hpcFJlc3BvbnNlEmQKEUxpc3RWaWdvU2xpZGVzaG93EiYudmlnby5jb3JlLnYxLkxpc3RWaWdvU2xpZGVzaG93UmVxdWVzdBonLnZpZ28uY29yZS52MS5MaXN0Vmlnb1NsaWRlc2hvd1Jlc3BvbnNlEmQKEVNhdmVWaWdvU2xpZGVzaG93EiYudmlnby5jb3JlLnYxLlNhdmVWaWdvU2xpZGVzaG93UmVxdWVzdBonLnZpZ28uY29yZS52MS5TYXZlVmlnb1NsaWRlc2hvd1Jlc3BvbnNlElUKDFNldEZhdm91cml0ZRIhLnZpZ28uY29yZS52MS5TZXRGYXZvdXJpdGVSZXF1ZXN0GiIudmlnby5jb3JlLnYxLlNldEZhdm91cml0ZVJlc3BvbnNlElIKC0xpc3RTb3VyY2VzEiAudmlnby5jb3JlLnYxLkxpc3RTb3VyY2VzUmVxdWVzdBohLnZpZ28uY29yZS52MS5MaXN0U291cmNlc1Jlc3BvbnNlEk8KClN5bmNTb3VyY2USHy52aWdvLmNvcmUudjEuU3luY1NvdXJjZVJlcXVlc3QaIC52aWdvLmNvcmUudjEuU3luY1NvdXJjZVJlc3BvbnNlQjJaMGdpdGh1Yi5jb20veXVoYTAvdmlnby9nZW4vZ28vdmlnby9jb3JlL3YxO2NvcmV2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_vigo_core_v1_core]);
+  fileDesc("Chp2aWdvL2NvcmUvdjEvbGlicmFyeS5wcm90bxIMdmlnby5jb3JlLnYxIjwKA1RhZxIMCgRuYW1lGAEgASgJEicKBm9yaWdpbhgCIAEoDjIXLnZpZ28uY29yZS52MS5UYWdPcmlnaW4iLAoJU291cmNlUmVmEhEKCXNvdXJjZV9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIoUECg5MaWJyYXJ5QXJ0d29yaxIKCgJpZBgBIAEoCRIVCg10dl9jb250ZW50X2lkGAIgASgJEi8KDGNvbnRlbnRfdHlwZRgDIAEoDjIZLnZpZ28uY29yZS52MS5Db250ZW50VHlwZRINCgV3aWR0aBgEIAEoBRIOCgZoZWlnaHQYBSABKAUSEgoKc2l6ZV9ieXRlcxgGIAEoAxIoCgdzb3VyY2VzGAcgAygLMhcudmlnby5jb3JlLnYxLlNvdXJjZVJlZhIfCgR0YWdzGAggAygLMhEudmlnby5jb3JlLnYxLlRhZxIrCgpzeW5jX3N0YXRlGAkgASgOMhcudmlnby5jb3JlLnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAogASgJEi4KCnVwZGF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh8KF3ZpZ29fc2xpZGVzaG93X3Bvc2l0aW9uGAwgASgFEhEKCXNvdXJjZV9pZBgNIAEoCRIMCgRuYW1lGA4gASgJEg0KBXRpdGxlGA8gASgJEhQKDGRpc3BsYXlfbmFtZRgQIAEoCRISCgp3YW50X29uX3R2GBEgASgIEg0KBW9uX3R2GBIgASgIEhUKDXR2X3NpemVfYnl0ZXMYEyABKAMSDwoHZGVsZXRlZBgUIAEoCCKzAQoTTGlzdEFydHdvcmtzUmVxdWVzdBIMCgR0YWdzGAEgAygJEg0KBXF1ZXJ5GAIgASgJEhgKEGluY2x1ZGVfZGVsZXRpbmcYAyABKAgSEQoJcGFnZV9zaXplGAQgASgFEhIKCnBhZ2VfdG9rZW4YBSABKAkSKwoGb3JpZ2luGAYgASgOMhsudmlnby5jb3JlLnYxLkFydHdvcmtPcmlnaW4SEQoJc291cmNlX2lkGAcgASgJIm4KFExpc3RBcnR3b3Jrc1Jlc3BvbnNlEi4KCGFydHdvcmtzGAEgAygLMhwudmlnby5jb3JlLnYxLkxpYnJhcnlBcnR3b3JrEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRINCgV0b3RhbBgDIAEoBSIfChFHZXRBcnR3b3JrUmVxdWVzdBIKCgJpZBgBIAEoCSJDChJHZXRBcnR3b3JrUmVzcG9uc2USLQoHYXJ0d29yaxgBIAEoCzIcLnZpZ28uY29yZS52MS5MaWJyYXJ5QXJ0d29yayI5CghUYWdDb3VudBIeCgN0YWcYASABKAsyES52aWdvLmNvcmUudjEuVGFnEg0KBWNvdW50GAIgASgFIjQKD0xpc3RUYWdzUmVxdWVzdBIOCgZwcmVmaXgYASABKAkSEQoJc291cmNlX2lkGAIgASgJIjgKEExpc3RUYWdzUmVzcG9uc2USJAoEdGFncxgBIAMoCzIWLnZpZ28uY29yZS52MS5UYWdDb3VudCJEChFVcGRhdGVUYWdzUmVxdWVzdBISCgphcnR3b3JrX2lkGAEgASgJEgsKA2FkZBgCIAMoCRIOCgZyZW1vdmUYAyADKAkiQwoSVXBkYXRlVGFnc1Jlc3BvbnNlEi0KB2FydHdvcmsYASABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUFydHdvcmsiIgoURGVsZXRlQXJ0d29ya1JlcXVlc3QSCgoCaWQYASABKAkiRgoVRGVsZXRlQXJ0d29ya1Jlc3BvbnNlEi0KB2FydHdvcmsYASABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUFydHdvcmsiOwoEUmVjdBIJCgF4GAEgASgFEgkKAXkYAiABKAUSDQoFd2lkdGgYAyABKAUSDgoGaGVpZ2h0GAQgASgFIkIKEkNyb3BBcnR3b3JrUmVxdWVzdBIKCgJpZBgBIAEoCRIgCgRyZWN0GAIgASgLMhIudmlnby5jb3JlLnYxLlJlY3QiRAoTQ3JvcEFydHdvcmtSZXNwb25zZRItCgdhcnR3b3JrGAEgASgLMhwudmlnby5jb3JlLnYxLkxpYnJhcnlBcnR3b3JrItwBCgZTb3VyY2USCgoCaWQYASABKAkSDAoEa2luZBgCIAEoCRIPCgdkaXNwbGF5GAMgASgJEhAKCHdyaXRhYmxlGAQgASgIEhAKCGVkaXRhYmxlGAUgASgIEhUKDWFydHdvcmtfY291bnQYBiABKAUSDwoHc3luY2luZxgHIAEoCBIyCg5sYXN0X3N5bmNlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgJIAEoCUoECAoQC1INaGFsdGVkX3JlYXNvbiIUChJMaXN0U291cmNlc1JlcXVlc3QiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQudmlnby5jb3JlLnYxLlNvdXJjZSImChFTeW5jU291cmNlUmVxdWVzdBIRCglzb3VyY2VfaWQYASABKAkiFAoSU3luY1NvdXJjZVJlc3BvbnNlIkMKCkl0ZW1SZXN1bHQSCgoCaWQYASABKAkSEgoKZXJyb3JfY29kZRgCIAEoCRIVCg1lcnJvcl9tZXNzYWdlGAMgASgJIiQKFURlbGV0ZUFydHdvcmtzUmVxdWVzdBILCgNpZHMYASADKAkiQwoWRGVsZXRlQXJ0d29ya3NSZXNwb25zZRIpCgdyZXN1bHRzGAEgAygLMhgudmlnby5jb3JlLnYxLkl0ZW1SZXN1bHQiQgohU2V0Vmlnb1NsaWRlc2hvd01lbWJlcnNoaXBSZXF1ZXN0EgsKA2lkcxgBIAMoCRIQCghpbmNsdWRlZBgCIAEoCCJPCiJTZXRWaWdvU2xpZGVzaG93TWVtYmVyc2hpcFJlc3BvbnNlEikKB3Jlc3VsdHMYASADKAsyGC52aWdvLmNvcmUudjEuSXRlbVJlc3VsdCIaChhMaXN0Vmlnb1NsaWRlc2hvd1JlcXVlc3QiSwoZTGlzdFZpZ29TbGlkZXNob3dSZXNwb25zZRIuCghhcnR3b3JrcxgBIAMoCzIcLnZpZ28uY29yZS52MS5MaWJyYXJ5QXJ0d29yayI9ChhTYXZlVmlnb1NsaWRlc2hvd1JlcXVlc3QSCwoDaWRzGAEgAygJEhQKDGV4cGVjdGVkX2lkcxgCIAMoCSJLChlTYXZlVmlnb1NsaWRlc2hvd1Jlc3BvbnNlEi4KCGFydHdvcmtzGAEgAygLMhwudmlnby5jb3JlLnYxLkxpYnJhcnlBcnR3b3JrIjUKE1NldEZhdm91cml0ZVJlcXVlc3QSCwoDaWRzGAEgAygJEhEKCWZhdm91cml0ZRgCIAEoCCJBChRTZXRGYXZvdXJpdGVSZXNwb25zZRIpCgdyZXN1bHRzGAEgAygLMhgudmlnby5jb3JlLnYxLkl0ZW1SZXN1bHQiJwoYUmVmcmVzaFRodW1ibmFpbHNSZXF1ZXN0EgsKA2lkcxgBIAMoCSJGChlSZWZyZXNoVGh1bWJuYWlsc1Jlc3BvbnNlEikKB3Jlc3VsdHMYASADKAsyGC52aWdvLmNvcmUudjEuSXRlbVJlc3VsdCIzChZTZXRBcnR3b3JrVGl0bGVSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJIkgKF1NldEFydHdvcmtUaXRsZVJlc3BvbnNlEi0KB2FydHdvcmsYASABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUFydHdvcmsiJQoTQ2hlY2tJbXBvcnRzUmVxdWVzdBIOCgZzaGEyNTYYASADKAkiqQEKFENoZWNrSW1wb3J0c1Jlc3BvbnNlEkIKCGV4aXN0aW5nGAEgAygLMjAudmlnby5jb3JlLnYxLkNoZWNrSW1wb3J0c1Jlc3BvbnNlLkV4aXN0aW5nRW50cnkaTQoNRXhpc3RpbmdFbnRyeRILCgNrZXkYASABKAkSKwoFdmFsdWUYAiABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUFydHdvcms6AjgBIpQBCgtTdGFnZWRQaG90bxISCgpzdGFnaW5nX2lkGAEgASgJEg4KBnNoYTI1NhgCIAEoCRINCgV3aWR0aBgDIAEoBRIOCgZoZWlnaHQYBCABKAUSEgoKc2l6ZV9ieXRlcxgFIAEoAxIuCghleGlzdGluZxgGIAEoCzIcLnZpZ28uY29yZS52MS5MaWJyYXJ5QXJ0d29yayJXChBJbXBvcnRTdGFnZWRJdGVtEhIKCnN0YWdpbmdfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSIAoEY3JvcBgDIAEoCzISLnZpZ28uY29yZS52MS5SZWN0IkQKE0ltcG9ydFN0YWdlZFJlcXVlc3QSLQoFaXRlbXMYASADKAsyHi52aWdvLmNvcmUudjEuSW1wb3J0U3RhZ2VkSXRlbSKCAQoSSW1wb3J0U3RhZ2VkUmVzdWx0EhIKCnN0YWdpbmdfaWQYASABKAkSLQoHYXJ0d29yaxgCIAEoCzIcLnZpZ28uY29yZS52MS5MaWJyYXJ5QXJ0d29yaxISCgplcnJvcl9jb2RlGAMgASgJEhUKDWVycm9yX21lc3NhZ2UYBCABKAkiSQoUSW1wb3J0U3RhZ2VkUmVzcG9uc2USMQoHcmVzdWx0cxgBIAMoCzIgLnZpZ28uY29yZS52MS5JbXBvcnRTdGFnZWRSZXN1bHQiKwoUSW1wb3J0U3RhZ2VkQ29uZmxpY3QSEwoLc3RhZ2luZ19pZHMYASADKAkiKwoURGlzY2FyZFN0YWdlZFJlcXVlc3QSEwoLc3RhZ2luZ19pZHMYASADKAkiFwoVRGlzY2FyZFN0YWdlZFJlc3BvbnNlIi8KElNldFdhbnRPblRWUmVxdWVzdBILCgNpZHMYASADKAkSDAoEd2FudBgCIAEoCCJAChNTZXRXYW50T25UVlJlc3BvbnNlEikKB3Jlc3VsdHMYASADKAsyGC52aWdvLmNvcmUudjEuSXRlbVJlc3VsdCJfCglUVlN0b3JhZ2USEwoLbGltaXRfYnl0ZXMYASABKAMSEgoKdXNlZF9ieXRlcxgCIAEoAxIVCg1wbGFubmVkX2J5dGVzGAMgASgDEhIKCm92ZXJfbGltaXQYBCABKAgiDwoNU3luY1RWUmVxdWVzdCI6Cg5TeW5jVFZSZXNwb25zZRIoCgdzdG9yYWdlGAEgASgLMhcudmlnby5jb3JlLnYxLlRWU3RvcmFnZSIVChNHZXRUVlN0b3JhZ2VSZXF1ZXN0InAKFEdldFRWU3RvcmFnZVJlc3BvbnNlEigKB3N0b3JhZ2UYASABKAsyFy52aWdvLmNvcmUudjEuVFZTdG9yYWdlEi4KCGFydHdvcmtzGAIgAygLMhwudmlnby5jb3JlLnYxLkxpYnJhcnlBcnR3b3JrIi8KGFNldFRWU3RvcmFnZUxpbWl0UmVxdWVzdBITCgtsaW1pdF9ieXRlcxgBIAEoAyJFChlTZXRUVlN0b3JhZ2VMaW1pdFJlc3BvbnNlEigKB3N0b3JhZ2UYASABKAsyFy52aWdvLmNvcmUudjEuVFZTdG9yYWdlKvsBCglTeW5jU3RhdGUSGgoWU1lOQ19TVEFURV9VTlNQRUNJRklFRBAAEhYKElNZTkNfU1RBVEVfSU5fU1lOQxABEh0KGVNZTkNfU1RBVEVfUEVORElOR19VUExPQUQQAhIYChRTWU5DX1NUQVRFX1VQTE9BRElORxADEh0KGVNZTkNfU1RBVEVfUEVORElOR19ERUxFVEUQBBIXChNTWU5DX1NUQVRFX0RFTEVUSU5HEAUSFAoQU1lOQ19TVEFURV9FUlJPUhAGEhYKElNZTkNfU1RBVEVfVFZfT05MWRAHEhsKF1NZTkNfU1RBVEVfTElCUkFSWV9PTkxZEAgqUwoJVGFnT3JpZ2luEhoKFlRBR19PUklHSU5fVU5TUEVDSUZJRUQQABIVChFUQUdfT1JJR0lOX1NZU1RFTRABEhMKD1RBR19PUklHSU5fVVNFUhACKmcKDUFydHdvcmtPcmlnaW4SHgoaQVJUV09SS19PUklHSU5fVU5TUEVDSUZJRUQQABIaChZBUlRXT1JLX09SSUdJTl9TT1VSQ0VTEAESGgoWQVJUV09SS19PUklHSU5fVFZfT05MWRACMswPCg5MaWJyYXJ5U2VydmljZRJVCgxMaXN0QXJ0d29ya3MSIS52aWdvLmNvcmUudjEuTGlzdEFydHdvcmtzUmVxdWVzdBoiLnZpZ28uY29yZS52MS5MaXN0QXJ0d29ya3NSZXNwb25zZRJPCgpHZXRBcnR3b3JrEh8udmlnby5jb3JlLnYxLkdldEFydHdvcmtSZXF1ZXN0GiAudmlnby5jb3JlLnYxLkdldEFydHdvcmtSZXNwb25zZRJJCghMaXN0VGFncxIdLnZpZ28uY29yZS52MS5MaXN0VGFnc1JlcXVlc3QaHi52aWdvLmNvcmUudjEuTGlzdFRhZ3NSZXNwb25zZRJPCgpVcGRhdGVUYWdzEh8udmlnby5jb3JlLnYxLlVwZGF0ZVRhZ3NSZXF1ZXN0GiAudmlnby5jb3JlLnYxLlVwZGF0ZVRhZ3NSZXNwb25zZRJYCg1EZWxldGVBcnR3b3JrEiIudmlnby5jb3JlLnYxLkRlbGV0ZUFydHdvcmtSZXF1ZXN0GiMudmlnby5jb3JlLnYxLkRlbGV0ZUFydHdvcmtSZXNwb25zZRJbCg5EZWxldGVBcnR3b3JrcxIjLnZpZ28uY29yZS52MS5EZWxldGVBcnR3b3Jrc1JlcXVlc3QaJC52aWdvLmNvcmUudjEuRGVsZXRlQXJ0d29ya3NSZXNwb25zZRJkChFSZWZyZXNoVGh1bWJuYWlscxImLnZpZ28uY29yZS52MS5SZWZyZXNoVGh1bWJuYWlsc1JlcXVlc3QaJy52aWdvLmNvcmUudjEuUmVmcmVzaFRodW1ibmFpbHNSZXNwb25zZRJSCgtDcm9wQXJ0d29yaxIgLnZpZ28uY29yZS52MS5Dcm9wQXJ0d29ya1JlcXVlc3QaIS52aWdvLmNvcmUudjEuQ3JvcEFydHdvcmtSZXNwb25zZRJ/ChpTZXRWaWdvU2xpZGVzaG93TWVtYmVyc2hpcBIvLnZpZ28uY29yZS52MS5TZXRWaWdvU2xpZGVzaG93TWVtYmVyc2hpcFJlcXVlc3QaMC52aWdvLmNvcmUudjEuU2V0Vmlnb1NsaWRlc2hvd01lbWJlcnNoaXBSZXNwb25zZRJkChFMaXN0Vmlnb1NsaWRlc2hvdxImLnZpZ28uY29yZS52MS5MaXN0Vmlnb1NsaWRlc2hvd1JlcXVlc3QaJy52aWdvLmNvcmUudjEuTGlzdFZpZ29TbGlkZXNob3dSZXNwb25zZRJkChFTYXZlVmlnb1NsaWRlc2hvdxImLnZpZ28uY29yZS52MS5TYXZlVmlnb1NsaWRlc2hvd1JlcXVlc3QaJy52aWdvLmNvcmUudjEuU2F2ZVZpZ29TbGlkZXNob3dSZXNwb25zZRJVCgxTZXRGYXZvdXJpdGUSIS52aWdvLmNvcmUudjEuU2V0RmF2b3VyaXRlUmVxdWVzdBoiLnZpZ28uY29yZS52MS5TZXRGYXZvdXJpdGVSZXNwb25zZRJSCgtMaXN0U291cmNlcxIgLnZpZ28uY29yZS52MS5MaXN0U291cmNlc1JlcXVlc3QaIS52aWdvLmNvcmUudjEuTGlzdFNvdXJjZXNSZXNwb25zZRJPCgpTeW5jU291cmNlEh8udmlnby5jb3JlLnYxLlN5bmNTb3VyY2VSZXF1ZXN0GiAudmlnby5jb3JlLnYxLlN5bmNTb3VyY2VSZXNwb25zZRJeCg9TZXRBcnR3b3JrVGl0bGUSJC52aWdvLmNvcmUudjEuU2V0QXJ0d29ya1RpdGxlUmVxdWVzdBolLnZpZ28uY29yZS52MS5TZXRBcnR3b3JrVGl0bGVSZXNwb25zZRJVCgxDaGVja0ltcG9ydHMSIS52aWdvLmNvcmUudjEuQ2hlY2tJbXBvcnRzUmVxdWVzdBoiLnZpZ28uY29yZS52MS5DaGVja0ltcG9ydHNSZXNwb25zZRJVCgxJbXBvcnRTdGFnZWQSIS52aWdvLmNvcmUudjEuSW1wb3J0U3RhZ2VkUmVxdWVzdBoiLnZpZ28uY29yZS52MS5JbXBvcnRTdGFnZWRSZXNwb25zZRJYCg1EaXNjYXJkU3RhZ2VkEiIudmlnby5jb3JlLnYxLkRpc2NhcmRTdGFnZWRSZXF1ZXN0GiMudmlnby5jb3JlLnYxLkRpc2NhcmRTdGFnZWRSZXNwb25zZRJSCgtTZXRXYW50T25UVhIgLnZpZ28uY29yZS52MS5TZXRXYW50T25UVlJlcXVlc3QaIS52aWdvLmNvcmUudjEuU2V0V2FudE9uVFZSZXNwb25zZRJDCgZTeW5jVFYSGy52aWdvLmNvcmUudjEuU3luY1RWUmVxdWVzdBocLnZpZ28uY29yZS52MS5TeW5jVFZSZXNwb25zZRJVCgxHZXRUVlN0b3JhZ2USIS52aWdvLmNvcmUudjEuR2V0VFZTdG9yYWdlUmVxdWVzdBoiLnZpZ28uY29yZS52MS5HZXRUVlN0b3JhZ2VSZXNwb25zZRJkChFTZXRUVlN0b3JhZ2VMaW1pdBImLnZpZ28uY29yZS52MS5TZXRUVlN0b3JhZ2VMaW1pdFJlcXVlc3QaJy52aWdvLmNvcmUudjEuU2V0VFZTdG9yYWdlTGltaXRSZXNwb25zZUIyWjBnaXRodWIuY29tL3l1aGEwL3ZpZ28vZ2VuL2dvL3ZpZ28vY29yZS92MTtjb3JldjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_vigo_core_v1_core]);
 
 /**
  * @generated from message vigo.core.v1.Tag
@@ -41,6 +41,8 @@ export const TagSchema: GenMessage<Tag> = /*@__PURE__*/
   messageDesc(file_vigo_core_v1_library, 0);
 
 /**
+ * Where a file source's artwork was imported from.
+ *
  * @generated from message vigo.core.v1.SourceRef
  */
 export type SourceRef = Message<"vigo.core.v1.SourceRef"> & {
@@ -89,7 +91,7 @@ export type LibraryArtwork = Message<"vigo.core.v1.LibraryArtwork"> & {
   contentType: ContentType;
 
   /**
-   * Upright pixel dimensions of the original.
+   * Upright pixel dimensions of the stored image; 0 for TV-only artworks.
    *
    * @generated from field: int32 width = 4;
    */
@@ -101,13 +103,15 @@ export type LibraryArtwork = Message<"vigo.core.v1.LibraryArtwork"> & {
   height: number;
 
   /**
+   * Size of the stored image.
+   *
    * @generated from field: int64 size_bytes = 6;
    */
   sizeBytes: bigint;
 
   /**
-   * Empty for TV-only artworks. Identical content in several places has
-   * several refs.
+   * For file-source artworks, the files with its content the source has
+   * seen; empty otherwise.
    *
    * @generated from field: repeated vigo.core.v1.SourceRef sources = 7;
    */
@@ -141,6 +145,65 @@ export type LibraryArtwork = Message<"vigo.core.v1.LibraryArtwork"> & {
    * @generated from field: int32 vigo_slideshow_position = 12;
    */
   vigoSlideshowPosition: number;
+
+  /**
+   * The source it belongs to: "art-store", "tv" (other TV uploads),
+   * "upload", or a file source's id.
+   *
+   * @generated from field: string source_id = 13;
+   */
+  sourceId: string;
+
+  /**
+   * Generated, unique and never changing: UPLOAD-<hex> for artworks in vigo,
+   * the TV content id for TV-only ones.
+   *
+   * @generated from field: string name = 14;
+   */
+  name: string;
+
+  /**
+   * Set by the user; empty when none.
+   *
+   * @generated from field: string title = 15;
+   */
+  title: string;
+
+  /**
+   * The title, else the name: what to show people.
+   *
+   * @generated from field: string display_name = 16;
+   */
+  displayName: string;
+
+  /**
+   * The user wants it on the TV. Only artworks stored in vigo.
+   *
+   * @generated from field: bool want_on_tv = 17;
+   */
+  wantOnTv: boolean;
+
+  /**
+   * The TV has it.
+   *
+   * @generated from field: bool on_tv = 18;
+   */
+  onTv: boolean;
+
+  /**
+   * Size of the upload to the TV, for the TV storage limit: as uploaded when
+   * on the TV, else as it would be. 0 for TV-only artworks.
+   *
+   * @generated from field: int64 tv_size_bytes = 19;
+   */
+  tvSizeBytes: bigint;
+
+  /**
+   * Deleted in vigo; listed (include_deleting) until its TV copy is gone.
+   *
+   * @generated from field: bool deleted = 20;
+   */
+  deleted: boolean;
 };
 
 /**
@@ -163,15 +226,16 @@ export type ListArtworksRequest = Message<"vigo.core.v1.ListArtworksRequest"> & 
   tags: string[];
 
   /**
-   * Case-insensitive substring match on file names, tags and the TV content id.
+   * Case-insensitive substring match on names, titles, tags and the TV
+   * content id.
    *
    * @generated from field: string query = 2;
    */
   query: string;
 
   /**
-   * Include artworks in PENDING_DELETE and DELETING. Defaults to true in
-   * clients that show them greyed out.
+   * Include artworks being deleted: deleted in vigo but still on the TV,
+   * and TV-only uploads being deleted. Clients show them greyed out.
    *
    * @generated from field: bool include_deleting = 3;
    */
@@ -189,11 +253,19 @@ export type ListArtworksRequest = Message<"vigo.core.v1.ListArtworksRequest"> & 
 
   /**
    * Restricts results to artworks vigo manages or not; combined with tags and
-   * query. Unspecified means both.
+   * query. Unspecified means both. Prefer source_id.
    *
    * @generated from field: vigo.core.v1.ArtworkOrigin origin = 6;
    */
   origin: ArtworkOrigin;
+
+  /**
+   * Only artworks of this source; empty means every enabled source.
+   * Artworks of disabled sources are never listed.
+   *
+   * @generated from field: string source_id = 7;
+   */
+  sourceId: string;
 };
 
 /**
@@ -296,6 +368,13 @@ export type ListTagsRequest = Message<"vigo.core.v1.ListTagsRequest"> & {
    * @generated from field: string prefix = 1;
    */
   prefix: string;
+
+  /**
+   * Count only artworks of this source; empty means every enabled source.
+   *
+   * @generated from field: string source_id = 2;
+   */
+  sourceId: string;
 };
 
 /**
@@ -476,12 +555,14 @@ export const CropArtworkResponseSchema: GenMessage<CropArtworkResponse> = /*@__P
  */
 export type Source = Message<"vigo.core.v1.Source"> & {
   /**
+   * "art-store", "upload", "tv", or a file source's id.
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * "file".
+   * "art-store", "upload", "tv" or "file".
    *
    * @generated from field: string kind = 2;
    */
@@ -495,6 +576,8 @@ export type Source = Message<"vigo.core.v1.Source"> & {
   display: string;
 
   /**
+   * Unused: vigo writes to no source.
+   *
    * @generated from field: bool writable = 4;
    */
   writable: boolean;
@@ -533,6 +616,8 @@ export const SourceSchema: GenMessage<Source> = /*@__PURE__*/
   messageDesc(file_vigo_core_v1_library, 17);
 
 /**
+ * Lists the enabled sources; "tv" only when it has artworks.
+ *
  * @generated from message vigo.core.v1.ListSourcesRequest
  */
 export type ListSourcesRequest = Message<"vigo.core.v1.ListSourcesRequest"> & {
@@ -840,6 +925,472 @@ export const RefreshThumbnailsResponseSchema: GenMessage<RefreshThumbnailsRespon
   messageDesc(file_vigo_core_v1_library, 34);
 
 /**
+ * @generated from message vigo.core.v1.SetArtworkTitleRequest
+ */
+export type SetArtworkTitleRequest = Message<"vigo.core.v1.SetArtworkTitleRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Trimmed; empty clears the title.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message vigo.core.v1.SetArtworkTitleRequest.
+ * Use `create(SetArtworkTitleRequestSchema)` to create a new message.
+ */
+export const SetArtworkTitleRequestSchema: GenMessage<SetArtworkTitleRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 35);
+
+/**
+ * @generated from message vigo.core.v1.SetArtworkTitleResponse
+ */
+export type SetArtworkTitleResponse = Message<"vigo.core.v1.SetArtworkTitleResponse"> & {
+  /**
+   * @generated from field: vigo.core.v1.LibraryArtwork artwork = 1;
+   */
+  artwork?: LibraryArtwork | undefined;
+};
+
+/**
+ * Describes the message vigo.core.v1.SetArtworkTitleResponse.
+ * Use `create(SetArtworkTitleResponseSchema)` to create a new message.
+ */
+export const SetArtworkTitleResponseSchema: GenMessage<SetArtworkTitleResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 36);
+
+/**
+ * @generated from message vigo.core.v1.CheckImportsRequest
+ */
+export type CheckImportsRequest = Message<"vigo.core.v1.CheckImportsRequest"> & {
+  /**
+   * Hex SHA-256 of the bytes that would be uploaded.
+   *
+   * @generated from field: repeated string sha256 = 1;
+   */
+  sha256: string[];
+};
+
+/**
+ * Describes the message vigo.core.v1.CheckImportsRequest.
+ * Use `create(CheckImportsRequestSchema)` to create a new message.
+ */
+export const CheckImportsRequestSchema: GenMessage<CheckImportsRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 37);
+
+/**
+ * @generated from message vigo.core.v1.CheckImportsResponse
+ */
+export type CheckImportsResponse = Message<"vigo.core.v1.CheckImportsResponse"> & {
+  /**
+   * The hashes vigo already stores, with the artwork holding each.
+   *
+   * @generated from field: map<string, vigo.core.v1.LibraryArtwork> existing = 1;
+   */
+  existing: { [key: string]: LibraryArtwork };
+};
+
+/**
+ * Describes the message vigo.core.v1.CheckImportsResponse.
+ * Use `create(CheckImportsResponseSchema)` to create a new message.
+ */
+export const CheckImportsResponseSchema: GenMessage<CheckImportsResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 38);
+
+/**
+ * A photo in the staging area, waiting for ImportStaged.
+ *
+ * @generated from message vigo.core.v1.StagedPhoto
+ */
+export type StagedPhoto = Message<"vigo.core.v1.StagedPhoto"> & {
+  /**
+   * Empty when the photo was a duplicate and not staged.
+   *
+   * @generated from field: string staging_id = 1;
+   */
+  stagingId: string;
+
+  /**
+   * @generated from field: string sha256 = 2;
+   */
+  sha256: string;
+
+  /**
+   * Upright pixel dimensions of the photo as received; crop rectangles are
+   * in these pixels.
+   *
+   * @generated from field: int32 width = 3;
+   */
+  width: number;
+
+  /**
+   * @generated from field: int32 height = 4;
+   */
+  height: number;
+
+  /**
+   * @generated from field: int64 size_bytes = 5;
+   */
+  sizeBytes: bigint;
+
+  /**
+   * Set when vigo already stores this content: the photo was not staged.
+   *
+   * @generated from field: vigo.core.v1.LibraryArtwork existing = 6;
+   */
+  existing?: LibraryArtwork | undefined;
+};
+
+/**
+ * Describes the message vigo.core.v1.StagedPhoto.
+ * Use `create(StagedPhotoSchema)` to create a new message.
+ */
+export const StagedPhotoSchema: GenMessage<StagedPhoto> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 39);
+
+/**
+ * @generated from message vigo.core.v1.ImportStagedItem
+ */
+export type ImportStagedItem = Message<"vigo.core.v1.ImportStagedItem"> & {
+  /**
+   * @generated from field: string staging_id = 1;
+   */
+  stagingId: string;
+
+  /**
+   * Trimmed; empty for no title.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * Optional, in upright pixels of the staged photo.
+   *
+   * @generated from field: vigo.core.v1.Rect crop = 3;
+   */
+  crop?: Rect | undefined;
+};
+
+/**
+ * Describes the message vigo.core.v1.ImportStagedItem.
+ * Use `create(ImportStagedItemSchema)` to create a new message.
+ */
+export const ImportStagedItemSchema: GenMessage<ImportStagedItem> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 40);
+
+/**
+ * @generated from message vigo.core.v1.ImportStagedRequest
+ */
+export type ImportStagedRequest = Message<"vigo.core.v1.ImportStagedRequest"> & {
+  /**
+   * @generated from field: repeated vigo.core.v1.ImportStagedItem items = 1;
+   */
+  items: ImportStagedItem[];
+};
+
+/**
+ * Describes the message vigo.core.v1.ImportStagedRequest.
+ * Use `create(ImportStagedRequestSchema)` to create a new message.
+ */
+export const ImportStagedRequestSchema: GenMessage<ImportStagedRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 41);
+
+/**
+ * @generated from message vigo.core.v1.ImportStagedResult
+ */
+export type ImportStagedResult = Message<"vigo.core.v1.ImportStagedResult"> & {
+  /**
+   * @generated from field: string staging_id = 1;
+   */
+  stagingId: string;
+
+  /**
+   * Set on success.
+   *
+   * @generated from field: vigo.core.v1.LibraryArtwork artwork = 2;
+   */
+  artwork?: LibraryArtwork | undefined;
+
+  /**
+   * Empty on success, else a Connect error code name.
+   *
+   * @generated from field: string error_code = 3;
+   */
+  errorCode: string;
+
+  /**
+   * @generated from field: string error_message = 4;
+   */
+  errorMessage: string;
+};
+
+/**
+ * Describes the message vigo.core.v1.ImportStagedResult.
+ * Use `create(ImportStagedResultSchema)` to create a new message.
+ */
+export const ImportStagedResultSchema: GenMessage<ImportStagedResult> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 42);
+
+/**
+ * @generated from message vigo.core.v1.ImportStagedResponse
+ */
+export type ImportStagedResponse = Message<"vigo.core.v1.ImportStagedResponse"> & {
+  /**
+   * @generated from field: repeated vigo.core.v1.ImportStagedResult results = 1;
+   */
+  results: ImportStagedResult[];
+};
+
+/**
+ * Describes the message vigo.core.v1.ImportStagedResponse.
+ * Use `create(ImportStagedResponseSchema)` to create a new message.
+ */
+export const ImportStagedResponseSchema: GenMessage<ImportStagedResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 43);
+
+/**
+ * Error detail of ImportStaged's already_exists.
+ *
+ * @generated from message vigo.core.v1.ImportStagedConflict
+ */
+export type ImportStagedConflict = Message<"vigo.core.v1.ImportStagedConflict"> & {
+  /**
+   * The staging ids whose titles are in use or repeated.
+   *
+   * @generated from field: repeated string staging_ids = 1;
+   */
+  stagingIds: string[];
+};
+
+/**
+ * Describes the message vigo.core.v1.ImportStagedConflict.
+ * Use `create(ImportStagedConflictSchema)` to create a new message.
+ */
+export const ImportStagedConflictSchema: GenMessage<ImportStagedConflict> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 44);
+
+/**
+ * @generated from message vigo.core.v1.DiscardStagedRequest
+ */
+export type DiscardStagedRequest = Message<"vigo.core.v1.DiscardStagedRequest"> & {
+  /**
+   * @generated from field: repeated string staging_ids = 1;
+   */
+  stagingIds: string[];
+};
+
+/**
+ * Describes the message vigo.core.v1.DiscardStagedRequest.
+ * Use `create(DiscardStagedRequestSchema)` to create a new message.
+ */
+export const DiscardStagedRequestSchema: GenMessage<DiscardStagedRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 45);
+
+/**
+ * @generated from message vigo.core.v1.DiscardStagedResponse
+ */
+export type DiscardStagedResponse = Message<"vigo.core.v1.DiscardStagedResponse"> & {
+};
+
+/**
+ * Describes the message vigo.core.v1.DiscardStagedResponse.
+ * Use `create(DiscardStagedResponseSchema)` to create a new message.
+ */
+export const DiscardStagedResponseSchema: GenMessage<DiscardStagedResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 46);
+
+/**
+ * @generated from message vigo.core.v1.SetWantOnTVRequest
+ */
+export type SetWantOnTVRequest = Message<"vigo.core.v1.SetWantOnTVRequest"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+
+  /**
+   * @generated from field: bool want = 2;
+   */
+  want: boolean;
+};
+
+/**
+ * Describes the message vigo.core.v1.SetWantOnTVRequest.
+ * Use `create(SetWantOnTVRequestSchema)` to create a new message.
+ */
+export const SetWantOnTVRequestSchema: GenMessage<SetWantOnTVRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 47);
+
+/**
+ * @generated from message vigo.core.v1.SetWantOnTVResponse
+ */
+export type SetWantOnTVResponse = Message<"vigo.core.v1.SetWantOnTVResponse"> & {
+  /**
+   * @generated from field: repeated vigo.core.v1.ItemResult results = 1;
+   */
+  results: ItemResult[];
+};
+
+/**
+ * Describes the message vigo.core.v1.SetWantOnTVResponse.
+ * Use `create(SetWantOnTVResponseSchema)` to create a new message.
+ */
+export const SetWantOnTVResponseSchema: GenMessage<SetWantOnTVResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 48);
+
+/**
+ * @generated from message vigo.core.v1.TVStorage
+ */
+export type TVStorage = Message<"vigo.core.v1.TVStorage"> & {
+  /**
+   * vigo's limit for its own uploads on the TV.
+   *
+   * @generated from field: int64 limit_bytes = 1;
+   */
+  limitBytes: bigint;
+
+  /**
+   * Bytes of vigo's uploads on the TV now.
+   *
+   * @generated from field: int64 used_bytes = 2;
+   */
+  usedBytes: bigint;
+
+  /**
+   * What the TV would hold after the next sync: wanted artworks on the TV or
+   * to be uploaded.
+   *
+   * @generated from field: int64 planned_bytes = 3;
+   */
+  plannedBytes: bigint;
+
+  /**
+   * planned_bytes is above limit_bytes: a sync uploads nothing.
+   *
+   * @generated from field: bool over_limit = 4;
+   */
+  overLimit: boolean;
+};
+
+/**
+ * Describes the message vigo.core.v1.TVStorage.
+ * Use `create(TVStorageSchema)` to create a new message.
+ */
+export const TVStorageSchema: GenMessage<TVStorage> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 49);
+
+/**
+ * @generated from message vigo.core.v1.SyncTVRequest
+ */
+export type SyncTVRequest = Message<"vigo.core.v1.SyncTVRequest"> & {
+};
+
+/**
+ * Describes the message vigo.core.v1.SyncTVRequest.
+ * Use `create(SyncTVRequestSchema)` to create a new message.
+ */
+export const SyncTVRequestSchema: GenMessage<SyncTVRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 50);
+
+/**
+ * @generated from message vigo.core.v1.SyncTVResponse
+ */
+export type SyncTVResponse = Message<"vigo.core.v1.SyncTVResponse"> & {
+  /**
+   * @generated from field: vigo.core.v1.TVStorage storage = 1;
+   */
+  storage?: TVStorage | undefined;
+};
+
+/**
+ * Describes the message vigo.core.v1.SyncTVResponse.
+ * Use `create(SyncTVResponseSchema)` to create a new message.
+ */
+export const SyncTVResponseSchema: GenMessage<SyncTVResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 51);
+
+/**
+ * @generated from message vigo.core.v1.GetTVStorageRequest
+ */
+export type GetTVStorageRequest = Message<"vigo.core.v1.GetTVStorageRequest"> & {
+};
+
+/**
+ * Describes the message vigo.core.v1.GetTVStorageRequest.
+ * Use `create(GetTVStorageRequestSchema)` to create a new message.
+ */
+export const GetTVStorageRequestSchema: GenMessage<GetTVStorageRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 52);
+
+/**
+ * @generated from message vigo.core.v1.GetTVStorageResponse
+ */
+export type GetTVStorageResponse = Message<"vigo.core.v1.GetTVStorageResponse"> & {
+  /**
+   * @generated from field: vigo.core.v1.TVStorage storage = 1;
+   */
+  storage?: TVStorage | undefined;
+
+  /**
+   * Artworks stored in vigo that are on the TV or wanted there, largest
+   * first.
+   *
+   * @generated from field: repeated vigo.core.v1.LibraryArtwork artworks = 2;
+   */
+  artworks: LibraryArtwork[];
+};
+
+/**
+ * Describes the message vigo.core.v1.GetTVStorageResponse.
+ * Use `create(GetTVStorageResponseSchema)` to create a new message.
+ */
+export const GetTVStorageResponseSchema: GenMessage<GetTVStorageResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 53);
+
+/**
+ * @generated from message vigo.core.v1.SetTVStorageLimitRequest
+ */
+export type SetTVStorageLimitRequest = Message<"vigo.core.v1.SetTVStorageLimitRequest"> & {
+  /**
+   * At least 100 MB.
+   *
+   * @generated from field: int64 limit_bytes = 1;
+   */
+  limitBytes: bigint;
+};
+
+/**
+ * Describes the message vigo.core.v1.SetTVStorageLimitRequest.
+ * Use `create(SetTVStorageLimitRequestSchema)` to create a new message.
+ */
+export const SetTVStorageLimitRequestSchema: GenMessage<SetTVStorageLimitRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 54);
+
+/**
+ * @generated from message vigo.core.v1.SetTVStorageLimitResponse
+ */
+export type SetTVStorageLimitResponse = Message<"vigo.core.v1.SetTVStorageLimitResponse"> & {
+  /**
+   * @generated from field: vigo.core.v1.TVStorage storage = 1;
+   */
+  storage?: TVStorage | undefined;
+};
+
+/**
+ * Describes the message vigo.core.v1.SetTVStorageLimitResponse.
+ * Use `create(SetTVStorageLimitResponseSchema)` to create a new message.
+ */
+export const SetTVStorageLimitResponseSchema: GenMessage<SetTVStorageLimitResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_library, 55);
+
+/**
  * @generated from enum vigo.core.v1.SyncState
  */
 export enum SyncState {
@@ -849,13 +1400,15 @@ export enum SyncState {
   UNSPECIFIED = 0,
 
   /**
-   * On the TV and matching its source.
+   * Wanted on the TV and on it.
    *
    * @generated from enum value: SYNC_STATE_IN_SYNC = 1;
    */
   IN_SYNC = 1,
 
   /**
+   * Wanted on the TV, not on it yet.
+   *
    * @generated from enum value: SYNC_STATE_PENDING_UPLOAD = 2;
    */
   PENDING_UPLOAD = 2,
@@ -866,7 +1419,7 @@ export enum SyncState {
   UPLOADING = 3,
 
   /**
-   * Removed from the source or deleted in vigo; the TV copy is still there.
+   * On the TV but no longer wanted there, or deleted in vigo.
    *
    * @generated from enum value: SYNC_STATE_PENDING_DELETE = 4;
    */
@@ -883,11 +1436,18 @@ export enum SyncState {
   ERROR = 6,
 
   /**
-   * On the TV only, not managed by any source (Art Store, outside uploads).
+   * On the TV only (Art Store, other TV uploads); vigo stores no image.
    *
    * @generated from enum value: SYNC_STATE_TV_ONLY = 7;
    */
   TV_ONLY = 7,
+
+  /**
+   * Stored in vigo, neither wanted on the TV nor on it.
+   *
+   * @generated from enum value: SYNC_STATE_LIBRARY_ONLY = 8;
+   */
+  LIBRARY_ONLY = 8,
 }
 
 /**
@@ -906,7 +1466,7 @@ export enum TagOrigin {
   UNSPECIFIED = 0,
 
   /**
-   * Maintained by vigo, e.g. source/art-store, folder/2024, issue/aspect-ratio.
+   * Maintained by vigo, e.g. folder/2024, issue/aspect-ratio.
    *
    * @generated from enum value: TAG_ORIGIN_SYSTEM = 1;
    */
@@ -955,18 +1515,23 @@ export const ArtworkOriginSchema: GenEnum<ArtworkOrigin> = /*@__PURE__*/
   enumDesc(file_vigo_core_v1_library, 2);
 
 /**
- * LibraryService is vigo's index of artworks: everything on the TV plus
- * everything in configured sources, with tags and sync state.
+ * LibraryService is vigo's library of artworks (docs/design.md "Art library
+ * and sources"): the artworks vigo stores, from uploads and file sources,
+ * plus the Art Store and other uploads on the TV, with names, tags and their
+ * TV sync state.
  *
  * HTTP endpoints on the same server:
- *   GET  /library/{artwork_id}/thumbnail   image/jpeg, from the source file or the TV
- *   GET  /library/{artwork_id}/image       image/jpeg preview for the crop editor,
- *                                          long side at most 2048; LibraryArtwork.width/height
- *                                          are the original dimensions
- *   POST /sources/{source_id}/files        multipart "file" (and optional "path", a
- *                                          directory relative to the source root); writes
- *                                          the file into the source and starts its upload
- *                                          to the TV; responds 201 with LibraryArtwork as protojson
+ *   GET  /library/{artwork_id}/thumbnail      image/jpeg, rendered from the stored image or
+ *                                             downloaded from the TV
+ *   GET  /library/{artwork_id}/image          image/jpeg preview of the stored image for the
+ *                                             crop editor, long side at most 2048;
+ *                                             LibraryArtwork.width/height are the stored dimensions
+ *   POST /library/staging                     multipart "file" and "sha256" (hex of the file);
+ *                                             stages a photo for ImportStaged; responds 201 with
+ *                                             StagedPhoto as protojson, or 200 with a StagedPhoto
+ *                                             naming the existing artwork for a duplicate
+ *   GET  /library/staging/{staging_id}/image  image/jpeg preview of a staged photo, long side
+ *                                             at most 2048
  *
  * @generated from service vigo.core.v1.LibraryService
  */
@@ -1010,10 +1575,11 @@ export const LibraryService: GenService<{
     output: typeof UpdateTagsResponseSchema;
   },
   /**
-   * Deletes an artwork everywhere it is synced: from its source and, through
-   * the reconciler, from the TV. The artwork stays listed with sync state
-   * PENDING_DELETE or DELETING until the TV confirms. TV_ONLY artworks are
-   * deleted from the TV directly, and only if they are uploads.
+   * Deletes an artwork from vigo. Its TV copy, if any, is deleted by the next
+   * TV sync; until then it stays listed (include_deleting) with sync state
+   * PENDING_DELETE or DELETING. Files in file sources are never touched.
+   * TV_ONLY artworks are deleted from the TV directly, and only if they are
+   * uploads.
    *
    * @generated from rpc vigo.core.v1.LibraryService.DeleteArtwork
    */
@@ -1049,10 +1615,10 @@ export const LibraryService: GenService<{
     output: typeof RefreshThumbnailsResponseSchema;
   },
   /**
-   * Crops an artwork in place in its source to the given rectangle, in
-   * pixels of the upright (EXIF-applied) original. Requires a source that
-   * supports editing. The content changes, so the response carries the new
-   * artwork id; the reconciler replaces the TV copy.
+   * Crops an artwork stored in vigo to the given rectangle, in pixels of the
+   * stored image. The result is a new artwork that replaces the original,
+   * taking its title, want_on_tv, user tags and vigo slideshow position;
+   * the next TV sync replaces the TV copy.
    *
    * @generated from rpc vigo.core.v1.LibraryService.CropArtwork
    */
@@ -1118,7 +1684,7 @@ export const LibraryService: GenService<{
     output: typeof ListSourcesResponseSchema;
   },
   /**
-   * Starts a reconciliation of one source now instead of at the next
+   * Starts an import pass of one file source now instead of at the next
    * interval. Returns once it has been queued.
    *
    * @generated from rpc vigo.core.v1.LibraryService.SyncSource
@@ -1127,6 +1693,96 @@ export const LibraryService: GenService<{
     methodKind: "unary";
     input: typeof SyncSourceRequestSchema;
     output: typeof SyncSourceResponseSchema;
+  },
+  /**
+   * Sets or clears an artwork's title. Only artworks stored in vigo have
+   * titles (failed_precondition otherwise). A title another artwork has, or
+   * another artwork's name, is already_exists.
+   *
+   * @generated from rpc vigo.core.v1.LibraryService.SetArtworkTitle
+   */
+  setArtworkTitle: {
+    methodKind: "unary";
+    input: typeof SetArtworkTitleRequestSchema;
+    output: typeof SetArtworkTitleResponseSchema;
+  },
+  /**
+   * Reports which of the given SHA-256 hashes vigo already stores, so the
+   * browser can skip duplicates before uploading.
+   *
+   * @generated from rpc vigo.core.v1.LibraryService.CheckImports
+   */
+  checkImports: {
+    methodKind: "unary";
+    input: typeof CheckImportsRequestSchema;
+    output: typeof CheckImportsResponseSchema;
+  },
+  /**
+   * Imports staged photos into the upload source with their titles and
+   * crops. Every title is checked first: if any is in use, or used twice in
+   * the request, nothing is imported and the call fails with already_exists,
+   * its details listing the clashing staging ids (ImportStagedConflict).
+   * Otherwise each photo is imported on its own and reported in results.
+   *
+   * @generated from rpc vigo.core.v1.LibraryService.ImportStaged
+   */
+  importStaged: {
+    methodKind: "unary";
+    input: typeof ImportStagedRequestSchema;
+    output: typeof ImportStagedResponseSchema;
+  },
+  /**
+   * Removes staged photos that will not be imported.
+   *
+   * @generated from rpc vigo.core.v1.LibraryService.DiscardStaged
+   */
+  discardStaged: {
+    methodKind: "unary";
+    input: typeof DiscardStagedRequestSchema;
+    output: typeof DiscardStagedResponseSchema;
+  },
+  /**
+   * Marks artworks stored in vigo as wanted on the TV, or not. The next TV
+   * sync acts on it. Art Store and other TV uploads fail with
+   * failed_precondition in their result.
+   *
+   * @generated from rpc vigo.core.v1.LibraryService.SetWantOnTV
+   */
+  setWantOnTV: {
+    methodKind: "unary";
+    input: typeof SetWantOnTVRequestSchema;
+    output: typeof SetWantOnTVResponseSchema;
+  },
+  /**
+   * Starts a TV sync now: deletions, then uploads of wanted artworks if they
+   * fit the TV storage limit. Returns once it has been queued, with the
+   * storage figures it plans with; over_limit means it will upload nothing.
+   *
+   * @generated from rpc vigo.core.v1.LibraryService.SyncTV
+   */
+  syncTV: {
+    methodKind: "unary";
+    input: typeof SyncTVRequestSchema;
+    output: typeof SyncTVResponseSchema;
+  },
+  /**
+   * The TV storage vigo's uploads use, the limit, and the artworks that
+   * count against it.
+   *
+   * @generated from rpc vigo.core.v1.LibraryService.GetTVStorage
+   */
+  getTVStorage: {
+    methodKind: "unary";
+    input: typeof GetTVStorageRequestSchema;
+    output: typeof GetTVStorageResponseSchema;
+  },
+  /**
+   * @generated from rpc vigo.core.v1.LibraryService.SetTVStorageLimit
+   */
+  setTVStorageLimit: {
+    methodKind: "unary";
+    input: typeof SetTVStorageLimitRequestSchema;
+    output: typeof SetTVStorageLimitResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vigo_core_v1_library, 0);

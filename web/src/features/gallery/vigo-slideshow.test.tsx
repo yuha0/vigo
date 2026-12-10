@@ -6,14 +6,14 @@ import { renderApp } from "@/test/render";
 
 type Backend = ReturnType<typeof renderApp>["backend"];
 
-/** Three synced uploads in the slideshow, returned with their names. */
+/** Three artworks on the TV in the slideshow, returned with their names. */
 function seed(b: Backend) {
-  const picked = b.library.artworks.filter((a) => a.syncState === SyncState.IN_SYNC && a.sources.length).slice(0, 3);
+  const picked = b.library.artworks.filter((a) => a.syncState === SyncState.IN_SYNC).slice(0, 3);
   b.library.setVigoSlideshowMembership(
     picked.map((a) => a.id),
     true,
   );
-  return picked.map((a) => ({ id: a.id, name: a.sources[0].path.split("/").at(-1)! }));
+  return picked.map((a) => ({ id: a.id, name: a.displayName }));
 }
 
 const order = () =>

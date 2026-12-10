@@ -25,11 +25,19 @@ func (d *DB) TV() *TVStore { return &TVStore{d: d} }
 // The config table holds one JSON document of sections; each section is
 // read and replaced on its own.
 
-// readSection decodes section key into dst; found is false when it was never
-// written.
-func (s *TVStore) readSection(ctx context.Context, key string, dst any) (found bool, err error) {
+func (s *TVStore) readSection(ctx context.Context, key string, dst any) (bool, error) {
+	return s.d.ReadConfig(ctx, key, dst)
+}
+
+func (s *TVStore) writeSection(ctx context.Context, key string, v any) error {
+	return s.d.WriteConfig(ctx, key, v)
+}
+
+// ReadConfig decodes config section key into dst; found is false when it
+// was never written.
+func (d *DB) ReadConfig(ctx context.Context, key string, dst any) (found bool, err error) {
 	var raw []byte
-	err = s.d.pool.QueryRow(ctx, `SELECT settings -> $1 FROM config WHERE id = 1`, key).Scan(&raw)
+	err = d.pool.QueryRow(ctx, `SELECT settings -> $1 FROM config WHERE id = 1`, key).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && raw == nil) {
 		return false, nil
 	}
@@ -42,13 +50,13 @@ func (s *TVStore) readSection(ctx context.Context, key string, dst any) (found b
 	return true, nil
 }
 
-// writeSection replaces section key with v, leaving the others.
-func (s *TVStore) writeSection(ctx context.Context, key string, v any) error {
+// WriteConfig replaces config section key with v, leaving the others.
+func (d *DB) WriteConfig(ctx context.Context, key string, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	_, err = s.d.pool.Exec(ctx, `
+	_, err = d.pool.Exec(ctx, `
 		INSERT INTO config (id, settings) VALUES (1, jsonb_build_object($1::text, $2::jsonb))
 		ON CONFLICT (id) DO UPDATE SET settings = config.settings || EXCLUDED.settings, updated_at = now()`,
 		key, b)

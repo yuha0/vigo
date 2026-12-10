@@ -1,10 +1,10 @@
-import { LoaderCircle, TriangleAlert } from "lucide-react";
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Info, LoaderCircle } from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { LibraryArtwork, Source } from "@/gen/vigo/core/v1/library_pb";
+import type { LibraryArtwork, Rect } from "@/gen/vigo/core/v1/library_pb";
 import {
   cropHeight,
   defaultCrop,
@@ -28,37 +28,84 @@ type Gesture =
 
 const corners: Corner[] = ["nw", "ne", "sw", "se"];
 
-export function CropEditor({
-  artwork,
-  sources,
+/** The image a crop is drawn on; its size is in upright pixels, the same the crop is sent in. */
+export type CropImage = { url: string; width: number; height: number; alt: string };
+
+/** A 16:9 crop of any image, returned in its pixels. */
+export function CropDialog({
+  image,
+  note,
+  saveLabel,
+  saving = false,
+  onSave,
   onOpenChange,
-  onSaved,
 }: {
-  artwork: LibraryArtwork | null;
-  sources: Source[];
+  image: CropImage | null;
+  note?: ReactNode;
+  saveLabel: string;
+  saving?: boolean;
+  onSave: (rect: Rect) => void;
   onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
 }) {
   return (
-    <Dialog open={!!artwork} onOpenChange={onOpenChange}>
+    <Dialog open={!!image} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl">
-        {artwork && <Editor key={artwork.id} artwork={artwork} sources={sources} onSaved={onSaved} onCancel={() => onOpenChange(false)} />}
+        {image && (
+          <Editor key={image.url} image={image} note={note} saveLabel={saveLabel} saving={saving} onSave={onSave} onCancel={() => onOpenChange(false)} />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Editor({ artwork: a, sources, onSaved, onCancel }: { artwork: LibraryArtwork; sources: Source[]; onSaved: () => void; onCancel: () => void }) {
+/** Crops an artwork stored in vigo. The crop is a new artwork that takes the original's place; the source file is untouched. */
+export function CropEditor({ artwork: a, onOpenChange, onSaved }: { artwork: LibraryArtwork | null; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
   const art = useArtApi();
   const crop = useCropArtwork();
+  return (
+    <CropDialog
+      image={a ? { url: art.imageUrl(a.id), width: a.width, height: a.height, alt: artworkName(a) } : null}
+      note="The cropped copy replaces this artwork in vigo, keeping its title, tags and slideshow place. The original image isn't kept; files in your folders are never changed."
+      saveLabel="Save crop"
+      saving={crop.isPending}
+      onOpenChange={onOpenChange}
+      onSave={(rect) =>
+        a &&
+        crop.mutate(
+          { id: a.id, rect },
+          {
+            onSuccess: () => {
+              toast.success("Cropped", { description: a.wantOnTv ? "The TV gets the new version on the next sync." : undefined });
+              onSaved();
+            },
+          },
+        )
+      }
+    />
+  );
+}
+
+function Editor({
+  image: a,
+  note,
+  saveLabel,
+  saving,
+  onSave,
+  onCancel,
+}: {
+  image: CropImage;
+  note?: ReactNode;
+  saveLabel: string;
+  saving: boolean;
+  onSave: (rect: Rect) => void;
+  onCancel: () => void;
+}) {
   const k = ratioK(a.width, a.height);
   const [rect, setRect] = useState<Crop>(() => defaultCrop(a.width, a.height));
   const box = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, [number, number]>());
   const gesture = useRef<Gesture | null>(null);
   const px = toPixels(rect, a.width, a.height);
-  const ref = a.sources[0];
-  const source = sources.find((s) => s.id === ref?.sourceId);
 
   const frac = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = box.current!.getBoundingClientRect();
@@ -118,17 +165,6 @@ function Editor({ artwork: a, sources, onSaved, onCancel }: { artwork: LibraryAr
     e.preventDefault();
   };
 
-  const save = () =>
-    crop.mutate(
-      { id: a.id, rect: px },
-      {
-        onSuccess: () => {
-          toast.success("Cropped", { description: "The original file was replaced. The TV gets the new version on the next sync." });
-          onSaved();
-        },
-      },
-    );
-
   const h = cropHeight(rect, k);
   return (
     <>
@@ -148,7 +184,7 @@ function Editor({ artwork: a, sources, onSaved, onCancel }: { artwork: LibraryAr
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <img src={art.imageUrl(a.id)} alt={artworkName(a)} draggable={false} className="pointer-events-none absolute inset-0 size-full object-fill" />
+          <img src={a.url} alt={a.alt} draggable={false} className="pointer-events-none absolute inset-0 size-full object-fill" />
           <div
             role="group"
             tabIndex={0}
@@ -186,28 +222,20 @@ function Editor({ artwork: a, sources, onSaved, onCancel }: { artwork: LibraryAr
         {px.width} × {px.height} px of {a.width} × {a.height}
       </p>
 
-      <div role="alert" className="flex gap-3 rounded-2xl bg-warning-surface px-4 py-3 text-sm text-warning-foreground ring-1 ring-warning/30">
-        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
-        <p>
-          Saving <strong>overwrites the original file</strong>
-          {ref && (
-            <>
-              {" "}
-              <span className="font-mono text-[0.8125rem] break-all">{ref.path}</span>
-              {source && <> in {source.display}</>}
-            </>
-          )}{" "}
-          with the cropped image. vigo keeps no copy of the original.
+      {note && (
+        <p className="flex gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" />
+          <span>{note}</span>
         </p>
-      </div>
+      )}
 
       <DialogFooter>
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button variant="destructive" onClick={save} disabled={crop.isPending}>
-          {crop.isPending && <LoaderCircle className="animate-spin" />}
-          Overwrite original
+        <Button onClick={() => onSave(px)} disabled={saving}>
+          {saving && <LoaderCircle className="animate-spin" />}
+          {saveLabel}
         </Button>
       </DialogFooter>
     </>

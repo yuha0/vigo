@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { Source, TagCount } from "@/gen/vigo/core/v1/library_pb";
+import type { TagCount } from "@/gen/vigo/core/v1/library_pb";
 import { tagGroup, tagGroups, tagLabel, type TagGroupId } from "@/features/gallery/tags";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,6 @@ export function FilterSheet({
   open,
   onOpenChange,
   tags,
-  sources,
   selected,
   onToggle,
   onClear,
@@ -49,7 +48,6 @@ export function FilterSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tags: TagCount[];
-  sources: Source[];
   selected: string[];
   onToggle: (tag: string) => void;
   onClear: () => void;
@@ -71,7 +69,7 @@ export function FilterSheet({
           {items.map((t) => (
             <FilterChip
               key={t.tag!.name}
-              label={tagLabel(t.tag!.name, sources)}
+              label={tagLabel(t.tag!.name)}
               title={t.tag!.name}
               count={t.count}
               active={selected.includes(t.tag!.name)}

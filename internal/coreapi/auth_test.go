@@ -73,7 +73,7 @@ func TestPublicListenerRequiresASession(t *testing.T) {
 		{"GET", "/art/SAM-S2701/thumbnail"},
 		{"GET", "/library/tv:SAM-S2701/thumbnail"},
 		{"GET", "/library/tv:SAM-S2701/image"},
-		{"POST", "/sources/art/files"},
+		{"POST", "/library/staging"},
 		{"POST", "/vigo.home.v1.HomeService/GetProvider"},
 	}
 	for _, p := range protected {

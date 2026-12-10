@@ -26,7 +26,7 @@ export function SourcesPanel({ sources }: { sources: Source[] }) {
   if (!sources.length) {
     return (
       <Card className="p-5 text-[0.9375rem] text-muted-foreground sm:p-6">
-        No sources are configured, so only art already on the TV is listed. Add a folder with vigo-core's <code>--source</code> flag.
+        No folders are configured. Add one with vigo-core's <code>--source</code> flag.
       </Card>
     );
   }
@@ -39,18 +39,16 @@ export function SourcesPanel({ sources }: { sources: Source[] }) {
               <div className="min-w-0">
                 <p className="font-mono text-[0.875rem] break-all">{s.display}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline">{s.kind}</Badge>
-                  <Badge variant="outline">{s.writable ? "Writable" : "Read-only"}</Badge>
-                  {s.editable && <Badge variant="outline">Crop in place</Badge>}
+                  <Badge variant="outline">Read-only</Badge>
                 </div>
               </div>
               <Button
                 variant="outline"
-                onClick={() => sync.mutate(s.id, { onSuccess: () => toast.success(`Syncing ${s.display}`) })}
+                onClick={() => sync.mutate(s.id, { onSuccess: () => toast.success(`Importing from ${s.display}`) })}
                 disabled={s.syncing || (sync.isPending && sync.variables === s.id)}
               >
                 {s.syncing ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-                {s.syncing ? "Syncing…" : "Sync now"}
+                {s.syncing ? "Importing…" : "Import now"}
               </Button>
             </div>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -59,7 +57,7 @@ export function SourcesPanel({ sources }: { sources: Source[] }) {
               </span>
               <span className="inline-flex items-center gap-1">
                 <FolderSync className="size-3.5" />
-                {s.lastSyncedAt ? `Synced ${ago(timestampMs(s.lastSyncedAt))}` : "Never synced"}
+                {s.lastSyncedAt ? `Checked ${ago(timestampMs(s.lastSyncedAt))}` : "Not checked yet"}
               </span>
             </p>
             {s.lastError && (

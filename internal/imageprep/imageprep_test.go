@@ -275,3 +275,39 @@ func TestCropKeepsFormat(t *testing.T) {
 		t.Errorf("JPEG crop: %v", err)
 	}
 }
+
+func TestNormalize(t *testing.T) {
+	rotated := withOrientation(t, encodeJPEG(t, twoTone(300, 200)), 6)
+	n, err := Normalize(rotated, 1000, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Format != "jpeg" || n.Width != 200 || n.Height != 300 {
+		t.Errorf("normalized = %s %dx%d", n.Format, n.Width, n.Height)
+	}
+	if orientation(n.Data) != 1 {
+		t.Error("orientation tag survived")
+	}
+	if w, h, _, _ := Probe(n.Data); w != 200 || h != 300 {
+		t.Errorf("stored image is %dx%d", w, h)
+	}
+
+	// Larger than the box: scaled down to fit, never up.
+	n, err = Normalize(rotated, 100, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if (n.Width != 66 && n.Width != 67) || n.Height != 100 {
+		t.Errorf("scaled to %dx%d", n.Width, n.Height)
+	}
+
+	var pngBuf bytes.Buffer
+	png.Encode(&pngBuf, twoTone(160, 120))
+	n, err = Normalize(pngBuf.Bytes(), 1000, 1000)
+	if err != nil || n.Format != "png" || !bytes.HasPrefix(n.Data, []byte("\x89PNG")) || n.Width != 160 {
+		t.Errorf("PNG normalized: %v %s %d", err, n.Format, n.Width)
+	}
+	if _, err := Normalize([]byte("not an image"), 10, 10); err == nil {
+		t.Error("garbage accepted")
+	}
+}

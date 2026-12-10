@@ -44,6 +44,8 @@ type Metrics struct {
 	SourceSyncErrors   *prometheus.CounterVec
 	AuthLogins         *prometheus.CounterVec
 	Thumbnails         *prometheus.GaugeVec
+	LibraryBytes       prometheus.Gauge
+	TVStorageBytes     *prometheus.GaugeVec
 	ThumbnailJobs      *prometheus.CounterVec
 }
 
@@ -123,6 +125,14 @@ func New() *Metrics {
 			Name: "vigo_thumbnail_jobs_total",
 			Help: "Thumbnail renders and downloads by origin and outcome (ok, missing, error).",
 		}, []string{"origin", "outcome"}),
+		LibraryBytes: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "vigo_library_bytes",
+			Help: "Bytes of the images stored in the library.",
+		}),
+		TVStorageBytes: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigo_tv_storage_bytes",
+			Help: "TV storage of vigo's uploads: used now, planned after the next sync, and the limit.",
+		}, []string{"kind"}),
 		AuthLogins: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "vigo_auth_logins_total",
 			Help: "Browser sign-in attempts by outcome: ok, wrong_password or rate_limited.",
@@ -139,6 +149,7 @@ func New() *Metrics {
 		m.Requests, m.RequestDuration, m.SettingUnconfirmed, m.ProtocolErrors,
 		m.Reconnects, m.D2DBytes, m.D2DDuration, m.Leader, m.DBUp, m.IntegrationLeader,
 		m.LibraryArtworks, m.SourceSyncDuration, m.SourceSyncErrors, m.AuthLogins, m.Thumbnails, m.ThumbnailJobs,
+		m.LibraryBytes, m.TVStorageBytes,
 	)
 	return m
 }

@@ -57,11 +57,15 @@ spec:
       - name: cache
         emptyDir:
           sizeLimit: 2Gi
-      # The art source. Every replica mounts it read-write because any of
-      # them can become leader; only the leader writes to it.
+      # The folder the file source imports from; vigo never writes to it.
       - name: art
         persistentVolumeClaim:
           claimName: art
+          readOnly: true
+      # Browser uploads before they are saved; shared by every replica.
+      - name: staging
+        persistentVolumeClaim:
+          claimName: staging
       containers:
       - name: vigo-core
         image: vigo-core
@@ -91,9 +95,12 @@ spec:
         - name: VIGO_CACHE_DIR
           value: /cache
         args:
-        # Repeat --source for more sources. The id becomes part of tags
-        # (source/<id>) and must stay stable.
+        # Repeat --source for more folders. The id must stay stable: imported artworks keep it.
+        # Uploads from the browser are always on and need no flag.
         - --source=file:///art?id=art
+        # The Samsung Art Store is listed by default; uncomment to hide it.
+        # - --source=art-store=false
+        - --staging-dir=/staging
         ports:
         - name: http
           containerPort: 8080
@@ -126,6 +133,9 @@ spec:
           mountPath: /cache
         - name: art
           mountPath: /art
+          readOnly: true
+        - name: staging
+          mountPath: /staging
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true

@@ -26,16 +26,19 @@ type SyncState int32
 
 const (
 	SyncState_SYNC_STATE_UNSPECIFIED SyncState = 0
-	// On the TV and matching its source.
-	SyncState_SYNC_STATE_IN_SYNC        SyncState = 1
+	// Wanted on the TV and on it.
+	SyncState_SYNC_STATE_IN_SYNC SyncState = 1
+	// Wanted on the TV, not on it yet.
 	SyncState_SYNC_STATE_PENDING_UPLOAD SyncState = 2
 	SyncState_SYNC_STATE_UPLOADING      SyncState = 3
-	// Removed from the source or deleted in vigo; the TV copy is still there.
+	// On the TV but no longer wanted there, or deleted in vigo.
 	SyncState_SYNC_STATE_PENDING_DELETE SyncState = 4
 	SyncState_SYNC_STATE_DELETING       SyncState = 5
 	SyncState_SYNC_STATE_ERROR          SyncState = 6
-	// On the TV only, not managed by any source (Art Store, outside uploads).
+	// On the TV only (Art Store, other TV uploads); vigo stores no image.
 	SyncState_SYNC_STATE_TV_ONLY SyncState = 7
+	// Stored in vigo, neither wanted on the TV nor on it.
+	SyncState_SYNC_STATE_LIBRARY_ONLY SyncState = 8
 )
 
 // Enum value maps for SyncState.
@@ -49,6 +52,7 @@ var (
 		5: "SYNC_STATE_DELETING",
 		6: "SYNC_STATE_ERROR",
 		7: "SYNC_STATE_TV_ONLY",
+		8: "SYNC_STATE_LIBRARY_ONLY",
 	}
 	SyncState_value = map[string]int32{
 		"SYNC_STATE_UNSPECIFIED":    0,
@@ -59,6 +63,7 @@ var (
 		"SYNC_STATE_DELETING":       5,
 		"SYNC_STATE_ERROR":          6,
 		"SYNC_STATE_TV_ONLY":        7,
+		"SYNC_STATE_LIBRARY_ONLY":   8,
 	}
 )
 
@@ -93,7 +98,7 @@ type TagOrigin int32
 
 const (
 	TagOrigin_TAG_ORIGIN_UNSPECIFIED TagOrigin = 0
-	// Maintained by vigo, e.g. source/art-store, folder/2024, issue/aspect-ratio.
+	// Maintained by vigo, e.g. folder/2024, issue/aspect-ratio.
 	TagOrigin_TAG_ORIGIN_SYSTEM TagOrigin = 1
 	TagOrigin_TAG_ORIGIN_USER   TagOrigin = 2
 )
@@ -243,6 +248,7 @@ func (x *Tag) GetOrigin() TagOrigin {
 	return TagOrigin_TAG_ORIGIN_UNSPECIFIED
 }
 
+// Where a file source's artwork was imported from.
 type SourceRef struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	SourceId string                 `protobuf:"bytes,1,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
@@ -304,12 +310,13 @@ type LibraryArtwork struct {
 	// Empty when not on the TV.
 	TvContentId string      `protobuf:"bytes,2,opt,name=tv_content_id,json=tvContentId,proto3" json:"tv_content_id,omitempty"`
 	ContentType ContentType `protobuf:"varint,3,opt,name=content_type,json=contentType,proto3,enum=vigo.core.v1.ContentType" json:"content_type,omitempty"`
-	// Upright pixel dimensions of the original.
-	Width     int32 `protobuf:"varint,4,opt,name=width,proto3" json:"width,omitempty"`
-	Height    int32 `protobuf:"varint,5,opt,name=height,proto3" json:"height,omitempty"`
+	// Upright pixel dimensions of the stored image; 0 for TV-only artworks.
+	Width  int32 `protobuf:"varint,4,opt,name=width,proto3" json:"width,omitempty"`
+	Height int32 `protobuf:"varint,5,opt,name=height,proto3" json:"height,omitempty"`
+	// Size of the stored image.
 	SizeBytes int64 `protobuf:"varint,6,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	// Empty for TV-only artworks. Identical content in several places has
-	// several refs.
+	// For file-source artworks, the files with its content the source has
+	// seen; empty otherwise.
 	Sources   []*SourceRef `protobuf:"bytes,7,rep,name=sources,proto3" json:"sources,omitempty"`
 	Tags      []*Tag       `protobuf:"bytes,8,rep,name=tags,proto3" json:"tags,omitempty"`
 	SyncState SyncState    `protobuf:"varint,9,opt,name=sync_state,json=syncState,proto3,enum=vigo.core.v1.SyncState" json:"sync_state,omitempty"`
@@ -318,8 +325,27 @@ type LibraryArtwork struct {
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// Position in vigo slideshow, 1 first; 0 is not in it.
 	VigoSlideshowPosition int32 `protobuf:"varint,12,opt,name=vigo_slideshow_position,json=vigoSlideshowPosition,proto3" json:"vigo_slideshow_position,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The source it belongs to: "art-store", "tv" (other TV uploads),
+	// "upload", or a file source's id.
+	SourceId string `protobuf:"bytes,13,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	// Generated, unique and never changing: UPLOAD-<hex> for artworks in vigo,
+	// the TV content id for TV-only ones.
+	Name string `protobuf:"bytes,14,opt,name=name,proto3" json:"name,omitempty"`
+	// Set by the user; empty when none.
+	Title string `protobuf:"bytes,15,opt,name=title,proto3" json:"title,omitempty"`
+	// The title, else the name: what to show people.
+	DisplayName string `protobuf:"bytes,16,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// The user wants it on the TV. Only artworks stored in vigo.
+	WantOnTv bool `protobuf:"varint,17,opt,name=want_on_tv,json=wantOnTv,proto3" json:"want_on_tv,omitempty"`
+	// The TV has it.
+	OnTv bool `protobuf:"varint,18,opt,name=on_tv,json=onTv,proto3" json:"on_tv,omitempty"`
+	// Size of the upload to the TV, for the TV storage limit: as uploaded when
+	// on the TV, else as it would be. 0 for TV-only artworks.
+	TvSizeBytes int64 `protobuf:"varint,19,opt,name=tv_size_bytes,json=tvSizeBytes,proto3" json:"tv_size_bytes,omitempty"`
+	// Deleted in vigo; listed (include_deleting) until its TV copy is gone.
+	Deleted       bool `protobuf:"varint,20,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LibraryArtwork) Reset() {
@@ -436,21 +462,81 @@ func (x *LibraryArtwork) GetVigoSlideshowPosition() int32 {
 	return 0
 }
 
+func (x *LibraryArtwork) GetSourceId() string {
+	if x != nil {
+		return x.SourceId
+	}
+	return ""
+}
+
+func (x *LibraryArtwork) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LibraryArtwork) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *LibraryArtwork) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *LibraryArtwork) GetWantOnTv() bool {
+	if x != nil {
+		return x.WantOnTv
+	}
+	return false
+}
+
+func (x *LibraryArtwork) GetOnTv() bool {
+	if x != nil {
+		return x.OnTv
+	}
+	return false
+}
+
+func (x *LibraryArtwork) GetTvSizeBytes() int64 {
+	if x != nil {
+		return x.TvSizeBytes
+	}
+	return 0
+}
+
+func (x *LibraryArtwork) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
 type ListArtworksRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Artworks carrying all of these tags. A value ending in "/" matches any
 	// tag with that prefix, e.g. "folder/".
 	Tags []string `protobuf:"bytes,1,rep,name=tags,proto3" json:"tags,omitempty"`
-	// Case-insensitive substring match on file names, tags and the TV content id.
+	// Case-insensitive substring match on names, titles, tags and the TV
+	// content id.
 	Query string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
-	// Include artworks in PENDING_DELETE and DELETING. Defaults to true in
-	// clients that show them greyed out.
+	// Include artworks being deleted: deleted in vigo but still on the TV,
+	// and TV-only uploads being deleted. Clients show them greyed out.
 	IncludeDeleting bool   `protobuf:"varint,3,opt,name=include_deleting,json=includeDeleting,proto3" json:"include_deleting,omitempty"`
 	PageSize        int32  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken       string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Restricts results to artworks vigo manages or not; combined with tags and
-	// query. Unspecified means both.
-	Origin        ArtworkOrigin `protobuf:"varint,6,opt,name=origin,proto3,enum=vigo.core.v1.ArtworkOrigin" json:"origin,omitempty"`
+	// query. Unspecified means both. Prefer source_id.
+	Origin ArtworkOrigin `protobuf:"varint,6,opt,name=origin,proto3,enum=vigo.core.v1.ArtworkOrigin" json:"origin,omitempty"`
+	// Only artworks of this source; empty means every enabled source.
+	// Artworks of disabled sources are never listed.
+	SourceId      string `protobuf:"bytes,7,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -525,6 +611,13 @@ func (x *ListArtworksRequest) GetOrigin() ArtworkOrigin {
 		return x.Origin
 	}
 	return ArtworkOrigin_ARTWORK_ORIGIN_UNSPECIFIED
+}
+
+func (x *ListArtworksRequest) GetSourceId() string {
+	if x != nil {
+		return x.SourceId
+	}
+	return ""
 }
 
 type ListArtworksResponse struct {
@@ -730,7 +823,9 @@ func (x *TagCount) GetCount() int32 {
 type ListTagsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Only tags starting with this, e.g. "folder/".
-	Prefix        string `protobuf:"bytes,1,opt,name=prefix,proto3" json:"prefix,omitempty"`
+	Prefix string `protobuf:"bytes,1,opt,name=prefix,proto3" json:"prefix,omitempty"`
+	// Count only artworks of this source; empty means every enabled source.
+	SourceId      string `protobuf:"bytes,2,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -768,6 +863,13 @@ func (*ListTagsRequest) Descriptor() ([]byte, []int) {
 func (x *ListTagsRequest) GetPrefix() string {
 	if x != nil {
 		return x.Prefix
+	}
+	return ""
+}
+
+func (x *ListTagsRequest) GetSourceId() string {
+	if x != nil {
+		return x.SourceId
 	}
 	return ""
 }
@@ -1174,11 +1276,13 @@ func (x *CropArtworkResponse) GetArtwork() *LibraryArtwork {
 
 type Source struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// "file".
+	// "art-store", "upload", "tv", or a file source's id.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// "art-store", "upload", "tv" or "file".
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Shown to people; for file sources the root path. Never contains secrets.
-	Display       string                 `protobuf:"bytes,3,opt,name=display,proto3" json:"display,omitempty"`
+	Display string `protobuf:"bytes,3,opt,name=display,proto3" json:"display,omitempty"`
+	// Unused: vigo writes to no source.
 	Writable      bool                   `protobuf:"varint,4,opt,name=writable,proto3" json:"writable,omitempty"`
 	Editable      bool                   `protobuf:"varint,5,opt,name=editable,proto3" json:"editable,omitempty"`
 	ArtworkCount  int32                  `protobuf:"varint,6,opt,name=artwork_count,json=artworkCount,proto3" json:"artwork_count,omitempty"`
@@ -1282,6 +1386,7 @@ func (x *Source) GetLastError() string {
 	return ""
 }
 
+// Lists the enabled sources; "tv" only when it has artworks.
 type ListSourcesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2049,6 +2154,1056 @@ func (x *RefreshThumbnailsResponse) GetResults() []*ItemResult {
 	return nil
 }
 
+type SetArtworkTitleRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Trimmed; empty clears the title.
+	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetArtworkTitleRequest) Reset() {
+	*x = SetArtworkTitleRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetArtworkTitleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetArtworkTitleRequest) ProtoMessage() {}
+
+func (x *SetArtworkTitleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetArtworkTitleRequest.ProtoReflect.Descriptor instead.
+func (*SetArtworkTitleRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *SetArtworkTitleRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetArtworkTitleRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type SetArtworkTitleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Artwork       *LibraryArtwork        `protobuf:"bytes,1,opt,name=artwork,proto3" json:"artwork,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetArtworkTitleResponse) Reset() {
+	*x = SetArtworkTitleResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetArtworkTitleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetArtworkTitleResponse) ProtoMessage() {}
+
+func (x *SetArtworkTitleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetArtworkTitleResponse.ProtoReflect.Descriptor instead.
+func (*SetArtworkTitleResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SetArtworkTitleResponse) GetArtwork() *LibraryArtwork {
+	if x != nil {
+		return x.Artwork
+	}
+	return nil
+}
+
+type CheckImportsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Hex SHA-256 of the bytes that would be uploaded.
+	Sha256        []string `protobuf:"bytes,1,rep,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckImportsRequest) Reset() {
+	*x = CheckImportsRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckImportsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckImportsRequest) ProtoMessage() {}
+
+func (x *CheckImportsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckImportsRequest.ProtoReflect.Descriptor instead.
+func (*CheckImportsRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *CheckImportsRequest) GetSha256() []string {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+type CheckImportsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The hashes vigo already stores, with the artwork holding each.
+	Existing      map[string]*LibraryArtwork `protobuf:"bytes,1,rep,name=existing,proto3" json:"existing,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckImportsResponse) Reset() {
+	*x = CheckImportsResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckImportsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckImportsResponse) ProtoMessage() {}
+
+func (x *CheckImportsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckImportsResponse.ProtoReflect.Descriptor instead.
+func (*CheckImportsResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *CheckImportsResponse) GetExisting() map[string]*LibraryArtwork {
+	if x != nil {
+		return x.Existing
+	}
+	return nil
+}
+
+// A photo in the staging area, waiting for ImportStaged.
+type StagedPhoto struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when the photo was a duplicate and not staged.
+	StagingId string `protobuf:"bytes,1,opt,name=staging_id,json=stagingId,proto3" json:"staging_id,omitempty"`
+	Sha256    string `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	// Upright pixel dimensions of the photo as received; crop rectangles are
+	// in these pixels.
+	Width     int32 `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
+	Height    int32 `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`
+	SizeBytes int64 `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// Set when vigo already stores this content: the photo was not staged.
+	Existing      *LibraryArtwork `protobuf:"bytes,6,opt,name=existing,proto3" json:"existing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StagedPhoto) Reset() {
+	*x = StagedPhoto{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StagedPhoto) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StagedPhoto) ProtoMessage() {}
+
+func (x *StagedPhoto) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StagedPhoto.ProtoReflect.Descriptor instead.
+func (*StagedPhoto) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *StagedPhoto) GetStagingId() string {
+	if x != nil {
+		return x.StagingId
+	}
+	return ""
+}
+
+func (x *StagedPhoto) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *StagedPhoto) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *StagedPhoto) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *StagedPhoto) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *StagedPhoto) GetExisting() *LibraryArtwork {
+	if x != nil {
+		return x.Existing
+	}
+	return nil
+}
+
+type ImportStagedItem struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	StagingId string                 `protobuf:"bytes,1,opt,name=staging_id,json=stagingId,proto3" json:"staging_id,omitempty"`
+	// Trimmed; empty for no title.
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// Optional, in upright pixels of the staged photo.
+	Crop          *Rect `protobuf:"bytes,3,opt,name=crop,proto3" json:"crop,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportStagedItem) Reset() {
+	*x = ImportStagedItem{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportStagedItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportStagedItem) ProtoMessage() {}
+
+func (x *ImportStagedItem) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportStagedItem.ProtoReflect.Descriptor instead.
+func (*ImportStagedItem) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ImportStagedItem) GetStagingId() string {
+	if x != nil {
+		return x.StagingId
+	}
+	return ""
+}
+
+func (x *ImportStagedItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ImportStagedItem) GetCrop() *Rect {
+	if x != nil {
+		return x.Crop
+	}
+	return nil
+}
+
+type ImportStagedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ImportStagedItem    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportStagedRequest) Reset() {
+	*x = ImportStagedRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportStagedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportStagedRequest) ProtoMessage() {}
+
+func (x *ImportStagedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportStagedRequest.ProtoReflect.Descriptor instead.
+func (*ImportStagedRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *ImportStagedRequest) GetItems() []*ImportStagedItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ImportStagedResult struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	StagingId string                 `protobuf:"bytes,1,opt,name=staging_id,json=stagingId,proto3" json:"staging_id,omitempty"`
+	// Set on success.
+	Artwork *LibraryArtwork `protobuf:"bytes,2,opt,name=artwork,proto3" json:"artwork,omitempty"`
+	// Empty on success, else a Connect error code name.
+	ErrorCode     string `protobuf:"bytes,3,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	ErrorMessage  string `protobuf:"bytes,4,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportStagedResult) Reset() {
+	*x = ImportStagedResult{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportStagedResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportStagedResult) ProtoMessage() {}
+
+func (x *ImportStagedResult) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportStagedResult.ProtoReflect.Descriptor instead.
+func (*ImportStagedResult) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *ImportStagedResult) GetStagingId() string {
+	if x != nil {
+		return x.StagingId
+	}
+	return ""
+}
+
+func (x *ImportStagedResult) GetArtwork() *LibraryArtwork {
+	if x != nil {
+		return x.Artwork
+	}
+	return nil
+}
+
+func (x *ImportStagedResult) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
+}
+
+func (x *ImportStagedResult) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
+}
+
+type ImportStagedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*ImportStagedResult  `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportStagedResponse) Reset() {
+	*x = ImportStagedResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportStagedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportStagedResponse) ProtoMessage() {}
+
+func (x *ImportStagedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportStagedResponse.ProtoReflect.Descriptor instead.
+func (*ImportStagedResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ImportStagedResponse) GetResults() []*ImportStagedResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+// Error detail of ImportStaged's already_exists.
+type ImportStagedConflict struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The staging ids whose titles are in use or repeated.
+	StagingIds    []string `protobuf:"bytes,1,rep,name=staging_ids,json=stagingIds,proto3" json:"staging_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportStagedConflict) Reset() {
+	*x = ImportStagedConflict{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportStagedConflict) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportStagedConflict) ProtoMessage() {}
+
+func (x *ImportStagedConflict) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportStagedConflict.ProtoReflect.Descriptor instead.
+func (*ImportStagedConflict) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *ImportStagedConflict) GetStagingIds() []string {
+	if x != nil {
+		return x.StagingIds
+	}
+	return nil
+}
+
+type DiscardStagedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StagingIds    []string               `protobuf:"bytes,1,rep,name=staging_ids,json=stagingIds,proto3" json:"staging_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscardStagedRequest) Reset() {
+	*x = DiscardStagedRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscardStagedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscardStagedRequest) ProtoMessage() {}
+
+func (x *DiscardStagedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscardStagedRequest.ProtoReflect.Descriptor instead.
+func (*DiscardStagedRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *DiscardStagedRequest) GetStagingIds() []string {
+	if x != nil {
+		return x.StagingIds
+	}
+	return nil
+}
+
+type DiscardStagedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscardStagedResponse) Reset() {
+	*x = DiscardStagedResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscardStagedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscardStagedResponse) ProtoMessage() {}
+
+func (x *DiscardStagedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscardStagedResponse.ProtoReflect.Descriptor instead.
+func (*DiscardStagedResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{46}
+}
+
+type SetWantOnTVRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Want          bool                   `protobuf:"varint,2,opt,name=want,proto3" json:"want,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetWantOnTVRequest) Reset() {
+	*x = SetWantOnTVRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetWantOnTVRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetWantOnTVRequest) ProtoMessage() {}
+
+func (x *SetWantOnTVRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetWantOnTVRequest.ProtoReflect.Descriptor instead.
+func (*SetWantOnTVRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *SetWantOnTVRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SetWantOnTVRequest) GetWant() bool {
+	if x != nil {
+		return x.Want
+	}
+	return false
+}
+
+type SetWantOnTVResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*ItemResult          `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetWantOnTVResponse) Reset() {
+	*x = SetWantOnTVResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetWantOnTVResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetWantOnTVResponse) ProtoMessage() {}
+
+func (x *SetWantOnTVResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetWantOnTVResponse.ProtoReflect.Descriptor instead.
+func (*SetWantOnTVResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SetWantOnTVResponse) GetResults() []*ItemResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+type TVStorage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// vigo's limit for its own uploads on the TV.
+	LimitBytes int64 `protobuf:"varint,1,opt,name=limit_bytes,json=limitBytes,proto3" json:"limit_bytes,omitempty"`
+	// Bytes of vigo's uploads on the TV now.
+	UsedBytes int64 `protobuf:"varint,2,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	// What the TV would hold after the next sync: wanted artworks on the TV or
+	// to be uploaded.
+	PlannedBytes int64 `protobuf:"varint,3,opt,name=planned_bytes,json=plannedBytes,proto3" json:"planned_bytes,omitempty"`
+	// planned_bytes is above limit_bytes: a sync uploads nothing.
+	OverLimit     bool `protobuf:"varint,4,opt,name=over_limit,json=overLimit,proto3" json:"over_limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TVStorage) Reset() {
+	*x = TVStorage{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TVStorage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TVStorage) ProtoMessage() {}
+
+func (x *TVStorage) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TVStorage.ProtoReflect.Descriptor instead.
+func (*TVStorage) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *TVStorage) GetLimitBytes() int64 {
+	if x != nil {
+		return x.LimitBytes
+	}
+	return 0
+}
+
+func (x *TVStorage) GetUsedBytes() int64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
+func (x *TVStorage) GetPlannedBytes() int64 {
+	if x != nil {
+		return x.PlannedBytes
+	}
+	return 0
+}
+
+func (x *TVStorage) GetOverLimit() bool {
+	if x != nil {
+		return x.OverLimit
+	}
+	return false
+}
+
+type SyncTVRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncTVRequest) Reset() {
+	*x = SyncTVRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncTVRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncTVRequest) ProtoMessage() {}
+
+func (x *SyncTVRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncTVRequest.ProtoReflect.Descriptor instead.
+func (*SyncTVRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{50}
+}
+
+type SyncTVResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Storage       *TVStorage             `protobuf:"bytes,1,opt,name=storage,proto3" json:"storage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncTVResponse) Reset() {
+	*x = SyncTVResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncTVResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncTVResponse) ProtoMessage() {}
+
+func (x *SyncTVResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncTVResponse.ProtoReflect.Descriptor instead.
+func (*SyncTVResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *SyncTVResponse) GetStorage() *TVStorage {
+	if x != nil {
+		return x.Storage
+	}
+	return nil
+}
+
+type GetTVStorageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTVStorageRequest) Reset() {
+	*x = GetTVStorageRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTVStorageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTVStorageRequest) ProtoMessage() {}
+
+func (x *GetTVStorageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTVStorageRequest.ProtoReflect.Descriptor instead.
+func (*GetTVStorageRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{52}
+}
+
+type GetTVStorageResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Storage *TVStorage             `protobuf:"bytes,1,opt,name=storage,proto3" json:"storage,omitempty"`
+	// Artworks stored in vigo that are on the TV or wanted there, largest
+	// first.
+	Artworks      []*LibraryArtwork `protobuf:"bytes,2,rep,name=artworks,proto3" json:"artworks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTVStorageResponse) Reset() {
+	*x = GetTVStorageResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTVStorageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTVStorageResponse) ProtoMessage() {}
+
+func (x *GetTVStorageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTVStorageResponse.ProtoReflect.Descriptor instead.
+func (*GetTVStorageResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *GetTVStorageResponse) GetStorage() *TVStorage {
+	if x != nil {
+		return x.Storage
+	}
+	return nil
+}
+
+func (x *GetTVStorageResponse) GetArtworks() []*LibraryArtwork {
+	if x != nil {
+		return x.Artworks
+	}
+	return nil
+}
+
+type SetTVStorageLimitRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At least 100 MB.
+	LimitBytes    int64 `protobuf:"varint,1,opt,name=limit_bytes,json=limitBytes,proto3" json:"limit_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTVStorageLimitRequest) Reset() {
+	*x = SetTVStorageLimitRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTVStorageLimitRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTVStorageLimitRequest) ProtoMessage() {}
+
+func (x *SetTVStorageLimitRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTVStorageLimitRequest.ProtoReflect.Descriptor instead.
+func (*SetTVStorageLimitRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *SetTVStorageLimitRequest) GetLimitBytes() int64 {
+	if x != nil {
+		return x.LimitBytes
+	}
+	return 0
+}
+
+type SetTVStorageLimitResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Storage       *TVStorage             `protobuf:"bytes,1,opt,name=storage,proto3" json:"storage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTVStorageLimitResponse) Reset() {
+	*x = SetTVStorageLimitResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTVStorageLimitResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTVStorageLimitResponse) ProtoMessage() {}
+
+func (x *SetTVStorageLimitResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTVStorageLimitResponse.ProtoReflect.Descriptor instead.
+func (*SetTVStorageLimitResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *SetTVStorageLimitResponse) GetStorage() *TVStorage {
+	if x != nil {
+		return x.Storage
+	}
+	return nil
+}
+
 var File_vigo_core_v1_library_proto protoreflect.FileDescriptor
 
 const file_vigo_core_v1_library_proto_rawDesc = "" +
@@ -2059,7 +3214,7 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\x06origin\x18\x02 \x01(\x0e2\x17.vigo.core.v1.TagOriginR\x06origin\"<\n" +
 	"\tSourceRef\x12\x1b\n" +
 	"\tsource_id\x18\x01 \x01(\tR\bsourceId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xf3\x03\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xce\x05\n" +
 	"\x0eLibraryArtwork\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
 	"\rtv_content_id\x18\x02 \x01(\tR\vtvContentId\x12<\n" +
@@ -2077,7 +3232,16 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	" \x01(\tR\tsyncError\x129\n" +
 	"\n" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x126\n" +
-	"\x17vigo_slideshow_position\x18\f \x01(\x05R\x15vigoSlideshowPosition\"\xdb\x01\n" +
+	"\x17vigo_slideshow_position\x18\f \x01(\x05R\x15vigoSlideshowPosition\x12\x1b\n" +
+	"\tsource_id\x18\r \x01(\tR\bsourceId\x12\x12\n" +
+	"\x04name\x18\x0e \x01(\tR\x04name\x12\x14\n" +
+	"\x05title\x18\x0f \x01(\tR\x05title\x12!\n" +
+	"\fdisplay_name\x18\x10 \x01(\tR\vdisplayName\x12\x1c\n" +
+	"\n" +
+	"want_on_tv\x18\x11 \x01(\bR\bwantOnTv\x12\x13\n" +
+	"\x05on_tv\x18\x12 \x01(\bR\x04onTv\x12\"\n" +
+	"\rtv_size_bytes\x18\x13 \x01(\x03R\vtvSizeBytes\x12\x18\n" +
+	"\adeleted\x18\x14 \x01(\bR\adeleted\"\xf8\x01\n" +
 	"\x13ListArtworksRequest\x12\x12\n" +
 	"\x04tags\x18\x01 \x03(\tR\x04tags\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12)\n" +
@@ -2085,7 +3249,8 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x05 \x01(\tR\tpageToken\x123\n" +
-	"\x06origin\x18\x06 \x01(\x0e2\x1b.vigo.core.v1.ArtworkOriginR\x06origin\"\x8e\x01\n" +
+	"\x06origin\x18\x06 \x01(\x0e2\x1b.vigo.core.v1.ArtworkOriginR\x06origin\x12\x1b\n" +
+	"\tsource_id\x18\a \x01(\tR\bsourceId\"\x8e\x01\n" +
 	"\x14ListArtworksResponse\x128\n" +
 	"\bartworks\x18\x01 \x03(\v2\x1c.vigo.core.v1.LibraryArtworkR\bartworks\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x14\n" +
@@ -2096,9 +3261,10 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\aartwork\x18\x01 \x01(\v2\x1c.vigo.core.v1.LibraryArtworkR\aartwork\"E\n" +
 	"\bTagCount\x12#\n" +
 	"\x03tag\x18\x01 \x01(\v2\x11.vigo.core.v1.TagR\x03tag\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\")\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"F\n" +
 	"\x0fListTagsRequest\x12\x16\n" +
-	"\x06prefix\x18\x01 \x01(\tR\x06prefix\">\n" +
+	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12\x1b\n" +
+	"\tsource_id\x18\x02 \x01(\tR\bsourceId\">\n" +
 	"\x10ListTagsResponse\x12*\n" +
 	"\x04tags\x18\x01 \x03(\v2\x16.vigo.core.v1.TagCountR\x04tags\"\\\n" +
 	"\x11UpdateTagsRequest\x12\x1d\n" +
@@ -2171,7 +3337,76 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\x18RefreshThumbnailsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"O\n" +
 	"\x19RefreshThumbnailsResponse\x122\n" +
-	"\aresults\x18\x01 \x03(\v2\x18.vigo.core.v1.ItemResultR\aresults*\xde\x01\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.vigo.core.v1.ItemResultR\aresults\">\n" +
+	"\x16SetArtworkTitleRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\"Q\n" +
+	"\x17SetArtworkTitleResponse\x126\n" +
+	"\aartwork\x18\x01 \x01(\v2\x1c.vigo.core.v1.LibraryArtworkR\aartwork\"-\n" +
+	"\x13CheckImportsRequest\x12\x16\n" +
+	"\x06sha256\x18\x01 \x03(\tR\x06sha256\"\xbf\x01\n" +
+	"\x14CheckImportsResponse\x12L\n" +
+	"\bexisting\x18\x01 \x03(\v20.vigo.core.v1.CheckImportsResponse.ExistingEntryR\bexisting\x1aY\n" +
+	"\rExistingEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
+	"\x05value\x18\x02 \x01(\v2\x1c.vigo.core.v1.LibraryArtworkR\x05value:\x028\x01\"\xcb\x01\n" +
+	"\vStagedPhoto\x12\x1d\n" +
+	"\n" +
+	"staging_id\x18\x01 \x01(\tR\tstagingId\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x14\n" +
+	"\x05width\x18\x03 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x04 \x01(\x05R\x06height\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x05 \x01(\x03R\tsizeBytes\x128\n" +
+	"\bexisting\x18\x06 \x01(\v2\x1c.vigo.core.v1.LibraryArtworkR\bexisting\"o\n" +
+	"\x10ImportStagedItem\x12\x1d\n" +
+	"\n" +
+	"staging_id\x18\x01 \x01(\tR\tstagingId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12&\n" +
+	"\x04crop\x18\x03 \x01(\v2\x12.vigo.core.v1.RectR\x04crop\"K\n" +
+	"\x13ImportStagedRequest\x124\n" +
+	"\x05items\x18\x01 \x03(\v2\x1e.vigo.core.v1.ImportStagedItemR\x05items\"\xaf\x01\n" +
+	"\x12ImportStagedResult\x12\x1d\n" +
+	"\n" +
+	"staging_id\x18\x01 \x01(\tR\tstagingId\x126\n" +
+	"\aartwork\x18\x02 \x01(\v2\x1c.vigo.core.v1.LibraryArtworkR\aartwork\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\x03 \x01(\tR\terrorCode\x12#\n" +
+	"\rerror_message\x18\x04 \x01(\tR\ferrorMessage\"R\n" +
+	"\x14ImportStagedResponse\x12:\n" +
+	"\aresults\x18\x01 \x03(\v2 .vigo.core.v1.ImportStagedResultR\aresults\"7\n" +
+	"\x14ImportStagedConflict\x12\x1f\n" +
+	"\vstaging_ids\x18\x01 \x03(\tR\n" +
+	"stagingIds\"7\n" +
+	"\x14DiscardStagedRequest\x12\x1f\n" +
+	"\vstaging_ids\x18\x01 \x03(\tR\n" +
+	"stagingIds\"\x17\n" +
+	"\x15DiscardStagedResponse\":\n" +
+	"\x12SetWantOnTVRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x12\n" +
+	"\x04want\x18\x02 \x01(\bR\x04want\"I\n" +
+	"\x13SetWantOnTVResponse\x122\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.vigo.core.v1.ItemResultR\aresults\"\x8f\x01\n" +
+	"\tTVStorage\x12\x1f\n" +
+	"\vlimit_bytes\x18\x01 \x01(\x03R\n" +
+	"limitBytes\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\x02 \x01(\x03R\tusedBytes\x12#\n" +
+	"\rplanned_bytes\x18\x03 \x01(\x03R\fplannedBytes\x12\x1d\n" +
+	"\n" +
+	"over_limit\x18\x04 \x01(\bR\toverLimit\"\x0f\n" +
+	"\rSyncTVRequest\"C\n" +
+	"\x0eSyncTVResponse\x121\n" +
+	"\astorage\x18\x01 \x01(\v2\x17.vigo.core.v1.TVStorageR\astorage\"\x15\n" +
+	"\x13GetTVStorageRequest\"\x83\x01\n" +
+	"\x14GetTVStorageResponse\x121\n" +
+	"\astorage\x18\x01 \x01(\v2\x17.vigo.core.v1.TVStorageR\astorage\x128\n" +
+	"\bartworks\x18\x02 \x03(\v2\x1c.vigo.core.v1.LibraryArtworkR\bartworks\";\n" +
+	"\x18SetTVStorageLimitRequest\x12\x1f\n" +
+	"\vlimit_bytes\x18\x01 \x01(\x03R\n" +
+	"limitBytes\"N\n" +
+	"\x19SetTVStorageLimitResponse\x121\n" +
+	"\astorage\x18\x01 \x01(\v2\x17.vigo.core.v1.TVStorageR\astorage*\xfb\x01\n" +
 	"\tSyncState\x12\x1a\n" +
 	"\x16SYNC_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SYNC_STATE_IN_SYNC\x10\x01\x12\x1d\n" +
@@ -2180,7 +3415,8 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\x19SYNC_STATE_PENDING_DELETE\x10\x04\x12\x17\n" +
 	"\x13SYNC_STATE_DELETING\x10\x05\x12\x14\n" +
 	"\x10SYNC_STATE_ERROR\x10\x06\x12\x16\n" +
-	"\x12SYNC_STATE_TV_ONLY\x10\a*S\n" +
+	"\x12SYNC_STATE_TV_ONLY\x10\a\x12\x1b\n" +
+	"\x17SYNC_STATE_LIBRARY_ONLY\x10\b*S\n" +
 	"\tTagOrigin\x12\x1a\n" +
 	"\x16TAG_ORIGIN_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11TAG_ORIGIN_SYSTEM\x10\x01\x12\x13\n" +
@@ -2188,8 +3424,7 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\rArtworkOrigin\x12\x1e\n" +
 	"\x1aARTWORK_ORIGIN_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ARTWORK_ORIGIN_SOURCES\x10\x01\x12\x1a\n" +
-	"\x16ARTWORK_ORIGIN_TV_ONLY\x10\x022\x8e\n" +
-	"\n" +
+	"\x16ARTWORK_ORIGIN_TV_ONLY\x10\x022\xcc\x0f\n" +
 	"\x0eLibraryService\x12U\n" +
 	"\fListArtworks\x12!.vigo.core.v1.ListArtworksRequest\x1a\".vigo.core.v1.ListArtworksResponse\x12O\n" +
 	"\n" +
@@ -2207,7 +3442,15 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\fSetFavourite\x12!.vigo.core.v1.SetFavouriteRequest\x1a\".vigo.core.v1.SetFavouriteResponse\x12R\n" +
 	"\vListSources\x12 .vigo.core.v1.ListSourcesRequest\x1a!.vigo.core.v1.ListSourcesResponse\x12O\n" +
 	"\n" +
-	"SyncSource\x12\x1f.vigo.core.v1.SyncSourceRequest\x1a .vigo.core.v1.SyncSourceResponseB2Z0github.com/yuha0/vigo/gen/go/vigo/core/v1;corev1b\x06proto3"
+	"SyncSource\x12\x1f.vigo.core.v1.SyncSourceRequest\x1a .vigo.core.v1.SyncSourceResponse\x12^\n" +
+	"\x0fSetArtworkTitle\x12$.vigo.core.v1.SetArtworkTitleRequest\x1a%.vigo.core.v1.SetArtworkTitleResponse\x12U\n" +
+	"\fCheckImports\x12!.vigo.core.v1.CheckImportsRequest\x1a\".vigo.core.v1.CheckImportsResponse\x12U\n" +
+	"\fImportStaged\x12!.vigo.core.v1.ImportStagedRequest\x1a\".vigo.core.v1.ImportStagedResponse\x12X\n" +
+	"\rDiscardStaged\x12\".vigo.core.v1.DiscardStagedRequest\x1a#.vigo.core.v1.DiscardStagedResponse\x12R\n" +
+	"\vSetWantOnTV\x12 .vigo.core.v1.SetWantOnTVRequest\x1a!.vigo.core.v1.SetWantOnTVResponse\x12C\n" +
+	"\x06SyncTV\x12\x1b.vigo.core.v1.SyncTVRequest\x1a\x1c.vigo.core.v1.SyncTVResponse\x12U\n" +
+	"\fGetTVStorage\x12!.vigo.core.v1.GetTVStorageRequest\x1a\".vigo.core.v1.GetTVStorageResponse\x12d\n" +
+	"\x11SetTVStorageLimit\x12&.vigo.core.v1.SetTVStorageLimitRequest\x1a'.vigo.core.v1.SetTVStorageLimitResponseB2Z0github.com/yuha0/vigo/gen/go/vigo/core/v1;corev1b\x06proto3"
 
 var (
 	file_vigo_core_v1_library_proto_rawDescOnce sync.Once
@@ -2222,7 +3465,7 @@ func file_vigo_core_v1_library_proto_rawDescGZIP() []byte {
 }
 
 var file_vigo_core_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_vigo_core_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_vigo_core_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_vigo_core_v1_library_proto_goTypes = []any{
 	(SyncState)(0),                             // 0: vigo.core.v1.SyncState
 	(TagOrigin)(0),                             // 1: vigo.core.v1.TagOrigin
@@ -2262,16 +3505,38 @@ var file_vigo_core_v1_library_proto_goTypes = []any{
 	(*SetFavouriteResponse)(nil),               // 35: vigo.core.v1.SetFavouriteResponse
 	(*RefreshThumbnailsRequest)(nil),           // 36: vigo.core.v1.RefreshThumbnailsRequest
 	(*RefreshThumbnailsResponse)(nil),          // 37: vigo.core.v1.RefreshThumbnailsResponse
-	(ContentType)(0),                           // 38: vigo.core.v1.ContentType
-	(*timestamppb.Timestamp)(nil),              // 39: google.protobuf.Timestamp
+	(*SetArtworkTitleRequest)(nil),             // 38: vigo.core.v1.SetArtworkTitleRequest
+	(*SetArtworkTitleResponse)(nil),            // 39: vigo.core.v1.SetArtworkTitleResponse
+	(*CheckImportsRequest)(nil),                // 40: vigo.core.v1.CheckImportsRequest
+	(*CheckImportsResponse)(nil),               // 41: vigo.core.v1.CheckImportsResponse
+	(*StagedPhoto)(nil),                        // 42: vigo.core.v1.StagedPhoto
+	(*ImportStagedItem)(nil),                   // 43: vigo.core.v1.ImportStagedItem
+	(*ImportStagedRequest)(nil),                // 44: vigo.core.v1.ImportStagedRequest
+	(*ImportStagedResult)(nil),                 // 45: vigo.core.v1.ImportStagedResult
+	(*ImportStagedResponse)(nil),               // 46: vigo.core.v1.ImportStagedResponse
+	(*ImportStagedConflict)(nil),               // 47: vigo.core.v1.ImportStagedConflict
+	(*DiscardStagedRequest)(nil),               // 48: vigo.core.v1.DiscardStagedRequest
+	(*DiscardStagedResponse)(nil),              // 49: vigo.core.v1.DiscardStagedResponse
+	(*SetWantOnTVRequest)(nil),                 // 50: vigo.core.v1.SetWantOnTVRequest
+	(*SetWantOnTVResponse)(nil),                // 51: vigo.core.v1.SetWantOnTVResponse
+	(*TVStorage)(nil),                          // 52: vigo.core.v1.TVStorage
+	(*SyncTVRequest)(nil),                      // 53: vigo.core.v1.SyncTVRequest
+	(*SyncTVResponse)(nil),                     // 54: vigo.core.v1.SyncTVResponse
+	(*GetTVStorageRequest)(nil),                // 55: vigo.core.v1.GetTVStorageRequest
+	(*GetTVStorageResponse)(nil),               // 56: vigo.core.v1.GetTVStorageResponse
+	(*SetTVStorageLimitRequest)(nil),           // 57: vigo.core.v1.SetTVStorageLimitRequest
+	(*SetTVStorageLimitResponse)(nil),          // 58: vigo.core.v1.SetTVStorageLimitResponse
+	nil,                                        // 59: vigo.core.v1.CheckImportsResponse.ExistingEntry
+	(ContentType)(0),                           // 60: vigo.core.v1.ContentType
+	(*timestamppb.Timestamp)(nil),              // 61: google.protobuf.Timestamp
 }
 var file_vigo_core_v1_library_proto_depIdxs = []int32{
 	1,  // 0: vigo.core.v1.Tag.origin:type_name -> vigo.core.v1.TagOrigin
-	38, // 1: vigo.core.v1.LibraryArtwork.content_type:type_name -> vigo.core.v1.ContentType
+	60, // 1: vigo.core.v1.LibraryArtwork.content_type:type_name -> vigo.core.v1.ContentType
 	4,  // 2: vigo.core.v1.LibraryArtwork.sources:type_name -> vigo.core.v1.SourceRef
 	3,  // 3: vigo.core.v1.LibraryArtwork.tags:type_name -> vigo.core.v1.Tag
 	0,  // 4: vigo.core.v1.LibraryArtwork.sync_state:type_name -> vigo.core.v1.SyncState
-	39, // 5: vigo.core.v1.LibraryArtwork.updated_at:type_name -> google.protobuf.Timestamp
+	61, // 5: vigo.core.v1.LibraryArtwork.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: vigo.core.v1.ListArtworksRequest.origin:type_name -> vigo.core.v1.ArtworkOrigin
 	5,  // 7: vigo.core.v1.ListArtworksResponse.artworks:type_name -> vigo.core.v1.LibraryArtwork
 	5,  // 8: vigo.core.v1.GetArtworkResponse.artwork:type_name -> vigo.core.v1.LibraryArtwork
@@ -2281,7 +3546,7 @@ var file_vigo_core_v1_library_proto_depIdxs = []int32{
 	5,  // 12: vigo.core.v1.DeleteArtworkResponse.artwork:type_name -> vigo.core.v1.LibraryArtwork
 	17, // 13: vigo.core.v1.CropArtworkRequest.rect:type_name -> vigo.core.v1.Rect
 	5,  // 14: vigo.core.v1.CropArtworkResponse.artwork:type_name -> vigo.core.v1.LibraryArtwork
-	39, // 15: vigo.core.v1.Source.last_synced_at:type_name -> google.protobuf.Timestamp
+	61, // 15: vigo.core.v1.Source.last_synced_at:type_name -> google.protobuf.Timestamp
 	20, // 16: vigo.core.v1.ListSourcesResponse.sources:type_name -> vigo.core.v1.Source
 	25, // 17: vigo.core.v1.DeleteArtworksResponse.results:type_name -> vigo.core.v1.ItemResult
 	25, // 18: vigo.core.v1.SetVigoSlideshowMembershipResponse.results:type_name -> vigo.core.v1.ItemResult
@@ -2289,39 +3554,68 @@ var file_vigo_core_v1_library_proto_depIdxs = []int32{
 	5,  // 20: vigo.core.v1.SaveVigoSlideshowResponse.artworks:type_name -> vigo.core.v1.LibraryArtwork
 	25, // 21: vigo.core.v1.SetFavouriteResponse.results:type_name -> vigo.core.v1.ItemResult
 	25, // 22: vigo.core.v1.RefreshThumbnailsResponse.results:type_name -> vigo.core.v1.ItemResult
-	6,  // 23: vigo.core.v1.LibraryService.ListArtworks:input_type -> vigo.core.v1.ListArtworksRequest
-	8,  // 24: vigo.core.v1.LibraryService.GetArtwork:input_type -> vigo.core.v1.GetArtworkRequest
-	11, // 25: vigo.core.v1.LibraryService.ListTags:input_type -> vigo.core.v1.ListTagsRequest
-	13, // 26: vigo.core.v1.LibraryService.UpdateTags:input_type -> vigo.core.v1.UpdateTagsRequest
-	15, // 27: vigo.core.v1.LibraryService.DeleteArtwork:input_type -> vigo.core.v1.DeleteArtworkRequest
-	26, // 28: vigo.core.v1.LibraryService.DeleteArtworks:input_type -> vigo.core.v1.DeleteArtworksRequest
-	36, // 29: vigo.core.v1.LibraryService.RefreshThumbnails:input_type -> vigo.core.v1.RefreshThumbnailsRequest
-	18, // 30: vigo.core.v1.LibraryService.CropArtwork:input_type -> vigo.core.v1.CropArtworkRequest
-	28, // 31: vigo.core.v1.LibraryService.SetVigoSlideshowMembership:input_type -> vigo.core.v1.SetVigoSlideshowMembershipRequest
-	30, // 32: vigo.core.v1.LibraryService.ListVigoSlideshow:input_type -> vigo.core.v1.ListVigoSlideshowRequest
-	32, // 33: vigo.core.v1.LibraryService.SaveVigoSlideshow:input_type -> vigo.core.v1.SaveVigoSlideshowRequest
-	34, // 34: vigo.core.v1.LibraryService.SetFavourite:input_type -> vigo.core.v1.SetFavouriteRequest
-	21, // 35: vigo.core.v1.LibraryService.ListSources:input_type -> vigo.core.v1.ListSourcesRequest
-	23, // 36: vigo.core.v1.LibraryService.SyncSource:input_type -> vigo.core.v1.SyncSourceRequest
-	7,  // 37: vigo.core.v1.LibraryService.ListArtworks:output_type -> vigo.core.v1.ListArtworksResponse
-	9,  // 38: vigo.core.v1.LibraryService.GetArtwork:output_type -> vigo.core.v1.GetArtworkResponse
-	12, // 39: vigo.core.v1.LibraryService.ListTags:output_type -> vigo.core.v1.ListTagsResponse
-	14, // 40: vigo.core.v1.LibraryService.UpdateTags:output_type -> vigo.core.v1.UpdateTagsResponse
-	16, // 41: vigo.core.v1.LibraryService.DeleteArtwork:output_type -> vigo.core.v1.DeleteArtworkResponse
-	27, // 42: vigo.core.v1.LibraryService.DeleteArtworks:output_type -> vigo.core.v1.DeleteArtworksResponse
-	37, // 43: vigo.core.v1.LibraryService.RefreshThumbnails:output_type -> vigo.core.v1.RefreshThumbnailsResponse
-	19, // 44: vigo.core.v1.LibraryService.CropArtwork:output_type -> vigo.core.v1.CropArtworkResponse
-	29, // 45: vigo.core.v1.LibraryService.SetVigoSlideshowMembership:output_type -> vigo.core.v1.SetVigoSlideshowMembershipResponse
-	31, // 46: vigo.core.v1.LibraryService.ListVigoSlideshow:output_type -> vigo.core.v1.ListVigoSlideshowResponse
-	33, // 47: vigo.core.v1.LibraryService.SaveVigoSlideshow:output_type -> vigo.core.v1.SaveVigoSlideshowResponse
-	35, // 48: vigo.core.v1.LibraryService.SetFavourite:output_type -> vigo.core.v1.SetFavouriteResponse
-	22, // 49: vigo.core.v1.LibraryService.ListSources:output_type -> vigo.core.v1.ListSourcesResponse
-	24, // 50: vigo.core.v1.LibraryService.SyncSource:output_type -> vigo.core.v1.SyncSourceResponse
-	37, // [37:51] is the sub-list for method output_type
-	23, // [23:37] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	5,  // 23: vigo.core.v1.SetArtworkTitleResponse.artwork:type_name -> vigo.core.v1.LibraryArtwork
+	59, // 24: vigo.core.v1.CheckImportsResponse.existing:type_name -> vigo.core.v1.CheckImportsResponse.ExistingEntry
+	5,  // 25: vigo.core.v1.StagedPhoto.existing:type_name -> vigo.core.v1.LibraryArtwork
+	17, // 26: vigo.core.v1.ImportStagedItem.crop:type_name -> vigo.core.v1.Rect
+	43, // 27: vigo.core.v1.ImportStagedRequest.items:type_name -> vigo.core.v1.ImportStagedItem
+	5,  // 28: vigo.core.v1.ImportStagedResult.artwork:type_name -> vigo.core.v1.LibraryArtwork
+	45, // 29: vigo.core.v1.ImportStagedResponse.results:type_name -> vigo.core.v1.ImportStagedResult
+	25, // 30: vigo.core.v1.SetWantOnTVResponse.results:type_name -> vigo.core.v1.ItemResult
+	52, // 31: vigo.core.v1.SyncTVResponse.storage:type_name -> vigo.core.v1.TVStorage
+	52, // 32: vigo.core.v1.GetTVStorageResponse.storage:type_name -> vigo.core.v1.TVStorage
+	5,  // 33: vigo.core.v1.GetTVStorageResponse.artworks:type_name -> vigo.core.v1.LibraryArtwork
+	52, // 34: vigo.core.v1.SetTVStorageLimitResponse.storage:type_name -> vigo.core.v1.TVStorage
+	5,  // 35: vigo.core.v1.CheckImportsResponse.ExistingEntry.value:type_name -> vigo.core.v1.LibraryArtwork
+	6,  // 36: vigo.core.v1.LibraryService.ListArtworks:input_type -> vigo.core.v1.ListArtworksRequest
+	8,  // 37: vigo.core.v1.LibraryService.GetArtwork:input_type -> vigo.core.v1.GetArtworkRequest
+	11, // 38: vigo.core.v1.LibraryService.ListTags:input_type -> vigo.core.v1.ListTagsRequest
+	13, // 39: vigo.core.v1.LibraryService.UpdateTags:input_type -> vigo.core.v1.UpdateTagsRequest
+	15, // 40: vigo.core.v1.LibraryService.DeleteArtwork:input_type -> vigo.core.v1.DeleteArtworkRequest
+	26, // 41: vigo.core.v1.LibraryService.DeleteArtworks:input_type -> vigo.core.v1.DeleteArtworksRequest
+	36, // 42: vigo.core.v1.LibraryService.RefreshThumbnails:input_type -> vigo.core.v1.RefreshThumbnailsRequest
+	18, // 43: vigo.core.v1.LibraryService.CropArtwork:input_type -> vigo.core.v1.CropArtworkRequest
+	28, // 44: vigo.core.v1.LibraryService.SetVigoSlideshowMembership:input_type -> vigo.core.v1.SetVigoSlideshowMembershipRequest
+	30, // 45: vigo.core.v1.LibraryService.ListVigoSlideshow:input_type -> vigo.core.v1.ListVigoSlideshowRequest
+	32, // 46: vigo.core.v1.LibraryService.SaveVigoSlideshow:input_type -> vigo.core.v1.SaveVigoSlideshowRequest
+	34, // 47: vigo.core.v1.LibraryService.SetFavourite:input_type -> vigo.core.v1.SetFavouriteRequest
+	21, // 48: vigo.core.v1.LibraryService.ListSources:input_type -> vigo.core.v1.ListSourcesRequest
+	23, // 49: vigo.core.v1.LibraryService.SyncSource:input_type -> vigo.core.v1.SyncSourceRequest
+	38, // 50: vigo.core.v1.LibraryService.SetArtworkTitle:input_type -> vigo.core.v1.SetArtworkTitleRequest
+	40, // 51: vigo.core.v1.LibraryService.CheckImports:input_type -> vigo.core.v1.CheckImportsRequest
+	44, // 52: vigo.core.v1.LibraryService.ImportStaged:input_type -> vigo.core.v1.ImportStagedRequest
+	48, // 53: vigo.core.v1.LibraryService.DiscardStaged:input_type -> vigo.core.v1.DiscardStagedRequest
+	50, // 54: vigo.core.v1.LibraryService.SetWantOnTV:input_type -> vigo.core.v1.SetWantOnTVRequest
+	53, // 55: vigo.core.v1.LibraryService.SyncTV:input_type -> vigo.core.v1.SyncTVRequest
+	55, // 56: vigo.core.v1.LibraryService.GetTVStorage:input_type -> vigo.core.v1.GetTVStorageRequest
+	57, // 57: vigo.core.v1.LibraryService.SetTVStorageLimit:input_type -> vigo.core.v1.SetTVStorageLimitRequest
+	7,  // 58: vigo.core.v1.LibraryService.ListArtworks:output_type -> vigo.core.v1.ListArtworksResponse
+	9,  // 59: vigo.core.v1.LibraryService.GetArtwork:output_type -> vigo.core.v1.GetArtworkResponse
+	12, // 60: vigo.core.v1.LibraryService.ListTags:output_type -> vigo.core.v1.ListTagsResponse
+	14, // 61: vigo.core.v1.LibraryService.UpdateTags:output_type -> vigo.core.v1.UpdateTagsResponse
+	16, // 62: vigo.core.v1.LibraryService.DeleteArtwork:output_type -> vigo.core.v1.DeleteArtworkResponse
+	27, // 63: vigo.core.v1.LibraryService.DeleteArtworks:output_type -> vigo.core.v1.DeleteArtworksResponse
+	37, // 64: vigo.core.v1.LibraryService.RefreshThumbnails:output_type -> vigo.core.v1.RefreshThumbnailsResponse
+	19, // 65: vigo.core.v1.LibraryService.CropArtwork:output_type -> vigo.core.v1.CropArtworkResponse
+	29, // 66: vigo.core.v1.LibraryService.SetVigoSlideshowMembership:output_type -> vigo.core.v1.SetVigoSlideshowMembershipResponse
+	31, // 67: vigo.core.v1.LibraryService.ListVigoSlideshow:output_type -> vigo.core.v1.ListVigoSlideshowResponse
+	33, // 68: vigo.core.v1.LibraryService.SaveVigoSlideshow:output_type -> vigo.core.v1.SaveVigoSlideshowResponse
+	35, // 69: vigo.core.v1.LibraryService.SetFavourite:output_type -> vigo.core.v1.SetFavouriteResponse
+	22, // 70: vigo.core.v1.LibraryService.ListSources:output_type -> vigo.core.v1.ListSourcesResponse
+	24, // 71: vigo.core.v1.LibraryService.SyncSource:output_type -> vigo.core.v1.SyncSourceResponse
+	39, // 72: vigo.core.v1.LibraryService.SetArtworkTitle:output_type -> vigo.core.v1.SetArtworkTitleResponse
+	41, // 73: vigo.core.v1.LibraryService.CheckImports:output_type -> vigo.core.v1.CheckImportsResponse
+	46, // 74: vigo.core.v1.LibraryService.ImportStaged:output_type -> vigo.core.v1.ImportStagedResponse
+	49, // 75: vigo.core.v1.LibraryService.DiscardStaged:output_type -> vigo.core.v1.DiscardStagedResponse
+	51, // 76: vigo.core.v1.LibraryService.SetWantOnTV:output_type -> vigo.core.v1.SetWantOnTVResponse
+	54, // 77: vigo.core.v1.LibraryService.SyncTV:output_type -> vigo.core.v1.SyncTVResponse
+	56, // 78: vigo.core.v1.LibraryService.GetTVStorage:output_type -> vigo.core.v1.GetTVStorageResponse
+	58, // 79: vigo.core.v1.LibraryService.SetTVStorageLimit:output_type -> vigo.core.v1.SetTVStorageLimitResponse
+	58, // [58:80] is the sub-list for method output_type
+	36, // [36:58] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_vigo_core_v1_library_proto_init() }
@@ -2336,7 +3630,7 @@ func file_vigo_core_v1_library_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vigo_core_v1_library_proto_rawDesc), len(file_vigo_core_v1_library_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   35,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

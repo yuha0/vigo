@@ -11,7 +11,7 @@ import {
   Smartphone,
   Store,
   Trash2,
-  UploadCloud,
+  Tv,
   ZoomIn,
   type LucideProps,
 } from "lucide-react";
@@ -19,7 +19,7 @@ import { memo, useRef, type MouseEvent, type PointerEvent, type ReactNode } from
 
 import { ArtImage } from "@/components/ArtImage";
 import { SyncState, type LibraryArtwork } from "@/gen/vigo/core/v1/library_pb";
-import { ASPECT, artworkName, FAVOURITE, hasTag, isDeleting, issueText, LOW_RES, provenance, VIGO_SLIDESHOW } from "@/features/gallery/tags";
+import { ASPECT, artworkName, FAVOURITE, hasTag, isDeleting, isManaged, issueText, LOW_RES, provenance, VIGO_SLIDESHOW } from "@/features/gallery/tags";
 import { useArtApi } from "@/lib/backend";
 import { haptic } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -42,8 +42,8 @@ export function SyncBadge({ artwork: a }: { artwork: LibraryArtwork }) {
   switch (a.syncState) {
     case SyncState.PENDING_UPLOAD:
       return (
-        <Pill>
-          <Clock /> <span>Waiting to upload</span>
+        <Pill title="Goes to the TV on the next sync">
+          <Clock /> <span>Waiting for sync</span>
         </Pill>
       );
     case SyncState.UPLOADING:
@@ -60,8 +60,8 @@ export function SyncBadge({ artwork: a }: { artwork: LibraryArtwork }) {
       );
     case SyncState.PENDING_DELETE:
       return (
-        <Pill>
-          <Trash2 /> <span>Waiting to delete</span>
+        <Pill title="Removed from the TV on the next sync">
+          <Trash2 /> <span>{a.deleted || !isManaged(a) ? "Waiting to delete" : "Leaving the TV"}</span>
         </Pill>
       );
     case SyncState.DELETING:
@@ -130,9 +130,11 @@ function MembershipMarks({ artwork: a }: { artwork: LibraryArtwork }) {
   );
 }
 
+/** Under the name: the folder an import came from, else the generated name when a title is shown. */
 function caption(a: LibraryArtwork): string {
-  const path = a.sources[0]?.path ?? "";
-  return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "Top folder";
+  const path = a.sources[0]?.path;
+  if (path) return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "Top folder";
+  return a.title ? a.name : "In vigo";
 }
 
 const LONG_PRESS_MS = 500;
@@ -242,8 +244,8 @@ export const ArtworkTile = memo(function ArtworkTile({
               "aria-pressed": selected,
               "aria-busy": pending || undefined,
               "aria-disabled": !selectable && !pending ? true : undefined,
-              "aria-label": `${name}${selected ? ", selected" : pending ? ", selecting" : deleting ? ", being deleted" : !onTv ? ", not on the TV yet" : ""}`,
-              title: !onTv && !deleting ? "Not on the TV yet" : undefined,
+              "aria-label": `${name}${selected ? ", selected" : pending ? ", selecting" : deleting ? ", being deleted" : !onTv ? ", not on the TV" : ""}`,
+              title: !onTv && !deleting ? "Not on the TV" : undefined,
               onClick: () => {
                 if (press.consumeClick()) return;
                 if (selectable) onSelect(a.tvContentId);
@@ -324,7 +326,7 @@ export const ArtworkTile = memo(function ArtworkTile({
         <div className="min-w-0">
           <p className="truncate text-[0.8125rem] font-medium">{name}</p>
           <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] text-muted-foreground">
-            {managed && <Folder className="size-3 shrink-0" aria-hidden="true" />}
+            {managed && a.sources.length > 0 && <Folder className="size-3 shrink-0" aria-hidden="true" />}
             {managed ? (
               <span className="truncate">{caption(a)}</span>
             ) : (
@@ -332,9 +334,7 @@ export const ArtworkTile = memo(function ArtworkTile({
                 Not managed<span className="hidden sm:inline"> by vigo</span>
               </span>
             )}
-            {managed && a.syncState === SyncState.IN_SYNC && (
-              <UploadCloud className="size-3 shrink-0 opacity-60" aria-label="Synced to the TV" />
-            )}
+            {managed && a.wantOnTv && a.onTv && <Tv className="size-3 shrink-0 opacity-60" aria-label="On the TV" />}
           </p>
         </div>
         {!selectMode && (

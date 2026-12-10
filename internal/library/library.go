@@ -1,7 +1,8 @@
-// Package library is vigo's artwork index: a mirror of the TV's content,
-// the files in configured sources, tags, and the reconciler that keeps
-// sources and the TV in sync. See docs/design.md "Art library and sources",
-// whose safety rules this package implements.
+// Package library is vigo's library of artworks: the images it stores in
+// the database, imported from browser uploads and file sources, a mirror of
+// the TV's content, tags, and TV sync, which brings the TV in line with what
+// the user wants on it. See docs/design.md "Art library and sources", whose
+// rules this package implements.
 package library
 
 import (
@@ -30,8 +31,11 @@ import (
 var (
 	ErrNotFound = errors.New("not found")
 	ErrInvalid  = errors.New("invalid argument")
-	// ErrUnsupported: the source lacks the capability, e.g. it is read-only.
-	ErrUnsupported = errors.New("not supported by the source")
+	// ErrUnsupported: the artwork or source cannot do this, e.g. a TV-only
+	// artwork has no image to crop.
+	ErrUnsupported = errors.New("not supported for this artwork")
+	// ErrExists: a title or name is in use.
+	ErrExists = errors.New("already exists")
 	// ErrConflict: what the caller started from has changed since.
 	ErrConflict = errors.New("changed meanwhile")
 	// ErrNotRunning: this replica is not the leader.
@@ -57,15 +61,26 @@ type Options struct {
 	DB      *db.DB
 	TV      TV
 	Sources *source.Registry
-	// CacheDir holds generated thumbnails and previews, per source. It is
-	// emptied by New.
+	// CacheDir holds generated crop-editor previews. It is emptied by New.
 	CacheDir string
-	Metrics  *metrics.Metrics
-	Log      *slog.Logger
-	// SyncInterval spaces reconciliation passes of each source.
+	// StagingDir holds browser uploads until they are imported; every
+	// replica must reach it. The leader empties it when it starts.
+	StagingDir string
+	Metrics    *metrics.Metrics
+	Log        *slog.Logger
+	// SyncInterval spaces import passes of each file source.
 	SyncInterval time.Duration
+	// TVSyncInterval spaces background TV syncs.
+	TVSyncInterval time.Duration
 	// MirrorInterval spaces full re-reads of the TV's content list.
 	MirrorInterval time.Duration
+	// MaxStored bounds the stored image of an import; zero means
+	// 7680x4320.
+	MaxStoredWidth, MaxStoredHeight int
+	// PrepareTV turns a stored image into its TV upload, to know its size
+	// (tv_size_bytes); nil means imageprep.Prepare, as internal/tv uploads
+	// it. Tests use a smaller canvas.
+	PrepareTV func(io.Reader, imageprep.Fit) ([]byte, error)
 }
 
 type Library struct {
@@ -78,20 +93,22 @@ type Library struct {
 	syncing map[string]bool
 	kicks   map[string]chan struct{}
 
-	// srcMu serializes the passes of one source with the API calls that
-	// change its files, so a pass never mistakes vigo's own edits for
-	// outside changes.
-	srcMu map[string]*sync.Mutex
+	// importMu keeps imports one at a time, so generated names and title
+	// checks never race.
+	importMu sync.Mutex
 	// mirrorMu serializes changes to tv_items and artwork links.
 	mirrorMu sync.Mutex
 	// tvMu keeps uploads and deletions one at a time.
 	tvMu sync.Mutex
 
+	tvSyncing  bool
 	mirrorKick chan struct{}
 	thumbKick  chan struct{}
 	deleteKick chan struct{}
+	tvSyncKick chan struct{}
 	events     chan tvEvent
 	media      singleflight.Group
+	staging    *staging
 }
 
 type tvEvent struct {
@@ -112,6 +129,18 @@ func New(o Options) (*Library, error) {
 	if o.SyncInterval <= 0 {
 		o.SyncInterval = 10 * time.Minute
 	}
+	if o.TVSyncInterval <= 0 {
+		o.TVSyncInterval = 10 * time.Minute
+	}
+	if o.MaxStoredWidth <= 0 || o.MaxStoredHeight <= 0 {
+		o.MaxStoredWidth, o.MaxStoredHeight = 7680, 4320
+	}
+	if o.PrepareTV == nil {
+		o.PrepareTV = imageprep.Prepare
+	}
+	if o.StagingDir == "" {
+		o.StagingDir = filepath.Join(os.TempDir(), "vigo-core-staging")
+	}
 	if o.MirrorInterval <= 0 {
 		o.MirrorInterval = 5 * time.Minute
 	}
@@ -127,15 +156,15 @@ func New(o Options) (*Library, error) {
 		log:        o.Log,
 		syncing:    map[string]bool{},
 		kicks:      map[string]chan struct{}{},
-		srcMu:      map[string]*sync.Mutex{},
 		mirrorKick: make(chan struct{}, 1),
 		thumbKick:  make(chan struct{}, 1),
 		deleteKick: make(chan struct{}, 1),
+		tvSyncKick: make(chan struct{}, 1),
 		events:     make(chan tvEvent, 256),
+		staging:    &staging{dir: o.StagingDir},
 	}
 	for _, s := range o.Sources.All() {
 		l.kicks[s.ID()] = make(chan struct{}, 1)
-		l.srcMu[s.ID()] = &sync.Mutex{}
 	}
 	return l, nil
 }
@@ -159,7 +188,8 @@ func emptyDir(dir string) error {
 }
 
 // Run makes the library active on the leader: it records the configured
-// sources, mirrors the TV and reconciles each source until ctx ends.
+// sources, mirrors the TV, imports each file source, runs TV syncs and
+// cleans the staging area until ctx ends.
 func (l *Library) Run(ctx context.Context) error {
 	if err := l.prepare(ctx); err != nil {
 		return err
@@ -172,6 +202,8 @@ func (l *Library) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
 	wg.Go(func() { l.mirrorLoop(ctx) })
 	wg.Go(func() { l.thumbLoop(ctx) })
+	wg.Go(func() { l.tvSyncLoop(ctx) })
+	wg.Go(func() { l.stagingLoop(ctx) })
 	for _, s := range l.o.Sources.All() {
 		wg.Go(func() { l.sourceLoop(ctx, s) })
 	}
@@ -193,6 +225,10 @@ func (l *Library) prepare(ctx context.Context) error {
 	if _, err := l.pool.Exec(ctx, `
 		UPDATE artworks SET sync_state = CASE sync_state WHEN 'UPLOADING' THEN 'PENDING_UPLOAD' ELSE 'PENDING_DELETE' END
 		WHERE sync_state IN ('UPLOADING', 'DELETING')`); err != nil {
+		return err
+	}
+	// Staging is scratch space: whatever a previous leader staged is gone.
+	if err := l.staging.empty(); err != nil {
 		return err
 	}
 	// Mirror the TV once before serving, so a fresh database does not
@@ -315,7 +351,7 @@ func (l *Library) changed(artworkIDs, sourceIDs []string) {
 	l.updateCounts(context.Background())
 }
 
-var allStates = []string{"in_sync", "pending_upload", "uploading", "pending_delete", "deleting", "error", "tv_only"}
+var allStates = []string{"in_sync", "pending_upload", "uploading", "pending_delete", "deleting", "error", "tv_only", "library_only"}
 
 func (l *Library) updateCounts(ctx context.Context) {
 	rows, err := l.pool.Query(ctx, `SELECT sync_state, count(*) FROM artworks GROUP BY sync_state`)
@@ -334,7 +370,14 @@ func (l *Library) updateCounts(ctx context.Context) {
 	for _, st := range allStates {
 		l.o.Metrics.LibraryArtworks.WithLabelValues(st).Set(counts[st])
 	}
+	var stored int64
+	if l.pool.QueryRow(ctx, `SELECT COALESCE(sum(length(data)), 0) FROM artwork_images`).Scan(&stored) == nil {
+		l.o.Metrics.LibraryBytes.Set(float64(stored))
+	}
 }
+
+// enabledSources are the sources whose artworks are listed.
+func (l *Library) enabledSources() []string { return l.o.Sources.EnabledIDs() }
 
 // tvUnavailable reports errors meaning the TV cannot be asked right now.
 // Work is left pending for a later pass rather than marked failed.

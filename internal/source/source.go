@@ -1,6 +1,6 @@
-// Package source defines stores of image files outside the TV. A source has
-// an identity and optional capabilities, each its own interface: Scanner,
-// Reader, Writer and Editor.
+// Package source defines stores of image files that vigo imports from
+// (docs/design.md "Sources"). A source has an identity and capabilities,
+// each its own interface: Scanner and Reader. vigo never writes to a source.
 package source
 
 import (
@@ -20,9 +20,16 @@ import (
 )
 
 var (
-	ErrExists      = errors.New("source: file already exists")
 	ErrNotFound    = errors.New("source: file not found")
 	ErrInvalidPath = errors.New("source: invalid path")
+)
+
+// Built-in source ids. ArtStore is configured with --source like file
+// sources; Upload and TV are always on.
+const (
+	ArtStore = "art-store"
+	Upload   = "upload"
+	TV       = "tv"
 )
 
 // Entry is one image file. Path is relative to the source root and
@@ -51,22 +58,6 @@ type Scanner interface {
 type Reader interface {
 	Open(ctx context.Context, path string) (io.ReadCloser, error)
 }
-
-// Writer accepts new files and removes files.
-type Writer interface {
-	// Create writes a file, creating directories as needed. Without
-	// overwrite it fails with ErrExists when the path is taken.
-	Create(ctx context.Context, path string, r io.Reader, overwrite bool) (Entry, error)
-	Remove(ctx context.Context, path string) error
-}
-
-// Editor replaces an existing file atomically.
-type Editor interface {
-	Replace(ctx context.Context, path string, r io.Reader) (Entry, error)
-}
-
-func CanWrite(s Source) bool { _, ok := s.(Writer); return ok }
-func CanEdit(s Source) bool  { _, ok := s.(Editor); return ok }
 
 // IsImage reports whether a file name has a JPEG or PNG extension.
 func IsImage(name string) bool {
@@ -104,9 +95,8 @@ func CleanPath(p string) (string, error) {
 
 var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
-// reservedIDs would collide with system tags source/art-store and
-// source/upload.
-var reservedIDs = []string{"art-store", "upload"}
+// reservedIDs are the built-in sources and the enable suffix values.
+var reservedIDs = []string{ArtStore, Upload, TV, "true", "false"}
 
 // ID returns the id query parameter of u, else "h" and a short hash of the
 // URL with that parameter removed. The id appears in tags and the cache
@@ -158,21 +148,60 @@ func Parse(raw string) (Source, error) {
 	return o(u, id)
 }
 
-// Registry holds the configured sources in flag order.
-type Registry struct {
-	list []Source
-	byID map[string]Source
+// ParseFlag splits a --source value, "<spec>[=true|false]", into the spec
+// and whether the source is enabled (true when the suffix is absent).
+func ParseFlag(v string) (spec string, enabled bool, err error) {
+	spec, enabled = v, true
+	for _, suffix := range []string{"=true", "=false"} {
+		if s, ok := strings.CutSuffix(v, suffix); ok {
+			spec, enabled = s, suffix == "=true"
+			break
+		}
+	}
+	if spec == "" {
+		return "", false, fmt.Errorf("source: empty source in %q", v)
+	}
+	return spec, enabled, nil
 }
 
-func NewRegistry(urls []string) (*Registry, error) {
-	r := &Registry{byID: map[string]Source{}}
-	for _, raw := range urls {
-		s, err := Parse(raw)
+// Registry holds the configured sources in flag order: the enabled file
+// sources, and whether the Art Store is enabled.
+type Registry struct {
+	list     []Source
+	byID     map[string]Source
+	disabled []string
+	artStore bool
+}
+
+// NewRegistry parses --source values. The Art Store is enabled unless a
+// value disables it; naming a source twice is an error.
+func NewRegistry(flags []string) (*Registry, error) {
+	r := &Registry{byID: map[string]Source{}, artStore: true}
+	seen := map[string]bool{}
+	for _, raw := range flags {
+		spec, enabled, err := ParseFlag(raw)
 		if err != nil {
 			return nil, err
 		}
-		if _, dup := r.byID[s.ID()]; dup {
+		if spec == ArtStore {
+			if seen[ArtStore] {
+				return nil, fmt.Errorf("source: %s given twice", ArtStore)
+			}
+			seen[ArtStore] = true
+			r.artStore = enabled
+			continue
+		}
+		s, err := Parse(spec)
+		if err != nil {
+			return nil, err
+		}
+		if seen[s.ID()] {
 			return nil, fmt.Errorf("source: duplicate id %q; set ?id= to tell them apart", s.ID())
+		}
+		seen[s.ID()] = true
+		if !enabled {
+			r.disabled = append(r.disabled, s.ID())
+			continue
 		}
 		r.list = append(r.list, s)
 		r.byID[s.ID()] = s
@@ -180,9 +209,29 @@ func NewRegistry(urls []string) (*Registry, error) {
 	return r, nil
 }
 
+// All returns the enabled file sources.
 func (r *Registry) All() []Source { return slices.Clone(r.list) }
 
 func (r *Registry) Get(id string) (Source, bool) {
 	s, ok := r.byID[id]
 	return s, ok
+}
+
+// ArtStoreEnabled reports whether the Art Store is listed.
+func (r *Registry) ArtStoreEnabled() bool { return r.artStore }
+
+// Disabled returns the ids of file sources configured as disabled.
+func (r *Registry) Disabled() []string { return slices.Clone(r.disabled) }
+
+// EnabledIDs returns the ids of every source whose artworks are listed:
+// the built-in ones that are on, and the enabled file sources.
+func (r *Registry) EnabledIDs() []string {
+	ids := []string{Upload, TV}
+	if r.artStore {
+		ids = append(ids, ArtStore)
+	}
+	for _, s := range r.list {
+		ids = append(ids, s.ID())
+	}
+	return ids
 }

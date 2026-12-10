@@ -5,7 +5,7 @@
 | Directory | Contents |
 |---|---|
 | `system/` | the namespace, the system CA (cert-manager `Issuer`s and CA `Certificate`), the PostgreSQL cluster (CloudNativePG) and its NetworkPolicy |
-| `core/` | vigo-core: Deployment, Services, mTLS certificate, art volume, HTTPRoute, ServiceMonitor |
+| `core/` | vigo-core: Deployment, Services, mTLS certificate, art and staging volumes, HTTPRoute, ServiceMonitor |
 | `home/` | vigo-home (Apple Home): Deployment, mTLS certificate, metrics Service, ServiceMonitor |
 
 Images are `ghcr.io/yuha0/vigo-core` and `ghcr.io/yuha0/vigo-home`. The sample uses the `main` tag; pin a released tag or digest for anything you rely on.
@@ -14,7 +14,7 @@ Images are `ghcr.io/yuha0/vigo-core` and `ghcr.io/yuha0/vigo-home`. The sample u
 
 - [cert-manager](https://cert-manager.io): issues the internal mTLS certificates.
 - [CloudNativePG](https://cloudnative-pg.io): runs PostgreSQL. The NetworkPolicy assumes the operator runs in `cnpg-system`.
-- A StorageClass that provides **ReadWriteMany** volumes for the art library (`core/volume.yaml`), and one that provides ReadWriteOnce volumes for PostgreSQL. Both manifests use the cluster default class; set `storageClassName` / `storage.storageClass` to choose others.
+- A StorageClass that provides **ReadWriteMany** volumes for upload staging and the optional photo folder (`core/volume.yaml`), and one that provides ReadWriteOnce volumes for PostgreSQL, which stores the images themselves (`system/db/db.yaml`, sized for the library). The manifests use the cluster default class; set `storageClassName` / `storage.storageClass` to choose others.
 - A Gateway API implementation for the HTTPRoute (`core/httproute.yaml`), or replace it with an Ingress.
 - Optional: the Prometheus Operator, for the ServiceMonitors. Remove them if you don't run it.
 

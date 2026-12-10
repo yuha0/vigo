@@ -31,34 +31,48 @@ import (
 )
 
 type env struct {
-	t    *testing.T
-	ctx  context.Context
-	lib  *Library
-	tv   *fake.TV
-	svc  *tv.Service
-	root string
-	src  source.Source
-	m    *metrics.Metrics
+	t       *testing.T
+	ctx     context.Context
+	lib     *Library
+	tv      *fake.TV
+	svc     *tv.Service
+	root    string
+	src     source.Source
+	m       *metrics.Metrics
+	staging string
 }
 
 // smallPrepare runs the upload pipeline on a 64x36 canvas: the sync logic
 // does not depend on the size, and 3840x2160 under -race costs seconds per
-// upload. TestAdd keeps the real size end to end.
+// upload. TestRealSizePipeline keeps the real size end to end.
 func smallPrepare(r io.Reader, fit imageprep.Fit) ([]byte, error) {
 	return imageprep.PrepareTo(r, fit, 64, 36)
 }
 
-func newEnv(t *testing.T, sourceQuery string) *env {
-	t.Helper()
-	return newEnvWith(t, sourceQuery, smallPrepare)
+type envOptions struct {
+	// sources are extra --source values after the file source "art".
+	sources []string
+	prepare func(io.Reader, imageprep.Fit) ([]byte, error)
 }
 
-func newEnvWith(t *testing.T, sourceQuery string, prepare func(io.Reader, imageprep.Fit) ([]byte, error)) *env {
+func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvWith(t, envOptions{})
+}
+
+func newEnvWith(t *testing.T, o envOptions) *env {
+	t.Helper()
+	if o.prepare == nil {
+		o.prepare = smallPrepare
+	}
 	e := dbtest.Open(t)
 	ctx := context.Background()
-	st := tv.NewMemoryStore()
-	st.SetToken(ctx, fake.Token, "vigo")
+	// The database store, as in production: uploads it records count
+	// against the TV storage limit.
+	st := e.DB.TV()
+	if err := st.SetToken(ctx, fake.Token, "vigo"); err != nil {
+		t.Fatal(err)
+	}
 	ftv := fake.New()
 	m := metrics.New()
 	svc, err := tv.New(tv.Options{
@@ -70,7 +84,7 @@ func newEnvWith(t *testing.T, sourceQuery string, prepare func(io.Reader, imagep
 		RequestTimeout: 2 * time.Second,
 		ReconnectMin:   5 * time.Millisecond,
 		ReconnectMax:   20 * time.Millisecond,
-		Prepare:        prepare,
+		Prepare:        o.prepare,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -81,21 +95,27 @@ func newEnvWith(t *testing.T, sourceQuery string, prepare func(io.Reader, imagep
 	t.Cleanup(func() { cancel(); <-done })
 
 	root := t.TempDir()
-	reg, err := source.NewRegistry([]string{"file://" + root + "?id=art" + sourceQuery})
+	reg, err := source.NewRegistry(append([]string{"file://" + root + "?id=art"}, o.sources...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	lib, err := New(Options{DB: e.DB, TV: svc, Sources: reg, CacheDir: t.TempDir(), Metrics: m})
+	staging := t.TempDir()
+	lib, err := New(Options{
+		DB: e.DB, TV: svc, Sources: reg, CacheDir: t.TempDir(), StagingDir: staging, Metrics: m,
+		PrepareTV: o.prepare, MaxStoredWidth: 400, MaxStoredHeight: 400,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	svc.SetLibraryHook(lib)
+	src, _ := reg.Get("art")
+	env := &env{t: t, ctx: ctx, lib: lib, tv: ftv, svc: svc, root: root, src: src, m: m, staging: staging}
+	// Connected first, as the leader's start is in practice: prepare mirrors
+	// the TV once and leaves a failed listing to the mirror loop.
+	env.waitConnected()
 	if err := lib.prepare(ctx); err != nil {
 		t.Fatal(err)
 	}
-	src, _ := reg.Get("art")
-	env := &env{t: t, ctx: ctx, lib: lib, tv: ftv, svc: svc, root: root, src: src, m: m}
-	env.waitConnected()
 	return env
 }
 
@@ -144,6 +164,7 @@ func (e *env) drain() {
 	}
 }
 
+// pass runs an import pass of the file source.
 func (e *env) pass() {
 	e.t.Helper()
 	e.drain()
@@ -151,9 +172,16 @@ func (e *env) pass() {
 	e.drain()
 }
 
-// writeImage writes a distinct small JPEG; seed varies the content.
-func (e *env) writeImage(rel string, w, h, seed int) {
+// sync runs a TV sync.
+func (e *env) sync() error {
 	e.t.Helper()
+	e.drain()
+	err := e.lib.tvSync(e.ctx)
+	e.drain()
+	return err
+}
+
+func jpegOf(w, h, seed int) []byte {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
 		for x := range w {
@@ -162,9 +190,15 @@ func (e *env) writeImage(rel string, w, h, seed int) {
 	}
 	var buf bytes.Buffer
 	jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90})
+	return buf.Bytes()
+}
+
+// writeImage writes a distinct small JPEG; seed varies the content.
+func (e *env) writeImage(rel string, w, h, seed int) {
+	e.t.Helper()
 	p := filepath.Join(e.root, rel)
 	os.MkdirAll(filepath.Dir(p), 0o755)
-	if err := os.WriteFile(p, buf.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(p, jpegOf(w, h, seed), 0o644); err != nil {
 		e.t.Fatal(err)
 	}
 	// Distinct mtimes even within one clock tick.
@@ -185,7 +219,19 @@ func (e *env) artworks() map[string]*corev1.LibraryArtwork {
 	return out
 }
 
-// byPath finds the source artwork stored at rel.
+func (e *env) get(id string) *corev1.LibraryArtwork {
+	e.t.Helper()
+	a, err := e.lib.Get(e.ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return a
+}
+
+// byPath finds the file-source artwork imported from rel.
 func (e *env) byPath(rel string) *corev1.LibraryArtwork {
 	for _, a := range e.artworks() {
 		for _, r := range a.Sources {
@@ -202,6 +248,29 @@ func (e *env) fileExists(rel string) bool {
 	return err == nil
 }
 
+func (e *env) want(on bool, ids ...string) {
+	e.t.Helper()
+	res, err := e.lib.SetWantOnTV(e.ctx, ids, on)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for i, r := range res {
+		if r != nil {
+			e.t.Fatalf("SetWantOnTV(%s): %v", ids[i], r)
+		}
+	}
+}
+
+func (e *env) sends() int {
+	n := 0
+	for _, c := range e.tv.Calls() {
+		if strings.HasPrefix(c, "send_image") {
+			n++
+		}
+	}
+	return n
+}
+
 func hasTag(a *corev1.LibraryArtwork, tag string) bool {
 	return slices.ContainsFunc(a.Tags, func(t *corev1.Tag) bool { return t.Name == tag })
 }
@@ -210,191 +279,330 @@ func hasWarning(svc *tv.Service, code string) bool {
 	return slices.ContainsFunc(svc.Status().Warnings, func(w *corev1.Warning) bool { return w.Code == code })
 }
 
-// seeded creates six linked artworks, a.jpg through f.jpg.
+func state(a *corev1.LibraryArtwork) corev1.SyncState {
+	if a == nil {
+		return corev1.SyncState_SYNC_STATE_UNSPECIFIED
+	}
+	return a.SyncState
+}
+
+// seeded imports six files, a.jpg through f.jpg, and puts them on the TV.
 func seeded(t *testing.T) *env {
 	t.Helper()
-	e := newEnv(t, "")
+	e := newEnv(t)
+	var ids []string
 	for i, n := range []string{"a", "b", "c", "d", "e", "f"} {
 		e.writeImage(n+".jpg", 64, 36, i+1)
 	}
 	e.pass()
 	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
+		ids = append(ids, e.byPath(n+".jpg").Id)
+	}
+	e.want(true, ids...)
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
 		a := e.byPath(n + ".jpg")
-		if a == nil || a.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC || a.TvContentId == "" {
-			t.Fatalf("%s.jpg not in sync after the first pass: %v", n, a)
+		if state(a) != corev1.SyncState_SYNC_STATE_IN_SYNC || !a.OnTv || !e.tv.Has(a.TvContentId) {
+			t.Fatalf("%s.jpg not on the TV after a sync: %v", n, a)
 		}
 	}
 	return e
 }
 
-// TestAdd runs the real upload pipeline, 3840x2160, end to end.
-func TestAdd(t *testing.T) {
-	var prepared []int
-	var mu sync.Mutex
-	e := newEnvWith(t, "", func(r io.Reader, fit imageprep.Fit) ([]byte, error) {
-		out, err := imageprep.Prepare(r, fit)
-		if err == nil {
-			w, h, _, _ := imageprep.Probe(out)
-			mu.Lock()
-			prepared = append(prepared, w, h)
-			mu.Unlock()
-		}
-		return out, err
-	})
-	defer func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if len(prepared) == 0 || prepared[0] != imageprep.Width || prepared[1] != imageprep.Height {
-			t.Errorf("uploads were prepared at %v, want 3840x2160", prepared)
-		}
-	}()
+func TestImportFileSource(t *testing.T) {
+	e := newEnv(t)
 	e.writeImage("2024/winter.jpg", 64, 36, 1)
 	e.writeImage("portrait.jpg", 36, 64, 2)
 	e.writeImage(".hidden.jpg", 64, 36, 3)
+	big := jpegOf(800, 450, 4)
+	os.WriteFile(filepath.Join(e.root, "big.jpg"), big, 0o644)
+	// The same content twice is one artwork.
+	os.MkdirAll(filepath.Join(e.root, "copy"), 0o755)
+	os.WriteFile(filepath.Join(e.root, "copy/winter.jpg"), jpegOf(64, 36, 1), 0o644)
 	e.pass()
 
 	a := e.byPath("2024/winter.jpg")
 	if a == nil {
-		t.Fatal("not indexed")
+		t.Fatal("not imported")
 	}
-	if !strings.HasPrefix(a.Id, "sha256:") || a.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC || !e.tv.Has(a.TvContentId) {
+	hash := strings.TrimPrefix(a.Id, "sha256:")
+	if a.SourceId != "art" || a.Name != "UPLOAD-"+hash[:8] || a.DisplayName != a.Name || a.Title != "" {
 		t.Errorf("artwork = %v", a)
 	}
-	for _, tag := range []string{"source/art", "folder/2024", "status/on-tv", "issue/low-resolution", "tv-category/MY-C0002"} {
-		if !hasTag(a, tag) {
-			t.Errorf("missing tag %s in %v", tag, a.Tags)
-		}
+	if state(a) != corev1.SyncState_SYNC_STATE_LIBRARY_ONLY || a.WantOnTv || a.OnTv || a.TvSizeBytes == 0 {
+		t.Errorf("a new import is in vigo only: %v", a)
+	}
+	if len(a.Sources) != 2 || !hasTag(a, "folder/2024") || !hasTag(a, "folder/copy") || !hasTag(a, "issue/low-resolution") {
+		t.Errorf("paths and tags: %v %v", a.Sources, a.Tags)
 	}
 	if hasTag(a, "issue/aspect-ratio") {
 		t.Error("16:9 image tagged aspect-ratio")
 	}
-	if p := e.byPath("portrait.jpg"); p == nil || !hasTag(p, "issue/aspect-ratio") || hasTag(p, "folder/.") {
+	if p := e.byPath("portrait.jpg"); p == nil || !hasTag(p, "issue/aspect-ratio") || p.Width != 36 {
 		t.Errorf("portrait = %v", p)
 	}
 	if e.byPath(".hidden.jpg") != nil {
-		t.Error("hidden file indexed")
+		t.Error("hidden file imported")
 	}
-	tvOnly := e.artworks()["tv:SAM-S2701"]
-	if tvOnly == nil || tvOnly.SyncState != corev1.SyncState_SYNC_STATE_TV_ONLY || !hasTag(tvOnly, "source/art-store") {
-		t.Errorf("Art Store item = %v", tvOnly)
+	// Stored scaled down to the box, never up.
+	if b := e.byPath("big.jpg"); b == nil || b.Width != 400 || b.Height != 225 {
+		t.Errorf("big = %v", b)
 	}
-	if up := e.artworks()["tv:MY_F0001"]; up == nil || !hasTag(up, "source/upload") {
-		t.Errorf("outside upload = %v", up)
+	if e.sends() != 0 {
+		t.Error("importing uploaded to the TV")
 	}
-	if _, ok := e.artworks()["tv:"+a.TvContentId]; ok {
-		t.Error("vigo's upload also listed as TV-only")
+	data, err := storedImage(e.ctx, e.lib.pool, a.Id)
+	if err != nil || !bytes.HasPrefix(data, []byte{0xFF, 0xD8}) {
+		t.Errorf("stored image: %v", err)
 	}
-	before := len(e.tv.Calls())
-	e.pass()
-	for _, c := range e.tv.Calls()[before:] {
-		if c == "send_image" {
-			t.Error("unchanged file uploaded again")
-		}
+	if _, _, st, _ := e.lib.StoredThumbnail(e.ctx, a.Id); st != thumbOK {
+		t.Errorf("thumbnail status %q", st)
+	}
+	if testutil.ToFloat64(e.m.LibraryBytes) == 0 {
+		t.Error("vigo_library_bytes not set")
 	}
 }
 
-func TestChange(t *testing.T) {
-	e := seeded(t)
-	old := e.byPath("a.jpg")
+func TestSourceNeverDeletesOrChanges(t *testing.T) {
+	e := newEnv(t)
+	e.writeImage("a.jpg", 64, 36, 1)
+	e.writeImage("b.jpg", 64, 36, 2)
+	e.pass()
+	a, b := e.byPath("a.jpg"), e.byPath("b.jpg")
+
+	os.Remove(filepath.Join(e.root, "b.jpg"))
 	e.writeImage("a.jpg", 64, 36, 9)
 	e.pass()
-	now := e.byPath("a.jpg")
-	if now == nil || now.Id == old.Id || now.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC {
-		t.Fatalf("after change: %v", now)
+	if got := e.get(b.Id); got == nil || got.Deleted {
+		t.Errorf("removing the file deleted its artwork: %v", got)
 	}
-	if e.tv.Has(old.TvContentId) {
-		t.Error("old TV copy not deleted")
+	if got := e.get(a.Id); got == nil || got.Deleted {
+		t.Errorf("changing the file deleted its old artwork: %v", got)
 	}
-	if _, ok := e.artworks()[old.Id]; ok {
-		t.Error("old artwork still listed")
+	if n := e.byPath("a.jpg"); n == nil || n.Id == a.Id {
+		t.Errorf("new content not imported: %v", n)
 	}
 }
 
-func TestRemoveFromSource(t *testing.T) {
-	e := seeded(t)
-	a := e.byPath("b.jpg")
-	os.Remove(filepath.Join(e.root, "b.jpg"))
+func TestDeletedImportIsNotRevived(t *testing.T) {
+	e := newEnv(t)
+	e.writeImage("a.jpg", 64, 36, 1)
 	e.pass()
-	if e.tv.Has(a.TvContentId) {
-		t.Error("TV copy not deleted")
+	a := e.byPath("a.jpg")
+	if _, err := e.lib.Delete(e.ctx, a.Id); err != nil {
+		t.Fatal(err)
 	}
-	if _, ok := e.artworks()[a.Id]; ok {
-		t.Error("artwork still listed")
+	if e.get(a.Id) != nil {
+		t.Error("an artwork not on the TV stays after deletion")
+	}
+	if !e.fileExists("a.jpg") {
+		t.Fatal("deleting in vigo touched the source")
+	}
+	// Unchanged content, even with a new modification time, stays deleted.
+	when := time.Now().Add(time.Hour)
+	os.Chtimes(filepath.Join(e.root, "a.jpg"), when, when)
+	e.pass()
+	if e.get(a.Id) != nil {
+		t.Error("deleted artwork imported again")
+	}
+	// A copy at another path in the same source too.
+	data, _ := os.ReadFile(filepath.Join(e.root, "a.jpg"))
+	os.WriteFile(filepath.Join(e.root, "again.jpg"), data, 0o644)
+	e.pass()
+	if e.get(a.Id) != nil {
+		t.Error("deleted artwork imported again from a copy")
+	}
+	e.writeImage("a.jpg", 64, 36, 5)
+	e.pass()
+	if e.byPath("a.jpg") == nil {
+		t.Error("new content not imported")
+	}
+}
+
+func TestTVSync(t *testing.T) {
+	e := seeded(t)
+	a, b := e.byPath("a.jpg"), e.byPath("b.jpg")
+	if a.TvSizeBytes == 0 || !hasTag(a, "status/on-tv") || !hasTag(a, "tv-category/MY-C0002") {
+		t.Errorf("synced artwork = %v", a)
+	}
+	if _, ok := e.artworks()["tv:"+a.TvContentId]; ok {
+		t.Error("vigo's upload also listed as an other TV upload")
+	}
+	before := e.sends()
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	if e.sends() != before {
+		t.Error("a sync with nothing to do uploaded")
+	}
+
+	// Not wanted any more: deleted from the TV, kept in vigo.
+	e.want(false, a.Id)
+	if got := e.get(a.Id); state(got) != corev1.SyncState_SYNC_STATE_PENDING_DELETE || got.Deleted {
+		t.Errorf("unwanted on the TV: %v", got)
+	}
+	// Deleted in vigo while on the TV: listed as deleted until the sync.
+	if _, err := e.lib.Delete(e.ctx, b.Id); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(b.Id); got == nil || !got.Deleted || state(got) != corev1.SyncState_SYNC_STATE_PENDING_DELETE {
+		t.Errorf("deleted in vigo: %v", got)
+	}
+	if _, ok := e.artworks()[b.Id]; !ok {
+		t.Error("deleted artwork still on the TV not listed with include_deleting")
+	}
+	resp, _ := e.lib.List(e.ctx, &corev1.ListArtworksRequest{})
+	if slices.ContainsFunc(resp.Artworks, func(x *corev1.LibraryArtwork) bool { return x.Id == b.Id }) {
+		t.Error("deleted artwork listed without include_deleting")
+	}
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	if e.tv.Has(a.TvContentId) || e.tv.Has(b.TvContentId) {
+		t.Error("TV copies not deleted")
+	}
+	if got := e.get(a.Id); state(got) != corev1.SyncState_SYNC_STATE_LIBRARY_ONLY || got.OnTv {
+		t.Errorf("after the sync: %v", got)
+	}
+	if e.get(b.Id) != nil {
+		t.Error("deleted artwork still there after its TV copy went")
 	}
 	var pending int
 	e.lib.pool.QueryRow(e.ctx, `SELECT count(*) FROM tv_deletions`).Scan(&pending)
 	if pending != 0 {
 		t.Errorf("%d deletion records left", pending)
 	}
-	if !e.fileExists("a.jpg") {
-		t.Error("an unrelated file was touched")
+	if !e.fileExists("a.jpg") || !e.fileExists("b.jpg") {
+		t.Error("a TV sync touched the source")
+	}
+
+	// Art Store and other TV uploads cannot be sent.
+	res, _ := e.lib.SetWantOnTV(e.ctx, []string{"tv:SAM-S2701"}, true)
+	if !errors.Is(res[0], ErrUnsupported) {
+		t.Errorf("want an Art Store item: %v", res[0])
 	}
 }
 
-func TestDeletedOnTVByEvent(t *testing.T) {
-	e := seeded(t)
-	a := e.byPath("c.jpg")
-	// Someone deletes the upload on the TV; the art channel reports it.
-	if _, err := e.svc.DeleteArt(e.ctx, []string{a.TvContentId}); err != nil {
-		t.Fatal(err)
-	}
-	e.drain()
-	if got := e.artworks()[a.Id]; got == nil || got.SyncState != corev1.SyncState_SYNC_STATE_PENDING_DELETE {
-		t.Fatalf("after the event: %v", got)
+func TestStorageLimit(t *testing.T) {
+	e := newEnv(t)
+	for i, n := range []string{"a", "b", "c"} {
+		e.writeImage(n+".jpg", 64, 36, i+1)
 	}
 	e.pass()
-	if e.fileExists("c.jpg") {
-		t.Error("source file not deleted")
+	a, b, c := e.byPath("a.jpg"), e.byPath("b.jpg"), e.byPath("c.jpg")
+	e.want(true, a.Id)
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
 	}
-	if _, ok := e.artworks()[a.Id]; ok {
-		t.Error("artwork still listed")
+	a = e.get(a.Id)
+
+	st, arts, err := e.lib.TVStorage(e.ctx)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !e.fileExists("d.jpg") {
-		t.Error("an unrelated file was deleted")
+	if st.LimitBytes != DefaultTVStorageLimit || st.UsedBytes != a.TvSizeBytes || st.PlannedBytes != a.TvSizeBytes || st.OverLimit || len(arts) != 1 {
+		t.Errorf("storage = %v, %d artworks", st, len(arts))
+	}
+	if _, err := e.lib.SetTVStorageLimit(e.ctx, 1000); !errors.Is(err, ErrInvalid) {
+		t.Errorf("tiny limit: %v", err)
+	}
+
+	// A limit that fits a and one more: wanting b and c is over it.
+	limit := a.TvSizeBytes + b.TvSizeBytes + c.TvSizeBytes/2
+	e.lib.o.DB.WriteConfig(e.ctx, tvSyncSection, tvSyncSettings{LimitBytes: limit})
+	e.want(true, b.Id, c.Id)
+	st, err = e.lib.SyncTV(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.OverLimit || st.PlannedBytes != a.TvSizeBytes+b.TvSizeBytes+c.TvSizeBytes {
+		t.Errorf("planned = %v", st)
+	}
+	before := e.sends()
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	if e.sends() != before || !hasWarning(e.svc, warnTVStorage) {
+		t.Errorf("over the limit: %d uploads, warning %v", e.sends()-before, hasWarning(e.svc, warnTVStorage))
+	}
+	// Deletions still happen, and make room.
+	e.want(false, a.Id)
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	if e.tv.Has(a.TvContentId) {
+		t.Error("deletion skipped over the limit")
+	}
+	if got := e.get(b.Id); !got.OnTv || !e.get(c.Id).OnTv || hasWarning(e.svc, warnTVStorage) {
+		t.Errorf("after making room: b %v, warning %v", got, hasWarning(e.svc, warnTVStorage))
+	}
+	if v := testutil.ToFloat64(e.m.TVStorageBytes.WithLabelValues("limit")); v != float64(limit) {
+		t.Errorf("limit gauge = %v", v)
 	}
 }
 
-func TestDeletedOnTVByTwoListings(t *testing.T) {
-	e := seeded(t)
-	a := e.byPath("d.jpg")
-	e.tv.RemoveSilently(a.TvContentId)
-
-	if err := e.lib.refreshMirror(e.ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.artworks()[a.Id]; got.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC {
-		t.Fatalf("one listing already counted as proof: %v", got)
-	}
-	// Failed listings never count, whatever the reason.
-	e.tv.FailNext("get_content_list", errors.New("truncated reply"))
-	if err := e.lib.refreshMirror(e.ctx); err == nil {
-		t.Fatal("failed listing reported success")
-	}
-	e.setReachable(false)
-	e.lib.refreshMirror(e.ctx)
-	e.lib.refreshMirror(e.ctx)
-	e.setReachable(true)
-	if got := e.artworks()[a.Id]; got.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC {
-		t.Fatalf("failed listings counted: %v", got)
-	}
-	if err := e.lib.refreshMirror(e.ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.artworks()[a.Id]; got == nil || got.SyncState != corev1.SyncState_SYNC_STATE_PENDING_DELETE {
-		t.Fatalf("after the second complete listing: %v", got)
-	}
-	e.pass()
-	if e.fileExists("d.jpg") {
-		t.Error("source file not deleted")
-	}
+func TestDeletedOnTVStaysInVigo(t *testing.T) {
+	t.Run("by event", func(t *testing.T) {
+		e := seeded(t)
+		a := e.byPath("c.jpg")
+		// Someone deletes the upload on the TV; the art channel reports it.
+		if _, err := e.svc.DeleteArt(e.ctx, []string{a.TvContentId}); err != nil {
+			t.Fatal(err)
+		}
+		e.drain()
+		got := e.get(a.Id)
+		if got == nil || got.WantOnTv || got.OnTv || state(got) != corev1.SyncState_SYNC_STATE_LIBRARY_ONLY {
+			t.Fatalf("after the event: %v", got)
+		}
+		before := e.sends()
+		e.sync()
+		e.pass()
+		if e.sends() != before {
+			t.Error("artwork deleted on the TV was put back")
+		}
+		if !e.fileExists("c.jpg") || e.get(a.Id) == nil {
+			t.Error("deletion on the TV deleted from vigo or the source")
+		}
+	})
+	t.Run("by two listings", func(t *testing.T) {
+		e := seeded(t)
+		a := e.byPath("d.jpg")
+		e.tv.RemoveSilently(a.TvContentId)
+		if err := e.lib.refreshMirror(e.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.get(a.Id); !got.OnTv {
+			t.Fatalf("one listing already counted as proof: %v", got)
+		}
+		// Failed listings never count, whatever the reason.
+		e.tv.FailNext("get_content_list", errors.New("truncated reply"))
+		if err := e.lib.refreshMirror(e.ctx); err == nil {
+			t.Fatal("failed listing reported success")
+		}
+		e.setReachable(false)
+		e.lib.refreshMirror(e.ctx)
+		e.lib.refreshMirror(e.ctx)
+		e.setReachable(true)
+		if got := e.get(a.Id); !got.OnTv {
+			t.Fatalf("failed listings counted: %v", got)
+		}
+		if err := e.lib.refreshMirror(e.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.get(a.Id); got == nil || got.OnTv || got.WantOnTv {
+			t.Fatalf("after the second complete listing: %v", got)
+		}
+	})
 }
 
 func TestVigoDeletionIsNotMirroredBack(t *testing.T) {
 	e := seeded(t)
 	a := e.byPath("e.jpg")
-	// vigo deletes the TV copy while the file is still in the source, as
-	// happens when a file reappears after vigo queued its deletion. The
-	// recorded deletion keeps the TV's image_deleted from deleting the file.
+	// vigo deletes the TV copy of a wanted artwork, as a sync interrupted by
+	// a want change could; the recorded deletion keeps image_deleted from
+	// reading as a deletion on the TV.
 	e.lib.tvMu.Lock()
 	err := e.lib.deleteFromTV(e.ctx, a.Id, a.TvContentId, true)
 	e.lib.tvMu.Unlock()
@@ -402,56 +610,16 @@ func TestVigoDeletionIsNotMirroredBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.drain()
-	e.pass()
-	if !e.fileExists("e.jpg") {
-		t.Fatal("vigo's own TV deletion deleted the source file")
+	if got := e.get(a.Id); !got.WantOnTv {
+		t.Fatal("vigo's own TV deletion cleared want_on_tv")
 	}
-	got := e.byPath("e.jpg")
-	if got.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC || got.TvContentId == a.TvContentId {
+	e.sync()
+	if got := e.get(a.Id); state(got) != corev1.SyncState_SYNC_STATE_IN_SYNC || got.TvContentId == a.TvContentId {
 		t.Errorf("expected a fresh upload, got %v", got)
 	}
 }
 
-// No deletion threshold: deleting many artworks is applied like deleting
-// one (docs/design.md "No deletion threshold").
-func TestMassDeletion(t *testing.T) {
-	t.Run("files removed from the source", func(t *testing.T) {
-		e := seeded(t)
-		var gone []*corev1.LibraryArtwork
-		for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
-			gone = append(gone, e.byPath(n+".jpg"))
-			os.Remove(filepath.Join(e.root, n+".jpg"))
-		}
-		e.pass()
-		for _, a := range gone {
-			if e.tv.Has(a.TvContentId) {
-				t.Errorf("%s still on the TV", a.TvContentId)
-			}
-		}
-		if hasWarning(e.svc, "sync_halted") {
-			t.Error("sync_halted warning raised")
-		}
-	})
-	t.Run("artworks deleted on the TV", func(t *testing.T) {
-		e := seeded(t)
-		for _, n := range []string{"a", "b", "c"} {
-			if _, err := e.svc.DeleteArt(e.ctx, []string{e.byPath(n + ".jpg").TvContentId}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		e.pass()
-		for _, n := range []string{"a", "b", "c"} {
-			if e.fileExists(n + ".jpg") {
-				t.Errorf("%s.jpg not deleted", n)
-			}
-		}
-		if !e.fileExists("d.jpg") {
-			t.Error("an unrelated file was deleted")
-		}
-	})
-}
-
-// An unmounted share must never read as "every file was deleted".
+// An unmounted share must never read as anything but an error.
 func TestUnreadableRootIsAnError(t *testing.T) {
 	e := seeded(t)
 	hidden := e.root + ".unmounted"
@@ -463,39 +631,40 @@ func TestUnreadableRootIsAnError(t *testing.T) {
 	if lastErr == "" {
 		t.Error("no error recorded")
 	}
-	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
-		a := e.byPath(n + ".jpg")
-		if a == nil || a.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC || !e.tv.Has(a.TvContentId) {
-			t.Errorf("%s.jpg changed by a failed scan: %v", n, a)
-		}
-	}
 	if testutil.ToFloat64(e.m.SourceSyncErrors.WithLabelValues("art")) != 1 {
 		t.Error("error not counted")
+	}
+	os.Rename(hidden, e.root)
+	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
+		if a := e.byPath(n + ".jpg"); state(a) != corev1.SyncState_SYNC_STATE_IN_SYNC {
+			t.Errorf("%s.jpg changed by a failed scan: %v", n, a)
+		}
 	}
 }
 
 func TestTVUnavailableKeepsPending(t *testing.T) {
 	e := seeded(t)
-	e.setReachable(false)
 	e.writeImage("later.jpg", 64, 36, 8)
+	e.pass()
+	later := e.byPath("later.jpg")
 	removed := e.byPath("f.jpg")
-	os.Remove(filepath.Join(e.root, "f.jpg"))
-	e.pass()
-	if a := e.byPath("later.jpg"); a == nil || a.SyncState != corev1.SyncState_SYNC_STATE_PENDING_UPLOAD || a.SyncError != "" {
-		t.Fatalf("new file while the TV is away: %v", a)
+	e.want(true, later.Id)
+	e.want(false, removed.Id)
+	e.setReachable(false)
+	if err := e.sync(); !errors.Is(err, errTVUnavailable) {
+		t.Errorf("sync with the TV away: %v", err)
 	}
-	if a := e.artworks()[removed.Id]; a == nil || a.SyncState != corev1.SyncState_SYNC_STATE_PENDING_DELETE || a.SyncError != "" {
-		t.Fatalf("removed file while the TV is away: %v", a)
+	if a := e.get(later.Id); state(a) != corev1.SyncState_SYNC_STATE_PENDING_UPLOAD || a.SyncError != "" {
+		t.Fatalf("wanted while the TV is away: %v", a)
 	}
-	var lastErr string
-	e.lib.pool.QueryRow(e.ctx, `SELECT last_error FROM sources WHERE id = 'art'`).Scan(&lastErr)
-	if lastErr != "" {
-		t.Errorf("an absent TV counted as a source error: %q", lastErr)
+	if a := e.get(removed.Id); state(a) != corev1.SyncState_SYNC_STATE_PENDING_DELETE || a.SyncError != "" {
+		t.Fatalf("unwanted while the TV is away: %v", a)
 	}
-
 	e.setReachable(true)
-	e.pass()
-	if a := e.byPath("later.jpg"); a.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC {
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	if a := e.get(later.Id); state(a) != corev1.SyncState_SYNC_STATE_IN_SYNC {
 		t.Errorf("after the TV returned: %v", a)
 	}
 	if e.tv.Has(removed.TvContentId) {
@@ -503,29 +672,16 @@ func TestTVUnavailableKeepsPending(t *testing.T) {
 	}
 }
 
-func TestDeleteArtwork(t *testing.T) {
-	e := seeded(t)
-	a := e.byPath("a.jpg")
-	got, err := e.lib.Delete(e.ctx, a.Id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.SyncState != corev1.SyncState_SYNC_STATE_PENDING_DELETE || e.fileExists("a.jpg") {
-		t.Errorf("after delete: %v, file exists %v", got, e.fileExists("a.jpg"))
-	}
-	e.pass()
-	if e.tv.Has(a.TvContentId) {
-		t.Error("TV copy not deleted")
-	}
-
+func TestDeleteTVOnly(t *testing.T) {
+	e := newEnv(t)
 	if _, err := e.lib.Delete(e.ctx, "tv:SAM-S2701"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("deleting Art Store content: %v", err)
 	}
 	if _, err := e.lib.Delete(e.ctx, "tv:MY_F0001"); err != nil {
-		t.Errorf("deleting an outside upload: %v", err)
+		t.Errorf("deleting an other TV upload: %v", err)
 	}
 	if e.tv.Has("MY_F0001") {
-		t.Error("outside upload still on the TV")
+		t.Error("other TV upload still on the TV")
 	}
 	e.drain()
 	if _, ok := e.artworks()["tv:MY_F0001"]; ok {
@@ -533,124 +689,267 @@ func TestDeleteArtwork(t *testing.T) {
 	}
 }
 
-func TestReadOnlySource(t *testing.T) {
-	e := newEnv(t, "&readonly=true")
-	for i, n := range []string{"a", "b", "c", "d", "e", "f"} {
-		e.writeImage(n+".jpg", 64, 36, i+1)
+func (e *env) stage(data []byte) *corev1.StagedPhoto {
+	e.t.Helper()
+	p, err := e.lib.Stage(e.ctx, data, hashHex(data))
+	if err != nil {
+		e.t.Fatal(err)
 	}
-	e.pass()
-	a := e.byPath("a.jpg")
-	if _, err := e.lib.Delete(e.ctx, a.Id); !errors.Is(err, ErrUnsupported) {
-		t.Errorf("delete in a read-only source: %v", err)
-	}
-	e.svc.DeleteArt(e.ctx, []string{a.TvContentId})
-	e.pass()
-	got := e.byPath("a.jpg")
-	if !e.fileExists("a.jpg") || got.SyncState != corev1.SyncState_SYNC_STATE_ERROR || !strings.Contains(got.SyncError, "read-only") {
-		t.Errorf("after a TV deletion in a read-only source: %v", got)
-	}
-	e.pass()
-	if got := e.byPath("a.jpg"); got.TvContentId != "" {
-		t.Error("re-uploaded an artwork deleted on the TV")
-	}
+	return p
 }
 
-func TestAddFileAndCrop(t *testing.T) {
-	e := seeded(t)
-	img := func(shade uint8) []byte {
-		m := image.NewRGBA(image.Rect(0, 0, 400, 300))
-		for i := range m.Pix {
-			m.Pix[i] = shade
-		}
-		var buf bytes.Buffer
-		jpeg.Encode(&buf, m, nil)
-		return buf.Bytes()
-	}
-
-	tests := []struct {
-		dir, name string
-		data      []byte
-		wantPath  string
-		wantErr   error
-	}{
-		{dir: "phone/2026", name: "IMG_1.JPG", data: img(10), wantPath: "phone/2026/IMG_1.JPG"},
-		{dir: "", name: "../../etc/x.jpeg", data: img(20), wantPath: "x.jpeg"},
-		{dir: "/", name: ".profile", data: img(30), wantPath: "profile.jpg"},
-		{dir: "../up", name: "a.jpg", data: img(40), wantErr: ErrInvalid},
-		{dir: "x/.git", name: "a.jpg", data: img(40), wantErr: ErrInvalid},
-		{dir: "", name: "a.jpg", data: img(40), wantErr: source.ErrExists},
-		{dir: "", name: "notes.txt", data: []byte("hello"), wantErr: ErrInvalid},
-	}
-	for _, tt := range tests {
-		a, err := e.lib.AddFile(e.ctx, "art", tt.dir, tt.name, tt.data)
-		if !errors.Is(err, tt.wantErr) {
-			t.Errorf("AddFile(%q, %q): %v, want %v", tt.dir, tt.name, err, tt.wantErr)
-			continue
-		}
-		if err != nil {
-			continue
-		}
-		if len(a.Sources) == 0 || !slices.ContainsFunc(a.Sources, func(r *corev1.SourceRef) bool { return r.Path == tt.wantPath }) {
-			t.Errorf("AddFile(%q, %q) stored at %v, want %s", tt.dir, tt.name, a.Sources, tt.wantPath)
-		}
-		if a.SyncState != corev1.SyncState_SYNC_STATE_PENDING_UPLOAD || a.Width != 400 || a.Height != 300 {
-			t.Errorf("new upload = %v", a)
-		}
-	}
+func TestStagingAndImport(t *testing.T) {
+	e := newEnv(t)
+	e.writeImage("existing.jpg", 64, 36, 1)
 	e.pass()
-	up := e.byPath("phone/2026/IMG_1.JPG")
-	if up.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC || !hasTag(up, "issue/aspect-ratio") {
-		t.Fatalf("after pass: %v", up)
+	existing := e.byPath("existing.jpg")
+
+	// The hash must match, and duplicates are not staged.
+	one := jpegOf(160, 120, 2)
+	if _, err := e.lib.Stage(e.ctx, one, strings.Repeat("0", 64)); !errors.Is(err, ErrInvalid) {
+		t.Errorf("wrong hash: %v", err)
+	}
+	if _, err := e.lib.Stage(e.ctx, []byte("text"), hashHex([]byte("text"))); !errors.Is(err, ErrInvalid) {
+		t.Errorf("not an image: %v", err)
+	}
+	dup := e.stage(jpegOf(64, 36, 1))
+	if dup.StagingId != "" || dup.Existing == nil || dup.Existing.Id != existing.Id {
+		t.Errorf("duplicate staged: %v", dup)
+	}
+	got, err := e.lib.CheckImports(e.ctx, []string{strings.TrimPrefix(existing.Id, "sha256:"), hashHex(one)})
+	if err != nil || len(got) != 1 || got[strings.TrimPrefix(existing.Id, "sha256:")] == nil {
+		t.Errorf("CheckImports = %v, %v", got, err)
 	}
 
-	cropped, err := e.lib.Crop(e.ctx, up.Id, &corev1.Rect{X: 0, Y: 37, Width: 400, Height: 225})
+	s1 := e.stage(one)
+	s2 := e.stage(jpegOf(64, 36, 3))
+	s3 := e.stage(jpegOf(64, 36, 4))
+	if s1.StagingId == "" || s1.Width != 160 || s1.Height != 120 {
+		t.Fatalf("staged = %v", s1)
+	}
+	if prev, _, err := e.lib.StagedPreview(e.ctx, s1.StagingId); err != nil || !bytes.HasPrefix(prev, []byte{0xFF, 0xD8}) {
+		t.Errorf("preview: %v", err)
+	}
+	if _, err := e.lib.SetTitle(e.ctx, existing.Id, "Lake"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Titles in use, repeated in the request, or equal to a name: nothing
+	// is imported.
+	for _, titles := range [][3]string{{"lake", "", ""}, {"Sun", "sun", ""}, {"", "", strings.ToLower(existing.Name)}} {
+		_, err := e.lib.ImportStaged(e.ctx, []*corev1.ImportStagedItem{
+			{StagingId: s1.StagingId, Title: titles[0]},
+			{StagingId: s2.StagingId, Title: titles[1]},
+			{StagingId: s3.StagingId, Title: titles[2]},
+		})
+		var conflict *StagedConflictError
+		if !errors.As(err, &conflict) || !errors.Is(err, ErrExists) || len(conflict.StagingIDs) != 1 {
+			t.Errorf("titles %q: %v", titles, err)
+		}
+	}
+	if resp, _ := e.lib.List(e.ctx, &corev1.ListArtworksRequest{SourceId: source.Upload}); resp.Total != 0 {
+		t.Fatal("a failed import stored something")
+	}
+
+	res, err := e.lib.ImportStaged(e.ctx, []*corev1.ImportStagedItem{
+		{StagingId: s1.StagingId, Title: "  Sunset  ", Crop: &corev1.Rect{X: 0, Y: 15, Width: 160, Height: 90}},
+		{StagingId: s2.StagingId},
+		{StagingId: "0123456789abcdef0123456789abcdef"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cropped.Id == up.Id || cropped.Width != 400 || cropped.Height != 225 || hasTag(cropped, "issue/aspect-ratio") {
-		t.Errorf("cropped = %v", cropped)
+	a := res[0].Artwork
+	if res[0].Err != nil || a.Title != "Sunset" || a.DisplayName != "Sunset" || a.SourceId != source.Upload || a.Width != 160 || a.Height != 90 {
+		t.Errorf("imported = %v, %v", a, res[0].Err)
 	}
-	if _, err := e.lib.Crop(e.ctx, cropped.Id, &corev1.Rect{X: 300, Y: 0, Width: 400, Height: 225}); !errors.Is(err, ErrInvalid) {
-		t.Errorf("crop outside the image: %v", err)
+	if a.Id != "sha256:"+hashHex(one) || a.WantOnTv {
+		t.Errorf("identity is the hash as received, and new imports are not wanted on the TV: %v", a)
 	}
-	e.pass()
-	if e.tv.Has(up.TvContentId) {
-		t.Error("old TV copy not deleted")
+	if b := res[1].Artwork; res[1].Err != nil || b.Title != "" || !strings.HasPrefix(b.DisplayName, "UPLOAD-") {
+		t.Errorf("untitled = %v, %v", b, res[1].Err)
 	}
-	if got := e.byPath("phone/2026/IMG_1.JPG"); got.Id != cropped.Id || got.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC {
-		t.Errorf("after the crop synced: %v", got)
+	if !errors.Is(res[2].Err, ErrNotFound) {
+		t.Errorf("unknown staging id: %v", res[2].Err)
+	}
+	if _, _, err := e.lib.staging.get(s1.StagingId); !errors.Is(err, ErrNotFound) {
+		t.Error("imported photo left in staging")
+	}
+	if e.sends() != 0 {
+		t.Error("an import uploaded to the TV")
 	}
 
-	thumb, etag, err := e.lib.Thumbnail(e.ctx, cropped.Id)
-	if err != nil || etag == "" {
+	if err := e.lib.DiscardStaged([]string{s3.StagingId, "../etc"}); err != nil {
 		t.Fatal(err)
 	}
-	if img, err := jpeg.Decode(bytes.NewReader(thumb)); err != nil || img.Bounds().Dx() > thumbSize {
-		t.Errorf("thumbnail: %v", err)
+	if entries, _ := os.ReadDir(e.staging); len(entries) != 0 {
+		t.Errorf("staging not empty: %v", entries)
 	}
-	if _, _, err := e.lib.Preview(e.ctx, "tv:SAM-S2701"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("preview of a TV-only artwork: %v", err)
+
+	// Expiry and the leader's start empty it.
+	s4 := e.stage(jpegOf(64, 36, 7))
+	old := time.Now().Add(-8 * 24 * time.Hour)
+	for _, ext := range []string{stagedImageExt, stagedMetaExt} {
+		os.Chtimes(filepath.Join(e.staging, s4.StagingId+ext), old, old)
 	}
-	if b, _, err := e.lib.Thumbnail(e.ctx, "tv:SAM-S2701"); err != nil || len(b) == 0 {
-		t.Errorf("TV thumbnail: %v", err)
+	e.stage(jpegOf(64, 36, 8))
+	if n, err := e.lib.staging.expire(stagingMaxAge); err != nil || n != 2 {
+		t.Errorf("expired %d, %v", n, err)
+	}
+	if err := e.lib.prepare(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(e.staging); len(entries) != 0 {
+		t.Errorf("staging not emptied at start: %v", entries)
+	}
+}
+
+func TestTitles(t *testing.T) {
+	e := newEnv(t)
+	e.writeImage("a.jpg", 64, 36, 1)
+	e.writeImage("b.jpg", 64, 36, 2)
+	e.pass()
+	a, b := e.byPath("a.jpg"), e.byPath("b.jpg")
+
+	got, err := e.lib.SetTitle(e.ctx, a.Id, "  Morning Fog ")
+	if err != nil || got.Title != "Morning Fog" || got.DisplayName != "Morning Fog" {
+		t.Fatalf("SetTitle = %v, %v", got, err)
+	}
+	if _, err := e.lib.SetTitle(e.ctx, b.Id, "morning fog"); !errors.Is(err, ErrExists) {
+		t.Errorf("title in use, other case: %v", err)
+	}
+	if _, err := e.lib.SetTitle(e.ctx, b.Id, "sam-s2701"); !errors.Is(err, ErrExists) {
+		t.Errorf("another artwork's name: %v", err)
+	}
+	if _, err := e.lib.SetTitle(e.ctx, a.Id, "MORNING FOG"); err != nil {
+		t.Errorf("its own title in another case: %v", err)
+	}
+	if _, err := e.lib.SetTitle(e.ctx, "tv:SAM-S2701", "Water Lilies"); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("Art Store title: %v", err)
+	}
+	resp, _ := e.lib.List(e.ctx, &corev1.ListArtworksRequest{Query: "fog"})
+	if resp.Total != 1 {
+		t.Errorf("search by title found %d", resp.Total)
+	}
+	resp, _ = e.lib.List(e.ctx, &corev1.ListArtworksRequest{Query: strings.ToLower(b.Name)})
+	if resp.Total != 1 {
+		t.Errorf("search by name found %d", resp.Total)
+	}
+	got, err = e.lib.SetTitle(e.ctx, a.Id, "")
+	if err != nil || got.Title != "" || got.DisplayName != a.Name {
+		t.Errorf("cleared = %v, %v", got, err)
+	}
+	if _, err := e.lib.SetTitle(e.ctx, b.Id, "Morning Fog"); err != nil {
+		t.Errorf("a cleared title is free again: %v", err)
+	}
+}
+
+func TestCrop(t *testing.T) {
+	e := seeded(t)
+	m := image.NewRGBA(image.Rect(0, 0, 400, 300))
+	for i := range m.Pix {
+		m.Pix[i] = byte(i)
+	}
+	var buf bytes.Buffer
+	png.Encode(&buf, m)
+	os.WriteFile(filepath.Join(e.root, "t43.png"), buf.Bytes(), 0o644)
+	e.pass()
+	a := e.byPath("t43.png")
+	if !hasTag(a, "issue/aspect-ratio") {
+		t.Fatalf("4:3 = %v", a)
+	}
+	e.lib.SetTitle(e.ctx, a.Id, "Square-ish")
+	e.lib.UpdateTags(e.ctx, a.Id, []string{"keep"}, nil)
+	e.lib.SetVigoSlideshowMembership(e.ctx, []string{a.Id}, true)
+	e.want(true, a.Id)
+	e.sync()
+	a = e.get(a.Id)
+
+	cropped, err := e.lib.Crop(e.ctx, a.Id, &corev1.Rect{X: 0, Y: 37, Width: 400, Height: 225})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cropped.Id == a.Id || cropped.Height != 225 || cropped.Title != "Square-ish" || !cropped.WantOnTv ||
+		cropped.SourceId != "art" || cropped.VigoSlideshowPosition != a.VigoSlideshowPosition || !hasTag(cropped, "keep") || hasTag(cropped, "issue/aspect-ratio") {
+		t.Errorf("cropped = %v", cropped)
+	}
+	data, _ := storedImage(e.ctx, e.lib.pool, cropped.Id)
+	if !bytes.HasPrefix(data, []byte("\x89PNG")) {
+		t.Error("PNG crop not stored as PNG")
+	}
+	if old := e.get(a.Id); old == nil || !old.Deleted || old.Title != "" || old.VigoSlideshowPosition != 0 {
+		t.Errorf("original = %v", old)
+	}
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	if e.tv.Has(a.TvContentId) || !e.get(cropped.Id).OnTv || e.get(a.Id) != nil {
+		t.Error("the sync did not replace the TV copy")
+	}
+	if !e.fileExists("t43.png") {
+		t.Error("cropping touched the source")
+	}
+	if _, err := e.lib.Crop(e.ctx, "tv:SAM-S2701", &corev1.Rect{Width: 1, Height: 1}); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("cropping a TV-only artwork: %v", err)
+	}
+}
+
+func TestSources(t *testing.T) {
+	e := newEnvWith(t, envOptions{sources: []string{"art-store=false", "file://" + t.TempDir() + "?id=off=false"}})
+	e.writeImage("a.jpg", 64, 36, 1)
+	e.pass()
+	s1 := e.stage(jpegOf(64, 36, 2))
+	if _, err := e.lib.ImportStaged(e.ctx, []*corev1.ImportStagedItem{{StagingId: s1.StagingId}}); err != nil {
+		t.Fatal(err)
+	}
+	srcs, err := e.lib.ListSources(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, s := range srcs {
+		ids = append(ids, fmt.Sprintf("%s:%d", s.Id, s.ArtworkCount))
+	}
+	if !slices.Equal(ids, []string{"upload:1", "art:1", "tv:2"}) {
+		t.Errorf("sources = %v", ids)
+	}
+	resp, _ := e.lib.List(e.ctx, &corev1.ListArtworksRequest{PageSize: 500})
+	for _, a := range resp.Artworks {
+		if a.SourceId == source.ArtStore {
+			t.Errorf("disabled Art Store listed: %v", a.Id)
+		}
+	}
+	if resp.Total != 4 {
+		t.Errorf("listed %d", resp.Total)
+	}
+	for src, want := range map[string]int32{"upload": 1, "art": 1, "tv": 2, "art-store": 0, "off": 0, "nope": 0} {
+		resp, _ := e.lib.List(e.ctx, &corev1.ListArtworksRequest{SourceId: src})
+		if resp.Total != want {
+			t.Errorf("source %s: %d, want %d", src, resp.Total, want)
+		}
+	}
+	// Disabled Art Store thumbnails are not downloaded.
+	jobs, _ := e.lib.dueThumbJobs(e.ctx, nil)
+	for _, j := range jobs {
+		if strings.HasPrefix(j.id, "tv:SAM") {
+			t.Errorf("thumbnail job for disabled Art Store item %s", j.id)
+		}
 	}
 }
 
 func TestQueries(t *testing.T) {
-	e := newEnv(t, "")
-	names := []string{"2023/fog.jpg", "2024/snow_day.jpg", "2024/sun.jpg", "2024/dec/eve.jpg", "100%.jpg", "misc/x.jpg", "misc/y.jpg"}
+	e := newEnv(t)
+	names := []string{"2023/fog.jpg", "2024/snow_day.jpg", "2024/sun.jpg", "2024/dec/eve.jpg", "misc/x.jpg", "misc/y.jpg", "root.jpg"}
 	for i, n := range names {
 		e.writeImage(n, 64, 36, i+1)
 	}
-	e.setReachable(false)
 	e.pass()
-	e.setReachable(true)
-	e.lib.refreshMirror(e.ctx)
 
 	snow := e.byPath("2024/snow_day.jpg")
 	if _, err := e.lib.UpdateTags(e.ctx, snow.Id, []string{"favourite", " Winter "}, nil); err != nil {
 		t.Fatal(err)
 	}
+	e.lib.SetTitle(e.ctx, snow.Id, "Snow_Day 100%")
 	for _, bad := range [][2][]string{{{"folder/x"}, nil}, {nil, {"status/on-tv"}}, {{""}, nil}} {
 		if _, err := e.lib.UpdateTags(e.ctx, snow.Id, bad[0], bad[1]); !errors.Is(err, ErrInvalid) {
 			t.Errorf("UpdateTags(%v): %v", bad, err)
@@ -670,28 +969,26 @@ func TestQueries(t *testing.T) {
 		req  *corev1.ListArtworksRequest
 		want int
 	}{
-		{"all source files", &corev1.ListArtworksRequest{Tags: []string{"source/art"}}, 7},
+		{"the file source", &corev1.ListArtworksRequest{SourceId: "art"}, 7},
 		{"exact folder", &corev1.ListArtworksRequest{Tags: []string{"folder/2024"}}, 2},
 		{"folder prefix", &corev1.ListArtworksRequest{Tags: []string{"folder/2024/"}}, 1},
 		{"any folder", &corev1.ListArtworksRequest{Tags: []string{"folder/"}}, 6},
 		{"two tags", &corev1.ListArtworksRequest{Tags: []string{"folder/2024", "favourite"}}, 1},
 		{"user tag", &corev1.ListArtworksRequest{Tags: []string{"Winter"}}, 1},
-		{"search file name", &corev1.ListArtworksRequest{Query: "SNOW"}, 1},
+		{"search title", &corev1.ListArtworksRequest{Query: "SNOW"}, 1},
 		{"search underscore literally", &corev1.ListArtworksRequest{Query: "w_d"}, 1},
 		{"search percent literally", &corev1.ListArtworksRequest{Query: "100%"}, 1},
+		{"file names are not searched", &corev1.ListArtworksRequest{Query: "fog"}, 0},
 		{"search tag", &corev1.ListArtworksRequest{Query: "favour"}, 1},
+		{"search name prefix", &corev1.ListArtworksRequest{Query: "upload-"}, 7},
 		{"search content id", &corev1.ListArtworksRequest{Query: "sam-s270"}, 7},
-		{"art store", &corev1.ListArtworksRequest{Tags: []string{"source/art-store"}}, 8},
-		{"pending uploads have no TV tag", &corev1.ListArtworksRequest{Tags: []string{"source/art", "status/on-tv"}}, 0},
+		{"art store", &corev1.ListArtworksRequest{SourceId: "art-store"}, 8},
+		{"other TV uploads", &corev1.ListArtworksRequest{SourceId: "tv"}, 2},
+		{"not on the TV", &corev1.ListArtworksRequest{SourceId: "art", Tags: []string{"status/on-tv"}}, 0},
 		{"nothing", &corev1.ListArtworksRequest{Query: "zzz"}, 0},
 		{"origin sources", &corev1.ListArtworksRequest{Origin: corev1.ArtworkOrigin_ARTWORK_ORIGIN_SOURCES}, 7},
 		{"origin TV only", &corev1.ListArtworksRequest{Origin: corev1.ArtworkOrigin_ARTWORK_ORIGIN_TV_ONLY}, 10},
-		{"origin unspecified is both", &corev1.ListArtworksRequest{}, 17},
-		{"origin TV only with a tag", &corev1.ListArtworksRequest{Origin: corev1.ArtworkOrigin_ARTWORK_ORIGIN_TV_ONLY, Tags: []string{"source/art-store"}}, 8},
-		{"origin sources with a TV-only tag", &corev1.ListArtworksRequest{Origin: corev1.ArtworkOrigin_ARTWORK_ORIGIN_SOURCES, Tags: []string{"source/art-store"}}, 0},
-		{"origin sources with a query", &corev1.ListArtworksRequest{Origin: corev1.ArtworkOrigin_ARTWORK_ORIGIN_SOURCES, Query: "snow"}, 1},
-		{"origin TV only with a query", &corev1.ListArtworksRequest{Origin: corev1.ArtworkOrigin_ARTWORK_ORIGIN_TV_ONLY, Query: "sam-s270"}, 7},
-		{"origin TV only excludes source files", &corev1.ListArtworksRequest{Origin: corev1.ArtworkOrigin_ARTWORK_ORIGIN_TV_ONLY, Query: "snow"}, 0},
+		{"everything", &corev1.ListArtworksRequest{}, 17},
 	}
 	for _, tt := range tests {
 		if got := count(tt.req); got != tt.want {
@@ -702,7 +999,7 @@ func TestQueries(t *testing.T) {
 	var seen []string
 	token := ""
 	for page := 0; ; page++ {
-		resp, err := e.lib.List(e.ctx, &corev1.ListArtworksRequest{Tags: []string{"source/art"}, PageSize: 3, PageToken: token})
+		resp, err := e.lib.List(e.ctx, &corev1.ListArtworksRequest{SourceId: "art", PageSize: 3, PageToken: token})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -724,7 +1021,7 @@ func TestQueries(t *testing.T) {
 		t.Errorf("bad token: %v", err)
 	}
 
-	tags, err := e.lib.ListTags(e.ctx, "folder/")
+	tags, err := e.lib.ListTags(e.ctx, "folder/", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -736,7 +1033,10 @@ func TestQueries(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("tags = %v, want %v", got, want)
 	}
-	all, _ := e.lib.ListTags(e.ctx, "")
+	if tags, _ := e.lib.ListTags(e.ctx, "folder/", "art-store"); len(tags) != 0 {
+		t.Errorf("folder tags in the Art Store: %v", tags)
+	}
+	all, _ := e.lib.ListTags(e.ctx, "", "")
 	if !slices.ContainsFunc(all, func(tc *corev1.TagCount) bool {
 		return tc.Tag.Name == "favourite" && tc.Tag.Origin == corev1.TagOrigin_TAG_ORIGIN_USER
 	}) {
@@ -744,48 +1044,43 @@ func TestQueries(t *testing.T) {
 	}
 }
 
-func TestCropPNGKeepsItsFormat(t *testing.T) {
-	e := seeded(t)
-	m := image.NewRGBA(image.Rect(0, 0, 400, 300))
-	for i := range m.Pix {
-		m.Pix[i] = byte(i)
-	}
-	var buf bytes.Buffer
-	png.Encode(&buf, m)
-	a, err := e.lib.AddFile(e.ctx, "art", "probe", "t43.png", buf.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
-	cropped, err := e.lib.Crop(e.ctx, a.Id, &corev1.Rect{X: 0, Y: 37, Width: 400, Height: 225})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := os.ReadFile(filepath.Join(e.root, "probe/t43.png"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.HasPrefix(b, []byte("\x89PNG")) {
-		t.Errorf("probe/t43.png holds %x after the crop", b[:4])
-	}
-	if len(cropped.Sources) != 1 || cropped.Sources[0].Path != "probe/t43.png" || cropped.Height != 225 {
-		t.Errorf("cropped = %v", cropped)
-	}
-}
-
-func TestDeletePrunesEmptyFolders(t *testing.T) {
-	e := seeded(t)
-	e.writeImage("trip/day1/only.jpg", 64, 36, 11)
+// TestRealSizePipeline runs the TV upload at 3840x2160 end to end, and
+// checks that tv_size_bytes is the size actually uploaded.
+func TestRealSizePipeline(t *testing.T) {
+	var prepared []int
+	var mu sync.Mutex
+	e := newEnvWith(t, envOptions{prepare: func(r io.Reader, fit imageprep.Fit) ([]byte, error) {
+		out, err := imageprep.Prepare(r, fit)
+		if err == nil {
+			w, h, _, _ := imageprep.Probe(out)
+			mu.Lock()
+			prepared = append(prepared, w, h)
+			mu.Unlock()
+		}
+		return out, err
+	}})
+	e.writeImage("winter.jpg", 64, 36, 1)
 	e.pass()
-	if _, err := e.lib.Delete(e.ctx, e.byPath("trip/day1/only.jpg").Id); err != nil {
+	a := e.byPath("winter.jpg")
+	e.want(true, a.Id)
+	if err := e.sync(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(e.root, "trip")); err == nil {
-		t.Error("empty folder left behind")
+	got := e.get(a.Id)
+	var uploaded int64
+	e.lib.pool.QueryRow(e.ctx, `SELECT bytes FROM uploads WHERE content_id = $1`, got.TvContentId).Scan(&uploaded)
+	if uploaded == 0 || uploaded != a.TvSizeBytes || got.TvSizeBytes != uploaded {
+		t.Errorf("tv_size_bytes %d, uploaded %d", a.TvSizeBytes, uploaded)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(prepared) < 4 || prepared[2] != imageprep.Width || prepared[3] != imageprep.Height {
+		t.Errorf("uploads were prepared at %v, want 3840x2160", prepared)
 	}
 }
 
 // TestFakeTVRestoredAcrossRestart covers --fake-tv development: a new fake
-// TV restored from the database must not look like mass deletion.
+// TV restored from the database must not look like deletions.
 func TestFakeTVRestoredAcrossRestart(t *testing.T) {
 	e := seeded(t)
 	items, err := LoadTVContent(e.ctx, e.lib.pool)
@@ -800,7 +1095,6 @@ func TestFakeTVRestoredAcrossRestart(t *testing.T) {
 		}
 	}
 
-	// Point the library at a service over the restored TV and list twice.
 	st := tv.NewMemoryStore()
 	st.SetToken(e.ctx, fake.Token, "vigo")
 	svc, err := tv.New(tv.Options{Defaults: tv.Config{Host: "tv.test"}, Store: st, NewClient: restored.Client, PollInterval: time.Hour, ReconnectMin: 5 * time.Millisecond, Prepare: smallPrepare})
@@ -820,13 +1114,12 @@ func TestFakeTVRestoredAcrossRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	e.lib.pass(e.ctx, e.src)
 	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
-		if a := e.byPath(n + ".jpg"); a == nil || a.SyncState != corev1.SyncState_SYNC_STATE_IN_SYNC {
+		if a := e.byPath(n + ".jpg"); state(a) != corev1.SyncState_SYNC_STATE_IN_SYNC {
 			t.Errorf("%s.jpg after restart: %v", n, a)
 		}
 	}
-	art, err := svc.Upload(e.ctx, bytes.NewReader(mustJPEG(t)), imageprep.FitPad, "")
+	art, err := svc.Upload(e.ctx, bytes.NewReader(jpegOf(32, 18, 1)), imageprep.FitPad, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -837,17 +1130,12 @@ func TestFakeTVRestoredAcrossRestart(t *testing.T) {
 	}
 }
 
-func mustJPEG(t *testing.T) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 32, 18)), nil)
-	return buf.Bytes()
-}
-
 // Files mid-write elsewhere can be empty or truncated: they are skipped,
-// never errors, and never read as removals.
+// never errors.
 func TestEmptyAndUndecodableFilesAreSkipped(t *testing.T) {
-	e := seeded(t)
+	e := newEnv(t)
+	e.writeImage("a.jpg", 64, 36, 1)
+	e.pass()
 	a := e.byPath("a.jpg")
 	os.WriteFile(filepath.Join(e.root, "reserved.jpg"), nil, 0o644)
 	os.WriteFile(filepath.Join(e.root, "partial.jpg"), []byte{0xFF, 0xD8, 0xFF}, 0o644)
@@ -859,24 +1147,31 @@ func TestEmptyAndUndecodableFilesAreSkipped(t *testing.T) {
 		t.Errorf("last_error = %q", lastErr)
 	}
 	if e.byPath("reserved.jpg") != nil || e.byPath("partial.jpg") != nil {
-		t.Error("an incomplete file was indexed")
+		t.Error("an incomplete file was imported")
 	}
-	if got := e.byPath("a.jpg"); got == nil || got.Id != a.Id || !e.tv.Has(a.TvContentId) {
-		t.Errorf("a.jpg emptied mid-write was treated as changed or removed: %v", got)
+	if got := e.byPath("a.jpg"); got == nil || got.Id != a.Id {
+		t.Errorf("a.jpg emptied mid-write was treated as changed: %v", got)
 	}
 }
 
 // The library mirrors the TV before it reports itself running, so a fresh
 // database does not briefly show no TV artworks.
 func TestTVArtworksIndexedBeforeServing(t *testing.T) {
-	e := newEnv(t, "")
-	if _, err := e.lib.Get(e.ctx, "tv:SAM-S2701"); err != nil {
+	e := newEnv(t)
+	a, err := e.lib.Get(e.ctx, "tv:SAM-S2701")
+	if err != nil {
 		t.Fatalf("TV-only artwork missing right after start: %v", err)
+	}
+	if a.SourceId != source.ArtStore || a.Name != "SAM-S2701" || a.DisplayName != "SAM-S2701" || state(a) != corev1.SyncState_SYNC_STATE_TV_ONLY {
+		t.Errorf("Art Store item = %v", a)
+	}
+	if up := e.get("tv:MY_F0001"); up == nil || up.SourceId != source.TV {
+		t.Errorf("other TV upload = %v", up)
 	}
 }
 
 // Readers never see an existing artwork disappear while mirror passes,
-// uploads and reconciles run concurrently.
+// imports and syncs run concurrently.
 func TestIndexStaysConsistentDuringSync(t *testing.T) {
 	e := seeded(t)
 	before := e.artworks()
@@ -906,7 +1201,8 @@ func TestIndexStaysConsistentDuringSync(t *testing.T) {
 	for i := range 4 {
 		e.writeImage(fmt.Sprintf("new%d.jpg", i), 64, 36, 20+i)
 		e.pass()
-		e.lib.refreshMirror(e.ctx)
+		e.want(true, e.byPath(fmt.Sprintf("new%d.jpg", i)).Id)
+		e.sync()
 	}
 	cancel()
 	wg.Wait()

@@ -1,6 +1,7 @@
-import { Folder, ImagePlus, ListChecks, LoaderCircle, RefreshCw, Search, SlidersHorizontal, Tv, X } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HardDrive, ImagePlus, ListChecks, LoaderCircle, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { toast } from "sonner";
 
 import { Page, PageHeader, Section } from "@/components/Page";
 import { Button } from "@/components/ui/button";
@@ -11,12 +12,13 @@ import { ArtworkSheet } from "@/features/gallery/ArtworkSheet";
 import { ArtworkTile, SlideshowIcon } from "@/features/gallery/ArtworkTile";
 import { CropEditor } from "@/features/gallery/CropEditor";
 import { FilterSheet } from "@/features/gallery/FilterSheet";
-import { useArtworks, useScopeCounts, useSources, useTags } from "@/features/gallery/library-queries";
-import { scopeOrigin, useScope } from "@/features/gallery/scope";
-import { ScopeTabs } from "@/features/gallery/ScopeTabs";
+import { useArtworks, useSources, useSyncTV, useTags, useTVStorage } from "@/features/gallery/library-queries";
+import { useSourceChoice } from "@/features/gallery/source-choice";
+import { SourcePicker } from "@/features/gallery/SourcePicker";
 import { SourcesPanel } from "@/features/gallery/SourcesPanel";
 import { SelectionBar } from "@/features/gallery/SelectionBar";
-import { isDeleting, provenance, tagLabel } from "@/features/gallery/tags";
+import { ART_STORE, formatBytes, isDeleting, OTHER_TV, tagLabel, UPLOAD } from "@/features/gallery/tags";
+import { TvStorageDialog } from "@/features/gallery/TvStorage";
 import { UploadDialog } from "@/features/gallery/UploadDialog";
 import { useSelectArtwork } from "@/features/gallery/useSelectArtwork";
 import { describeError } from "@/lib/errors";
@@ -39,22 +41,52 @@ export function GalleryScreen() {
   const selectedId = selectedContentId(status);
   const { selectArtwork, pendingId } = useSelectArtwork();
 
-  // Links may open the Gallery filtered, e.g. to vigo slideshow's artworks.
-  const [searchParams] = useSearchParams();
+  // Links may open the Gallery filtered, e.g. to vigo slideshow's artworks, or on the TV storage screen.
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tags, setTags] = useState<string[]>(() => searchParams.getAll("tag"));
   const [search, setSearch] = useState("");
   const query = useDebounced(search, SEARCH_DEBOUNCE_MS);
-  const { scope, toggle: toggleScope } = useScope();
-  const artworks = useArtworks({ tags, query, origin: scopeOrigin(scope) });
-  const tagCounts = useTags();
-  const scopeCounts = useScopeCounts();
-  const both = scope.store && scope.local;
   const sourcesQuery = useSources();
   const sources = useMemo(() => sourcesQuery.data ?? [], [sourcesQuery.data]);
-  const writable = sources.filter((s) => s.writable);
+  const { sourceId, choose } = useSourceChoice(sources);
+  const source = sources.find((s) => s.id === sourceId);
+  const artworks = useArtworks({ tags, query, sourceId });
+  const tagCounts = useTags(sourceId);
+  const storage = useTVStorage();
+  const sync = useSyncTV();
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const storageOpen = searchParams.get("storage") === "1";
+  const setStorageOpen = useCallback(
+    (open: boolean) =>
+      setSearchParams(
+        (p) => {
+          const next = new URLSearchParams(p);
+          if (open) next.set("storage", "1");
+          else next.delete("storage");
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+  const chooseSource = (id: string) => {
+    choose(id);
+    // Folders and tags differ between sources.
+    setTags([]);
+  };
+  const startSync = () =>
+    sync.mutate(undefined, {
+      onSuccess: (st) =>
+        st?.overLimit
+          ? toast.warning("Over the TV storage limit", {
+              description: "The sync deletes from the TV but won't upload. Take some artworks off the TV to make room.",
+              action: { label: "Manage", onClick: () => setStorageOpen(true) },
+              duration: 10_000,
+            })
+          : toast.success("Syncing with the TV", { description: "Deletions first, then uploads." }),
+    });
   const [openId, setOpenId] = useState<string | null>(null);
   const [cropId, setCropId] = useState<string | null>(null);
 
@@ -63,7 +95,6 @@ export function GalleryScreen() {
   const find = (id: string | null) => (id ? (items.find((a) => a.id === id) ?? null) : null);
   const opened = find(openId);
   const cropping = find(cropId);
-  const folders = (tagCounts.data ?? []).flatMap((t) => (t.tag?.name.startsWith("folder/") ? [t.tag.name.slice(7)] : []));
 
   const toggleTag = useCallback((t: string) => setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t])), []);
   const onOpen = useCallback((id: string) => setOpenId(id), []);
@@ -83,7 +114,7 @@ export function GalleryScreen() {
   const filtering = tags.length > 0 || query.trim() !== "";
 
   // Multi-select. The selection belongs to one view: changing tabs, tags or search starts it over.
-  const viewKey = JSON.stringify([scopeOrigin(scope), [...tags].sort(), query.trim()]);
+  const viewKey = JSON.stringify([sourceId, [...tags].sort(), query.trim()]);
   const [selecting, setSelecting] = useState(false);
   const [selection, setSelection] = useState<{ view: string; ids: string[]; anchor: string | null }>({ view: "", ids: [], anchor: null });
   const checkedIds = useMemo(() => new Set(selection.view === viewKey ? selection.ids : []), [selection, viewKey]);
@@ -125,29 +156,6 @@ export function GalleryScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, [selecting, exitSelect]);
 
-  // Unfiltered, the grid is split by who manages the art; filtered, it's one list ranked by the server.
-  const groups = useMemo(() => {
-    if (filtering || !both) return [{ id: "all", title: "", description: "", icon: Folder, items }];
-    const managed = items.filter((a) => provenance(a) === "managed");
-    const other = items.filter((a) => provenance(a) !== "managed");
-    return [
-      {
-        id: "managed",
-        title: "From your folders",
-        description: "Managed by vigo and kept in sync with the TV.",
-        icon: Folder,
-        items: managed,
-      },
-      {
-        id: "unmanaged",
-        title: "On the TV only",
-        description: "Samsung Art Store and uploads made elsewhere. vigo can show them but doesn't manage them.",
-        icon: Tv,
-        items: other,
-      },
-    ].filter((g) => g.items.length > 0);
-  }, [filtering, both, items]);
-
   return (
     <Page className="max-w-6xl">
       <PageHeader
@@ -155,31 +163,53 @@ export function GalleryScreen() {
         description={
           artworks.data
             ? `${total} artwork${total === 1 ? "" : "s"}${filtering ? " match" : ""}. Tap one to select it on the TV.`
-            : "Your art, on the TV and in your folders."
+            : "Your art, stored in vigo and on the TV."
         }
-        actions={
-          <div className="flex flex-col items-end gap-1.5">
-            <div className="flex gap-2">
-              <Button variant="outline" asChild>
-                <Link to="/gallery/slideshow" aria-label="vigo slideshow order">
-                  <SlideshowIcon /> <span className="hidden sm:inline">Slideshow</span>
-                </Link>
-              </Button>
-              <Button variant={selecting ? "secondary" : "outline"} aria-pressed={selecting} onClick={() => (selecting ? exitSelect() : startSelect())}>
-                <ListChecks /> {selecting ? "Done" : "Select"}
-              </Button>
-              <Button onClick={() => setUploadOpen(true)} disabled={!writable.length}>
-                <ImagePlus /> Upload
-              </Button>
-            </div>
-            {sourcesQuery.isSuccess && !writable.length && (
-              <p className="max-w-56 text-right text-xs text-muted-foreground">No source accepts uploads. Add a writable folder to vigo-core.</p>
-            )}
-          </div>
+        titleAside={
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/gallery/slideshow" aria-label="vigo slideshow order">
+              <SlideshowIcon /> Slideshow
+            </Link>
+          </Button>
         }
       />
 
-      <ScopeTabs scope={scope} counts={scopeCounts.data} onToggle={toggleScope} />
+      {/* Where the art comes from, and how it gets to the TV. */}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <SourcePicker sources={sources} value={sourceId} onChange={chooseSource} />
+        <Button
+          variant="outline"
+          className="h-12"
+          onClick={startSync}
+          disabled={sync.isPending}
+          title="Send what's marked for the TV and remove the rest. Deletions go first."
+        >
+          {sync.isPending ? <LoaderCircle className="animate-spin" /> : <RefreshCw />} Sync
+        </Button>
+        {storage.data?.storage && (
+          <button
+            type="button"
+            onClick={() => setStorageOpen(true)}
+            className={
+              storage.data.storage.overLimit
+                ? "inline-flex min-h-11 items-center gap-2 rounded-full bg-warning-surface px-4 text-sm font-medium text-warning-foreground ring-1 ring-warning/30"
+                : "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            }
+          >
+            <HardDrive className="size-4" />
+            <span className="tabular-nums">
+              {formatBytes(storage.data.storage.usedBytes)} of {formatBytes(storage.data.storage.limitBytes)} on the TV
+            </span>
+            {storage.data.storage.overLimit && <span>· over the limit</span>}
+          </button>
+        )}
+        {/* Adding photos belongs to the Uploads source only. */}
+        {sourceId === UPLOAD && (
+          <Button className="h-12 sm:ml-auto" onClick={() => setUploadOpen(true)}>
+            <ImagePlus /> Upload
+          </Button>
+        )}
+      </div>
 
       <div className="mb-4 flex gap-2">
         <div className="relative min-w-0 flex-1">
@@ -188,7 +218,7 @@ export function GalleryScreen() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search names and tags"
+            placeholder="Search titles, names and tags"
             aria-label="Search"
             className="pl-10"
             enterKeyHint="search"
@@ -200,6 +230,9 @@ export function GalleryScreen() {
           {tags.length > 0 && (
             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[0.6875rem] text-primary-foreground tabular-nums">{tags.length}</span>
           )}
+        </Button>
+        <Button variant={selecting ? "secondary" : "outline"} aria-pressed={selecting} onClick={() => (selecting ? exitSelect() : startSelect())}>
+          <ListChecks /> {selecting ? "Done" : "Select"}
         </Button>
       </div>
 
@@ -220,10 +253,10 @@ export function GalleryScreen() {
               <button
                 type="button"
                 onClick={() => toggleTag(t)}
-                aria-label={`Remove filter ${tagLabel(t, sources)}`}
+                aria-label={`Remove filter ${tagLabel(t)}`}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary pr-2.5 pl-3.5 text-sm font-medium text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:coarse)]:h-11"
               >
-                {tagLabel(t, sources)}
+                {tagLabel(t)}
                 <X className="size-3.5 opacity-70" />
               </button>
             </li>
@@ -236,7 +269,7 @@ export function GalleryScreen() {
         </ul>
       )}
 
-      {artworks.isPending ? (
+      {artworks.isPending || !sourceId ? (
         <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4" aria-label="Loading artworks">
           {Array.from({ length: 12 }, (_, i) => (
             <li key={i}>
@@ -259,38 +292,33 @@ export function GalleryScreen() {
         </Card>
       ) : items.length === 0 ? (
         <p className="py-16 text-center text-muted-foreground">
-          {filtering ? "Nothing matches these filters." : both ? "No artworks yet." : scope.local ? "No artworks from your folders yet." : "Nothing from the Art Store or elsewhere on the TV."}
+          {filtering
+            ? "Nothing matches these filters."
+            : sourceId === UPLOAD
+              ? "No uploads yet. Add photos with Upload."
+              : sourceId === ART_STORE
+                ? "No Art Store art on the TV."
+                : sourceId === OTHER_TV
+                  ? "Nothing uploaded to the TV elsewhere."
+                  : `Nothing imported from ${source?.display ?? "this folder"} yet.`}
         </p>
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-6 lg:grid-cols-4" aria-label="Artworks">
-            {groups.map((g) => (
-              <Fragment key={g.id}>
-                {g.title && (
-                  <li role="none" className="col-span-full pt-6 first:pt-0" data-group={g.id}>
-                    <h2 className="flex items-center gap-2 font-display text-xl">
-                      <g.icon className="size-[1.125rem] text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-                      {g.title}
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">{g.description}</p>
-                  </li>
-                )}
-                {g.items.map((a) => (
-                  <ArtworkTile
-                    key={a.id}
-                    artwork={a}
-                    selected={!!a.tvContentId && a.tvContentId === selectedId}
-                    pending={!!a.tvContentId && a.tvContentId === pendingId}
-                    busy={!!pendingId}
-                    onSelect={selectArtwork}
-                    onOpen={onOpen}
-                    selectMode={selecting}
-                    checked={checkedIds.has(a.id)}
-                    onToggle={toggleChecked}
-                    onLongPress={startSelect}
-                  />
-                ))}
-              </Fragment>
+            {items.map((a) => (
+              <ArtworkTile
+                key={a.id}
+                artwork={a}
+                selected={!!a.tvContentId && a.tvContentId === selectedId}
+                pending={!!a.tvContentId && a.tvContentId === pendingId}
+                busy={!!pendingId}
+                onSelect={selectArtwork}
+                onOpen={onOpen}
+                selectMode={selecting}
+                checked={checkedIds.has(a.id)}
+                onToggle={toggleChecked}
+                onLongPress={startSelect}
+              />
             ))}
           </ul>
           <div ref={sentinel} className="flex justify-center pt-8">
@@ -304,15 +332,16 @@ export function GalleryScreen() {
         </>
       )}
 
-      <Section title="Sources" description="Folders vigo keeps in sync with the TV." className="mt-14">
-        <SourcesPanel sources={sources} />
-      </Section>
+      {source?.kind === "file" && (
+        <Section title="Folder" description="vigo imports new photos from this folder. It never changes or deletes its files." className="mt-14">
+          <SourcesPanel sources={[source]} />
+        </Section>
+      )}
 
       <FilterSheet
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
         tags={tagCounts.data ?? []}
-        sources={sources}
         selected={tags}
         onToggle={toggleTag}
         onClear={() => setTags([])}
@@ -330,11 +359,10 @@ export function GalleryScreen() {
           setCropId(id);
         }}
       />
-      <CropEditor artwork={cropping} sources={sources} onOpenChange={(o) => !o && setCropId(null)} onSaved={() => setCropId(null)} />
+      <CropEditor artwork={cropping} onOpenChange={(o) => !o && setCropId(null)} onSaved={() => setCropId(null)} />
       {selecting && (
         <SelectionBar
           selected={selectedItems}
-          sources={sources}
           selectableCount={selectable.length}
           onSelectAll={() => setSelection({ view: viewKey, ids: selectable.map((a) => a.id), anchor: null })}
           onClear={() => setSelection({ view: viewKey, ids: [], anchor: null })}
@@ -343,7 +371,8 @@ export function GalleryScreen() {
         />
       )}
 
-      <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} sources={writable} folders={folders} />
+      <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />
+      <TvStorageDialog open={storageOpen} onOpenChange={setStorageOpen} />
     </Page>
   );
 }

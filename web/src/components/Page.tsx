@@ -11,17 +11,27 @@ export function PageHeader({
   title,
   description,
   actions,
+  titleAside,
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Beside the title, outside the heading, e.g. a link to a sub-page. */
+  titleAside?: ReactNode;
 }) {
   return (
     <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 sm:mb-10">
       <div className="min-w-0 animate-fade-up">
         {eyebrow && <p className="mb-2 text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{eyebrow}</p>}
-        <h1 className="font-display text-[2rem] leading-[1.1] font-normal sm:text-[2.5rem]">{title}</h1>
+        {titleAside ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 className="font-display text-[2rem] leading-[1.1] font-normal sm:text-[2.5rem]">{title}</h1>
+            {titleAside}
+          </div>
+        ) : (
+          <h1 className="font-display text-[2rem] leading-[1.1] font-normal sm:text-[2.5rem]">{title}</h1>
+        )}
         {description && <p className="mt-2.5 max-w-xl text-[0.9375rem] text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

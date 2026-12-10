@@ -18,8 +18,8 @@ import (
 )
 
 // Thumbnails live in Postgres, one row per artwork, so every replica serves
-// them and they survive restarts. Source thumbnails are rendered when a file
-// is indexed; content addressing makes them immutable. TV-only thumbnails
+// them and they survive restarts. Thumbnails of artworks in vigo are
+// rendered when they are imported; content addressing makes them immutable. TV-only thumbnails
 // are downloaded in the background, one at a time and behind interactive TV
 // calls. A stored thumbnail is never downloaded again unless
 // RefreshThumbnails asks for it: TV artwork does not change.
@@ -127,7 +127,7 @@ func (l *Library) StoredThumbnail(ctx context.Context, id string) (data []byte, 
 }
 
 // ArtworkForContent maps a TV content id to its artwork: a vigo upload's
-// content id maps to its source artwork.
+// content id maps to the artwork it was uploaded from.
 func (l *Library) ArtworkForContent(ctx context.Context, contentID string) (string, error) {
 	var id string
 	err := l.pool.QueryRow(ctx, `SELECT id FROM artworks WHERE tv_content_id = $1`, contentID).Scan(&id)
@@ -156,8 +156,8 @@ func (l *Library) Thumbnail(ctx context.Context, id string) ([]byte, string, err
 	if err != nil {
 		return nil, "", err
 	}
-	if _, ok := hashOf(id); ok && len(a.Sources) > 0 {
-		data, err := l.renderSource(ctx, id)
+	if _, ok := hashOf(id); ok {
+		data, err := l.renderStored(ctx, id)
 		if err == nil {
 			etag, err := l.storeThumbOK(ctx, id, data)
 			return data, etag, err
@@ -166,7 +166,7 @@ func (l *Library) Thumbnail(ctx context.Context, id string) ([]byte, string, err
 		if a.TvContentId == "" {
 			return nil, "", err
 		}
-		l.log.Warn("thumbnail from the source failed; using the TV's", "artwork", id, "err", err)
+		l.log.Warn("thumbnail from the stored image failed; using the TV's", "artwork", id, "err", err)
 		data, etag, err := l.o.TV.Thumbnail(ctx, a.TvContentId)
 		return data, etag, err
 	}
@@ -185,37 +185,14 @@ func (l *Library) Thumbnail(ctx context.Context, id string) ([]byte, string, err
 	return data, etag, err
 }
 
-// renderSource renders a source artwork's thumbnail from any of its files.
-func (l *Library) renderSource(ctx context.Context, id string) ([]byte, error) {
-	hash, _ := hashOf(id)
-	rows, err := l.pool.Query(ctx, `SELECT source_id, path FROM source_items WHERE hash = $1 ORDER BY source_id, path`, hash)
+// renderStored renders the thumbnail of an artwork in vigo from its stored
+// image.
+func (l *Library) renderStored(ctx context.Context, id string) ([]byte, error) {
+	data, err := storedImage(ctx, l.pool, id)
 	if err != nil {
 		return nil, err
 	}
-	var refs []ref
-	var r ref
-	if _, err := pgx.ForEachRow(rows, []any{&r.sourceID, &r.path}, func() error {
-		refs = append(refs, r)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	var last error = errs.New(ErrNotFound, "%s is in no configured source", id)
-	for _, r := range refs {
-		src, ok := l.o.Sources.Get(r.sourceID)
-		if !ok {
-			continue
-		}
-		data, got, err := readFile(ctx, src, r.path)
-		if err == nil && got != hash {
-			err = fmt.Errorf("%s changed since it was indexed", r.path)
-		}
-		if err == nil {
-			return renderThumb(data)
-		}
-		last = err
-	}
-	return nil, last
+	return renderThumb(data)
 }
 
 func (l *Library) hasThumb(ctx context.Context, id string) bool {
@@ -235,11 +212,12 @@ func (l *Library) dueThumbJobs(ctx context.Context, skip []string) ([]thumbJob, 
 		SELECT a.id, COALESCE(a.tv_content_id, ''), t.requested_at IS NOT NULL, COALESCE(t.etag, '')
 		FROM artworks a LEFT JOIN thumbnails t ON t.artwork_id = a.id
 		WHERE NOT (a.id = ANY(COALESCE($1::text[], ARRAY[]::text[])))
-		  AND (a.hash IS NULL OR EXISTS (SELECT 1 FROM source_items s WHERE s.hash = a.hash))
+		  AND a.source_id = ANY($3) AND a.deleted_at IS NULL
+		  AND (a.hash IS NULL OR EXISTS (SELECT 1 FROM artwork_images i WHERE i.artwork_id = a.id))
 		  AND (t.artwork_id IS NULL OR t.requested_at IS NOT NULL
 		       OR (t.status <> 'ok' AND t.next_attempt_at <= now()))
 		ORDER BY t.requested_at NULLS LAST, a.added_at DESC, a.id
-		LIMIT $2`, skip, thumbBatch)
+		LIMIT $2`, skip, thumbBatch, l.enabledSources())
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +280,7 @@ func (l *Library) runThumbJob(ctx context.Context, j thumbJob) (string, error) {
 	var data []byte
 	var err error
 	if origin == "source" {
-		data, err = l.renderSource(ctx, j.id)
+		data, err = l.renderStored(ctx, j.id)
 	} else {
 		data, _, err = l.o.TV.Thumbnail(tv.Background(ctx), j.contentID)
 		switch {
@@ -370,7 +348,7 @@ func (l *Library) RefreshThumbnails(ctx context.Context, ids []string) ([]error,
 	queued := false
 	for i, id := range ids {
 		if !isTVArtwork(id) {
-			out[i] = errs.New(ErrInvalid, "%s is not a TV-only artwork; its thumbnail comes from the source file", id)
+			out[i] = errs.New(ErrInvalid, "%s is not a TV-only artwork; its thumbnail comes from the stored image", id)
 			continue
 		}
 		tag, err := l.pool.Exec(ctx, `
@@ -407,41 +385,4 @@ func checkBatch(ids []string) error {
 		}
 	}
 	return nil
-}
-
-type renderedThumb struct {
-	data []byte
-	err  error
-}
-
-// queueThumb renders the thumbnail of newly read content unless one is
-// already stored; content addressing means it never changes.
-func (l *Library) queueThumb(ctx context.Context, thumbs map[string]renderedThumb, hash string, data []byte) {
-	if _, done := thumbs[hash]; done || l.hasThumb(ctx, artworkID(hash)) {
-		return
-	}
-	t, err := renderThumb(data)
-	thumbs[hash] = renderedThumb{data: t, err: err}
-}
-
-// storeThumbs stores thumbnails rendered during a scan, once their
-// artworks exist.
-func (l *Library) storeThumbs(ctx context.Context, thumbs map[string]renderedThumb) {
-	for hash, t := range thumbs {
-		id := artworkID(hash)
-		var err error
-		if t.err != nil {
-			l.o.Metrics.ThumbnailJobs.WithLabelValues("source", thumbError).Inc()
-			err = l.storeThumbError(ctx, id, t.err)
-		} else {
-			l.o.Metrics.ThumbnailJobs.WithLabelValues("source", thumbOK).Inc()
-			_, err = l.storeThumbOK(ctx, id, t.data)
-		}
-		if err != nil {
-			l.log.Error("store thumbnail", "artwork", id, "err", err)
-		}
-	}
-	if len(thumbs) > 0 {
-		l.updateThumbCounts(ctx)
-	}
 }

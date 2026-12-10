@@ -12,9 +12,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { useQuery } from "@tanstack/react-query";
+
 import { ArtImage } from "@/components/ArtImage";
 import type { Status } from "@/gen/vigo/core/v1/core_pb";
-import { useArtApi } from "@/lib/backend";
+import { LibraryService } from "@/gen/vigo/core/v1/library_pb";
+import { useArtApi, useClient } from "@/lib/backend";
+import { qk } from "@/lib/queries";
 import { selectedContentId, tvState, type TvStateKind } from "@/lib/tv-state";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +38,23 @@ const placeholders: Record<Exclude<TvStateKind, "showing-art">, Placeholder> = {
   unknown: { icon: TriangleAlert, caption: "Unknown state", screen: "bg-neutral-900" },
 };
 
+/** The library's name for a TV content id: its title, else its generated or TV name. */
+function useArtworkName(contentId: string): { name: string; titled: boolean } {
+  const client = useClient(LibraryService);
+  const found = useQuery({
+    queryKey: [...qk.library, "by-content", contentId],
+    // Search covers content ids; the exact match is picked from the few results.
+    queryFn: async ({ signal }) =>
+      (await client.listArtworks({ query: contentId, includeDeleting: true, pageSize: 10 }, { signal })).artworks.find(
+        (a) => a.tvContentId === contentId,
+      ) ?? null,
+    enabled: !!contentId,
+    staleTime: 60_000,
+  });
+  const a = found.data;
+  return a ? { name: a.displayName || contentId, titled: a.displayName !== a.tvContentId && !!a.title } : { name: contentId, titled: false };
+}
+
 /**
  * What the TV is showing, as far as vigo can tell. In Art Mode that is the
  * selected artwork's thumbnail, labelled "Selected" rather than "displaying":
@@ -44,6 +65,8 @@ export function TvPreview({ status, offline = false, className }: { status: Stat
   const art = useArtApi();
   const state = tvState(status);
   const selectedId = selectedContentId(status);
+  const { name, titled } = useArtworkName(selectedId);
+  const nameEl = <span className={titled ? "font-medium text-foreground" : "font-mono text-[0.8125rem]"}>{name}</span>;
   const showArt = state.kind === "showing-art" && !!selectedId;
   const p: Placeholder = offline
     ? { icon: CloudOff, caption: "vigo is unreachable", screen: "bg-neutral-900" }
@@ -60,7 +83,7 @@ export function TvPreview({ status, offline = false, className }: { status: Stat
               <ArtImage
                 key={selectedId}
                 src={art.tvThumbnailUrl(selectedId)}
-                alt={`Selected artwork ${selectedId}`}
+                alt={`Selected artwork ${name}`}
                 eager
                 className="absolute inset-0 bg-neutral-900"
               />
@@ -79,11 +102,11 @@ export function TvPreview({ status, offline = false, className }: { status: Stat
       <figcaption className="mt-3 min-h-5 px-1 text-sm text-muted-foreground">
         {showArt ? (
           <>
-            Selected · <span className="font-mono text-[0.8125rem]">{selectedId}</span>
+            Selected · {nameEl}
           </>
         ) : selectedId && state.canShowArt ? (
           <>
-            Show art brings back <span className="font-mono text-[0.8125rem]">{selectedId}</span>
+            Show art brings back {nameEl}
           </>
         ) : null}
       </figcaption>

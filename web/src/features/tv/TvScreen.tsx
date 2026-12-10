@@ -9,6 +9,7 @@ import { DeviceCard } from "@/features/tv/DeviceCard";
 import { PairingCard } from "@/features/tv/PairingCard";
 import { SettingsCard } from "@/features/tv/SettingsCard";
 import { SlideshowCard } from "@/features/tv/SlideshowCard";
+import { StorageCard } from "@/features/tv/StorageCard";
 import { useStatus } from "@/lib/queries";
 import { tvState } from "@/lib/tv-state";
 
@@ -40,6 +41,9 @@ export function TvScreen() {
         </Section>
         <Section title="Slideshow" description="Let the TV change the artwork on a schedule." className="order-2">
           <SlideshowCard status={status} state={state} />
+        </Section>
+        <Section id="storage" title="Storage" description="The TV's storage is small, so vigo keeps its uploads under a limit." className="order-3">
+          <StorageCard />
         </Section>
         <Section title="Connection" className="order-4">
           <ConnectionCard />

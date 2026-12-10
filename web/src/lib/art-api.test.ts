@@ -1,7 +1,7 @@
 import { Code } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 
-import { createHttpArtApi } from "@/lib/art-api";
+import { createHttpArtApi, sha256Hex } from "@/lib/art-api";
 
 describe("createHttpArtApi", () => {
   it("builds image URLs", () => {
@@ -10,15 +10,20 @@ describe("createHttpArtApi", () => {
     expect(api.thumbnailUrl("sha256:ab")).toBe("/library/sha256%3Aab/thumbnail");
     expect(api.thumbnailUrl("tv:SAM-F0101", "1793577956")).toBe("/library/tv%3ASAM-F0101/thumbnail?v=1793577956");
     expect(api.imageUrl("tv:SAM-F0101")).toBe("/library/tv%3ASAM-F0101/image");
+    expect(api.stagedImageUrl("0123abcd")).toBe("/library/staging/0123abcd/image");
   });
 
-  it("posts to the source and maps error bodies to Connect codes", async () => {
+  it("hashes files as vigo-core does", async () => {
+    expect(await sha256Hex(new Blob(["abc"]))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  });
+
+  it("posts to staging and maps error bodies to Connect codes", async () => {
     const OriginalXHR = globalThis.XMLHttpRequest;
     const opened: string[] = [];
     const sent: FormData[] = [];
     class FakeXHR {
-      status = 412;
-      responseText = JSON.stringify({ code: "failed_precondition", message: "source is read-only" });
+      status = 400;
+      responseText = JSON.stringify({ code: "invalid_argument", message: "The file's hash does not match." });
       responseType = "";
       upload = { onprogress: null };
       onload: (() => void) | null = null;
@@ -34,11 +39,11 @@ describe("createHttpArtApi", () => {
     globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest;
     try {
       const err = await createHttpArtApi()
-        .upload("photos", new File(["x"], "a.jpg", { type: "image/jpeg" }), { path: "2024/iceland" })
+        .stage(new File(["x"], "a.jpg", { type: "image/jpeg" }), "00ff")
         .catch((e: unknown) => e);
-      expect(err).toMatchObject({ code: Code.FailedPrecondition, rawMessage: "source is read-only" });
-      expect(opened).toEqual(["/sources/photos/files"]);
-      expect(sent[0].get("path")).toBe("2024/iceland");
+      expect(err).toMatchObject({ code: Code.InvalidArgument, rawMessage: "The file's hash does not match." });
+      expect(opened).toEqual(["/library/staging"]);
+      expect(sent[0].get("sha256")).toBe("00ff");
     } finally {
       globalThis.XMLHttpRequest = OriginalXHR;
     }

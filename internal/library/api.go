@@ -1,15 +1,12 @@
 package library
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
-	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,9 +26,13 @@ const (
 )
 
 const artworkColumns = `a.id, a.tv_content_id, COALESCE(t.content_type, ''),
-	a.width, a.height, a.size_bytes, a.sync_state, a.sync_error, a.updated_at, a.added_at, a.vigo_slideshow_position`
+	a.width, a.height, a.size_bytes, a.sync_state, a.sync_error, a.updated_at, a.added_at, a.vigo_slideshow_position,
+	a.source_id, a.name, COALESCE(a.title, ''), a.want_on_tv, t.content_id IS NOT NULL,
+	CASE WHEN a.hash IS NULL THEN 0 ELSE COALESCE(u.bytes, a.tv_size_bytes) END, a.deleted_at IS NOT NULL`
 
-const artworkFrom = `FROM artworks a LEFT JOIN tv_items t ON t.content_id = a.tv_content_id AND t.gone_at IS NULL`
+const artworkFrom = `FROM artworks a
+	LEFT JOIN tv_items t ON t.content_id = a.tv_content_id AND t.gone_at IS NULL
+	LEFT JOIN uploads u ON u.content_id = a.tv_content_id`
 
 func scanArtwork(row pgx.Row) (*corev1.LibraryArtwork, time.Time, error) {
 	var (
@@ -42,11 +43,16 @@ func scanArtwork(row pgx.Row) (*corev1.LibraryArtwork, time.Time, error) {
 		updated time.Time
 		added   time.Time
 	)
-	if err := row.Scan(&a.Id, &cid, &ctype, &a.Width, &a.Height, &a.SizeBytes, &state, &a.SyncError, &updated, &added, &a.VigoSlideshowPosition); err != nil {
+	if err := row.Scan(&a.Id, &cid, &ctype, &a.Width, &a.Height, &a.SizeBytes, &state, &a.SyncError, &updated, &added, &a.VigoSlideshowPosition,
+		&a.SourceId, &a.Name, &a.Title, &a.WantOnTv, &a.OnTv, &a.TvSizeBytes, &a.Deleted); err != nil {
 		return nil, time.Time{}, err
 	}
 	if cid != nil {
 		a.TvContentId = *cid
+	}
+	a.DisplayName = a.Name
+	if a.Title != "" {
+		a.DisplayName = a.Title
 	}
 	a.ContentType = corev1.ContentType(corev1.ContentType_value["CONTENT_TYPE_"+strings.ToUpper(ctype)])
 	a.SyncState = corev1.SyncState(corev1.SyncState_value["SYNC_STATE_"+state])
@@ -54,7 +60,30 @@ func scanArtwork(row pgx.Row) (*corev1.LibraryArtwork, time.Time, error) {
 	return &a, added, nil
 }
 
-// decorate fills in tags and source refs.
+// query lists artworks with tail (WHERE and ORDER BY, over artworkFrom),
+// decorated.
+func (l *Library) query(ctx context.Context, tail string, args ...any) ([]*corev1.LibraryArtwork, error) {
+	rows, err := l.pool.Query(ctx, "SELECT "+artworkColumns+" "+artworkFrom+tail, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	arts := []*corev1.LibraryArtwork{}
+	for rows.Next() {
+		a, _, err := scanArtwork(rows)
+		if err != nil {
+			return nil, err
+		}
+		arts = append(arts, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return arts, l.decorate(ctx, arts)
+}
+
+// decorate fills in tags and, for file-source artworks, the paths the
+// source has the content at.
 func (l *Library) decorate(ctx context.Context, arts []*corev1.LibraryArtwork) error {
 	if len(arts) == 0 {
 		return nil
@@ -81,8 +110,9 @@ func (l *Library) decorate(ctx context.Context, arts []*corev1.LibraryArtwork) e
 		return err
 	}
 	rows, err = l.pool.Query(ctx, `
-		SELECT a.id, s.source_id, s.path FROM artworks a JOIN source_items s ON s.hash = a.hash
-		WHERE a.id = ANY($1) ORDER BY s.source_id, s.path`, ids)
+		SELECT a.id, s.source_id, s.path FROM artworks a
+		JOIN source_items s ON s.hash = a.hash AND s.source_id = a.source_id
+		WHERE a.id = ANY($1) ORDER BY s.path`, ids)
 	if err != nil {
 		return err
 	}
@@ -120,8 +150,25 @@ func decodeToken(s string) (pageToken, error) {
 	return pageToken{added: time.UnixMicro(n), id: id}, nil
 }
 
-// List returns artworks newest first, filtered by tags (a tag ending in "/"
-// matches as a prefix) and a case-insensitive substring query.
+// beingDeleted matches artworks deleted in vigo and TV-only uploads being
+// deleted from the TV.
+const beingDeleted = `(a.deleted_at IS NOT NULL OR (a.hash IS NULL AND a.sync_state IN ('PENDING_DELETE', 'DELETING')))`
+
+// sourceFilter restricts to the enabled sources, or to one of them. A
+// disabled or unknown source matches nothing.
+func (l *Library) sourceFilter(sourceID string, arg func(any) string) string {
+	enabled := l.enabledSources()
+	if sourceID == "" {
+		return "a.source_id = ANY(" + arg(enabled) + ")"
+	}
+	if !slices.Contains(enabled, sourceID) {
+		return "false"
+	}
+	return "a.source_id = " + arg(sourceID)
+}
+
+// List returns artworks newest first, filtered by source, tags (a tag
+// ending in "/" matches as a prefix) and a case-insensitive substring query.
 func (l *Library) List(ctx context.Context, req *corev1.ListArtworksRequest) (*corev1.ListArtworksResponse, error) {
 	var (
 		where []string
@@ -131,8 +178,9 @@ func (l *Library) List(ctx context.Context, req *corev1.ListArtworksRequest) (*c
 		args = append(args, v)
 		return fmt.Sprintf("$%d", len(args))
 	}
+	where = append(where, l.sourceFilter(req.SourceId, arg))
 	if !req.IncludeDeleting {
-		where = append(where, fmt.Sprintf("a.sync_state NOT IN (%s, %s)", arg(statePendingDelete), arg(stateDeleting)))
+		where = append(where, "NOT "+beingDeleted)
 	}
 	switch req.Origin {
 	case corev1.ArtworkOrigin_ARTWORK_ORIGIN_SOURCES:
@@ -153,10 +201,7 @@ func (l *Library) List(ctx context.Context, req *corev1.ListArtworksRequest) (*c
 	if q := strings.TrimSpace(req.Query); q != "" {
 		where = append(where, "a.search_text LIKE "+arg("%"+escapeLike(strings.ToLower(q))+"%"))
 	}
-	filter := ""
-	if len(where) > 0 {
-		filter = " WHERE " + strings.Join(where, " AND ")
-	}
+	filter := " WHERE " + strings.Join(where, " AND ")
 	var total int32
 	if err := l.pool.QueryRow(ctx, "SELECT count(*) FROM artworks a"+filter, args...).Scan(&total); err != nil {
 		return nil, err
@@ -173,12 +218,7 @@ func (l *Library) List(ctx context.Context, req *corev1.ListArtworksRequest) (*c
 		if err != nil {
 			return nil, err
 		}
-		cond := fmt.Sprintf("(a.added_at < %s OR (a.added_at = %s AND a.id > %s))", arg(tok.added), arg(tok.added), arg(tok.id))
-		if page == "" {
-			page = " WHERE " + cond
-		} else {
-			page += " AND " + cond
-		}
+		page += fmt.Sprintf(" AND (a.added_at < %s OR (a.added_at = %s AND a.id > %s))", arg(tok.added), arg(tok.added), arg(tok.id))
 	}
 	rows, err := l.pool.Query(ctx, "SELECT "+artworkColumns+" "+artworkFrom+page+
 		" ORDER BY a.added_at DESC, a.id ASC LIMIT "+arg(size+1), args...)
@@ -224,12 +264,18 @@ func (l *Library) Get(ctx context.Context, id string) (*corev1.LibraryArtwork, e
 	return a, nil
 }
 
-// ListTags counts tags over artworks that are not being deleted.
-func (l *Library) ListTags(ctx context.Context, prefix string) ([]*corev1.TagCount, error) {
+// ListTags counts tags over listed artworks that are not being deleted, of
+// one source or every enabled one.
+func (l *Library) ListTags(ctx context.Context, prefix, sourceID string) ([]*corev1.TagCount, error) {
+	args := []any{escapeLike(prefix) + "%"}
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
 	rows, err := l.pool.Query(ctx, `
 		SELECT g.tag, g.origin, count(*) FROM artwork_tags g JOIN artworks a ON a.id = g.artwork_id
-		WHERE a.sync_state NOT IN ($1, $2) AND g.tag LIKE $3
-		GROUP BY g.tag, g.origin ORDER BY g.tag`, statePendingDelete, stateDeleting, escapeLike(prefix)+"%")
+		WHERE NOT `+beingDeleted+` AND g.tag LIKE $1 AND `+l.sourceFilter(sourceID, arg)+`
+		GROUP BY g.tag, g.origin ORDER BY g.tag`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -287,6 +333,47 @@ func (l *Library) UpdateTags(ctx context.Context, id string, add, remove []strin
 	return l.Get(ctx, id)
 }
 
+// SetTitle sets or clears the title of an artwork in vigo.
+func (l *Library) SetTitle(ctx context.Context, id, title string) (*corev1.LibraryArtwork, error) {
+	title, err := checkTitle(title)
+	if err != nil {
+		return nil, err
+	}
+	l.importMu.Lock()
+	err = pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		var hash *string
+		var deleted bool
+		err := tx.QueryRow(ctx, `SELECT hash, deleted_at IS NOT NULL FROM artworks WHERE id = $1 FOR UPDATE`, id).Scan(&hash, &deleted)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows) || (err == nil && deleted):
+			return errs.New(ErrNotFound, "no artwork %s", id)
+		case err != nil:
+			return err
+		case hash == nil:
+			return errs.New(ErrUnsupported, "%s is on the TV only; only artworks stored in vigo have titles", id)
+		}
+		if title != "" {
+			taken, err := titleTaken(ctx, tx, title, id)
+			if err != nil {
+				return err
+			}
+			if taken {
+				return errs.New(ErrExists, "the title %q is in use", title)
+			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE artworks SET title = $2 WHERE id = $1`, id, nullable(title)); err != nil {
+			return err
+		}
+		return settle(ctx, tx, []string{id})
+	})
+	l.importMu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	l.changed([]string{id}, nil)
+	return l.Get(ctx, id)
+}
+
 func (l *Library) requireRunning() error {
 	if !l.isRunning() {
 		return ErrNotRunning
@@ -294,9 +381,9 @@ func (l *Library) requireRunning() error {
 	return nil
 }
 
-// Delete deletes an artwork everywhere: its files from every source, then
-// through the reconciler its TV copy. A TV-only artwork is deleted from the
-// TV directly, only if it is an upload.
+// Delete deletes an artwork from vigo; the next TV sync deletes its TV
+// copy. A TV-only artwork is deleted from the TV directly, only if it is an
+// upload.
 func (l *Library) Delete(ctx context.Context, id string) (*corev1.LibraryArtwork, error) {
 	if err := l.requireRunning(); err != nil {
 		return nil, err
@@ -306,14 +393,13 @@ func (l *Library) Delete(ctx context.Context, id string) (*corev1.LibraryArtwork
 		return nil, err
 	}
 	l.changed([]string{id}, nil)
-	signal(l.deleteKick)
 	return a, nil
 }
 
 // DeleteMany deletes several artworks, each as Delete would, except that
-// TV-only uploads are recorded for the reconciler instead of being sent one
-// by one: the TV side of the whole batch then happens in one pass and one
-// request. errs[i] is the outcome for ids[i].
+// TV-only uploads are recorded for deletion instead of being sent one by
+// one: the TV side of the whole batch then happens in one request.
+// errs[i] is the outcome for ids[i].
 func (l *Library) DeleteMany(ctx context.Context, ids []string) ([]error, error) {
 	if err := checkBatch(ids); err != nil {
 		return nil, err
@@ -323,23 +409,39 @@ func (l *Library) DeleteMany(ctx context.Context, ids []string) ([]error, error)
 	}
 	out := make([]error, len(ids))
 	var affected []string
+	tvOnly := false
 	for i, id := range ids {
 		if _, err := l.deleteOne(ctx, id, true); err != nil {
 			out[i] = err
 			continue
 		}
 		affected = append(affected, id)
+		tvOnly = tvOnly || isTVArtwork(id)
 	}
 	if len(affected) > 0 {
 		l.changed(affected, nil)
+	}
+	if tvOnly {
 		signal(l.deleteKick)
 	}
 	return out, nil
 }
 
-// deleteOne removes an artwork's files and settles it; it neither announces
-// the change nor wakes the reconciler. With deferTV a TV-only upload is
-// recorded for deletion by the reconciler; otherwise it is deleted now.
+// markDeleted deletes an artwork in vigo: its image goes at once, and the
+// row stays, being deleted, until its TV copy is gone.
+func markDeleted(ctx context.Context, q querier, id string) error {
+	if _, err := q.Exec(ctx, `
+		UPDATE artworks SET deleted_at = COALESCE(deleted_at, now()), want_on_tv = false, title = NULL, vigo_slideshow_position = 0
+		WHERE id = $1`, id); err != nil {
+		return err
+	}
+	_, err := q.Exec(ctx, `DELETE FROM artwork_images WHERE artwork_id = $1`, id)
+	return err
+}
+
+// deleteOne deletes one artwork and settles it; it does not announce the
+// change. With deferTV a TV-only upload is recorded for deletion by the
+// next deletion pass; otherwise it is deleted now.
 func (l *Library) deleteOne(ctx context.Context, id string, deferTV bool) (*corev1.LibraryArtwork, error) {
 	a, err := l.Get(ctx, id)
 	if err != nil {
@@ -367,47 +469,29 @@ func (l *Library) deleteOne(ctx context.Context, id string, deferTV bool) (*core
 		a.SyncState = corev1.SyncState_SYNC_STATE_DELETING
 		return a, nil
 	}
-	if a.SyncState == corev1.SyncState_SYNC_STATE_DELETING {
+	if a.Deleted {
 		return a, nil
 	}
-	writers := map[string]source.Writer{}
-	for _, r := range a.Sources {
-		s, ok := l.o.Sources.Get(r.SourceId)
-		if !ok {
-			return nil, errs.New(ErrUnsupported, "source %s is not configured", r.SourceId)
+	if err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		if err := markDeleted(ctx, tx, id); err != nil {
+			return err
 		}
-		w, ok := s.(source.Writer)
-		if !ok {
-			return nil, errs.New(ErrUnsupported, "source %s is read-only", r.SourceId)
-		}
-		writers[r.SourceId] = w
-	}
-	for _, r := range a.Sources {
-		mu := l.srcMu[r.SourceId]
-		mu.Lock()
-		err := writers[r.SourceId].Remove(ctx, r.Path)
-		if err == nil {
-			_, err = l.pool.Exec(ctx, `DELETE FROM source_items WHERE source_id = $1 AND path = $2`, r.SourceId, r.Path)
-		}
-		mu.Unlock()
-		if err != nil {
-			return nil, err
-		}
-		l.log.Info("deleted artwork file", "artwork", id, "source", r.SourceId, "path", r.Path)
-	}
-	if err := settle(ctx, l.pool, []string{id}); err != nil {
+		return settle(ctx, tx, []string{id})
+	}); err != nil {
 		return nil, err
 	}
+	l.log.Info("deleted artwork", "artwork", id)
 	if after, err := l.Get(ctx, id); err == nil {
 		return after, nil
 	}
-	a.Sources = nil
+	a.Deleted = true
 	return a, nil
 }
 
-// Crop replaces the file of an artwork in place with the cropped image and
-// returns the new artwork. Only the first copy in an editable source is
-// edited; other copies keep the old content.
+// Crop replaces an artwork in vigo with a crop of its stored image. The new
+// artwork takes the original's title, want_on_tv, user tags and vigo
+// slideshow position; the original is deleted, and the next TV sync
+// replaces the TV copy.
 func (l *Library) Crop(ctx context.Context, id string, rect *corev1.Rect) (*corev1.LibraryArtwork, error) {
 	if err := l.requireRunning(); err != nil {
 		return nil, err
@@ -415,164 +499,108 @@ func (l *Library) Crop(ctx context.Context, id string, rect *corev1.Rect) (*core
 	if rect == nil {
 		return nil, errs.New(ErrInvalid, "rect is required")
 	}
+	if _, ok := hashOf(id); !ok {
+		return nil, errs.New(ErrUnsupported, "TV-only artworks cannot be edited")
+	}
 	a, err := l.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	hash, ok := hashOf(id)
-	if !ok {
-		return nil, errs.New(ErrUnsupported, "TV-only artworks cannot be edited")
+	if a.Deleted {
+		return nil, errs.New(ErrNotFound, "no artwork %s", id)
 	}
-	var src source.Source
-	var ed source.Editor
-	var p string
-	for _, r := range a.Sources {
-		if s, ok := l.o.Sources.Get(r.SourceId); ok {
-			if e, ok := s.(source.Editor); ok {
-				src, ed, p = s, e, r.Path
-				break
-			}
-		}
-	}
-	if ed == nil {
-		return nil, errs.New(ErrUnsupported, "no source of this artwork supports editing")
-	}
-	mu := l.srcMu[src.ID()]
-	mu.Lock()
-	defer mu.Unlock()
-	data, got, err := readFile(ctx, src, p)
+	data, err := storedImage(ctx, l.pool, id)
 	if err != nil {
 		return nil, err
-	}
-	if got != hash {
-		return nil, errs.New(ErrInvalid, "%s changed since it was indexed; try again after the next sync", p)
 	}
 	r := image.Rect(int(rect.X), int(rect.Y), int(rect.X+rect.Width), int(rect.Y+rect.Height))
 	out, err := imageprep.Crop(data, r)
 	if err != nil {
 		return nil, errs.Wrap(ErrInvalid, err)
 	}
-	e, err := ed.Replace(ctx, p, bytes.NewReader(out))
+	im, thumb, err := l.prepareImport(out, hashHex(out), a.SourceId, "")
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(ErrInvalid, err)
 	}
-	sum := sha256.Sum256(out)
-	newID, err := l.index(ctx, src.ID(), e, out, hex.EncodeToString(sum[:]))
-	if err != nil {
-		return nil, err
-	}
-	// The cropped artwork keeps its place in vigo's slideshow.
-	if err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+	var newID string
+	l.importMu.Lock()
+	err = pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		var existed bool
+		var err error
+		newID, existed, err = insertArtwork(ctx, tx, im)
+		if err != nil {
+			return err
+		}
+		if existed || newID == id {
+			return errs.New(ErrExists, "the crop is identical to an artwork vigo already has")
+		}
+		// The title moves: clear it first, titles are unique.
+		if _, err := tx.Exec(ctx, `UPDATE artworks SET title = NULL, vigo_slideshow_position = 0 WHERE id = $1`, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE artworks SET title = $2, want_on_tv = $3, vigo_slideshow_position = $4 WHERE id = $1`,
+			newID, nullable(a.Title), a.WantOnTv, a.VigoSlideshowPosition); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `
-			UPDATE artworks a SET vigo_slideshow_position = CASE WHEN a.id = $1 THEN 0 ELSE o.p END
-			FROM (SELECT vigo_slideshow_position AS p FROM artworks WHERE id = $1) o
-			WHERE o.p > 0 AND a.id IN ($1, $2)`, id, newID); err != nil {
+			INSERT INTO artwork_tags (artwork_id, tag, origin)
+			SELECT $2, tag, origin FROM artwork_tags WHERE artwork_id = $1 AND origin = 'user'
+			ON CONFLICT (artwork_id, tag) DO NOTHING`, id, newID); err != nil {
+			return err
+		}
+		if err := markDeleted(ctx, tx, id); err != nil {
 			return err
 		}
 		return settle(ctx, tx, []string{id, newID})
-	}); err != nil {
+	})
+	l.importMu.Unlock()
+	if err != nil {
 		return nil, err
 	}
-	l.log.Info("cropped artwork", "artwork", id, "new_artwork", newID, "source", src.ID(), "path", p)
+	if _, err := l.storeThumbOK(ctx, newID, thumb); err != nil {
+		l.log.Error("store thumbnail", "artwork", newID, "err", err)
+	}
+	l.log.Info("cropped artwork", "artwork", id, "new_artwork", newID)
 	l.changed([]string{id, newID}, nil)
-	l.kick(src.ID())
 	return l.Get(ctx, newID)
 }
 
-// index records one file just written by vigo and settles the artworks
-// involved. Callers hold the source's srcMu.
-func (l *Library) index(ctx context.Context, sid string, e source.Entry, data []byte, hash string) (string, error) {
-	e.ModTime = mtime(e.ModTime)
-	it, err := probeItem(sid, e, data, hash)
-	if err != nil {
-		return "", err
-	}
-	var affected []string
-	err = pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
-		var old string
-		err := tx.QueryRow(ctx, `SELECT hash FROM source_items WHERE source_id = $1 AND path = $2`, sid, e.Path).Scan(&old)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		if old != "" {
-			affected = append(affected, artworkID(old))
-		}
-		if err := upsertItem(ctx, tx, it); err != nil {
-			return err
-		}
-		if err := ensureArtwork(ctx, tx, it); err != nil {
-			return err
-		}
-		affected = append(affected, artworkID(hash))
-		return settle(ctx, tx, affected)
-	})
-	if err != nil {
-		return "", err
-	}
-	thumbs := map[string]renderedThumb{}
-	l.queueThumb(ctx, thumbs, hash, data)
-	l.storeThumbs(ctx, thumbs)
-	return artworkID(hash), nil
+var builtinSources = map[string]string{
+	source.Upload:   "Uploads",
+	source.ArtStore: "Art Store",
+	source.TV:       "Other TV uploads",
 }
 
-// AddFile writes a browser upload into a source and queues its upload to
-// the TV. dir is relative to the source root; the name is sanitized and
-// its extension matched to the content.
-func (l *Library) AddFile(ctx context.Context, sourceID, dir, name string, data []byte) (*corev1.LibraryArtwork, error) {
-	if err := l.requireRunning(); err != nil {
-		return nil, err
-	}
-	s, ok := l.o.Sources.Get(sourceID)
-	if !ok {
-		return nil, errs.New(ErrNotFound, "no source %s", sourceID)
-	}
-	w, ok := s.(source.Writer)
-	if !ok {
-		return nil, errs.New(ErrUnsupported, "source %s is read-only", sourceID)
-	}
-	_, _, format, err := imageprep.Probe(data)
-	if err != nil {
-		return nil, errs.New(ErrInvalid, "only JPEG and PNG files are accepted")
-	}
-	cleanDir, err := source.CleanPath(strings.TrimLeft(dir, "/"))
-	if err != nil {
-		return nil, errs.New(ErrInvalid, "path %q must be a directory relative to the source root, without \"..\" or hidden components", dir)
-	}
-	rel := path.Join(cleanDir, fileName(name, format))
-	mu := l.srcMu[sourceID]
-	mu.Lock()
-	defer mu.Unlock()
-	e, err := w.Create(ctx, rel, bytes.NewReader(data), false)
-	if err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(data)
-	id, err := l.index(ctx, sourceID, e, data, hex.EncodeToString(sum[:]))
-	if err != nil {
-		return nil, err
-	}
-	l.log.Info("stored browser upload", "source", sourceID, "path", e.Path, "artwork", id)
-	l.changed([]string{id}, nil)
-	l.kick(sourceID)
-	return l.Get(ctx, id)
-}
-
+// ListSources lists the enabled sources: Uploads, the file sources, the Art
+// Store and, when it has artworks, Other TV uploads.
 func (l *Library) ListSources(ctx context.Context) ([]*corev1.Source, error) {
-	var out []*corev1.Source
+	counts := map[string]int32{}
+	rows, err := l.pool.Query(ctx, `SELECT a.source_id, count(*) FROM artworks a WHERE NOT `+beingDeleted+` GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	var sid string
+	var n int32
+	if _, err := pgx.ForEachRow(rows, []any{&sid, &n}, func() error {
+		counts[sid] = n
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	builtin := func(id string) *corev1.Source {
+		return &corev1.Source{Id: id, Kind: id, Display: builtinSources[id], ArtworkCount: counts[id]}
+	}
+	out := []*corev1.Source{builtin(source.Upload)}
 	for _, s := range l.o.Sources.All() {
 		p := &corev1.Source{
-			Id:       s.ID(),
-			Kind:     s.Kind(),
-			Display:  s.Display(),
-			Writable: source.CanWrite(s),
-			Editable: source.CanEdit(s),
-			Syncing:  l.isSyncing(s.ID()),
+			Id:           s.ID(),
+			Kind:         s.Kind(),
+			Display:      s.Display(),
+			Syncing:      l.isSyncing(s.ID()),
+			ArtworkCount: counts[s.ID()],
 		}
 		var synced *time.Time
-		err := l.pool.QueryRow(ctx, `
-			SELECT last_synced_at, last_error,
-			       (SELECT count(DISTINCT hash) FROM source_items WHERE source_id = $1)
-			FROM sources WHERE id = $1`, s.ID()).Scan(&synced, &p.LastError, &p.ArtworkCount)
+		err := l.pool.QueryRow(ctx, `SELECT last_synced_at, last_error FROM sources WHERE id = $1`, s.ID()).Scan(&synced, &p.LastError)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
@@ -581,16 +609,22 @@ func (l *Library) ListSources(ctx context.Context) ([]*corev1.Source, error) {
 		}
 		out = append(out, p)
 	}
+	if l.o.Sources.ArtStoreEnabled() {
+		out = append(out, builtin(source.ArtStore))
+	}
+	if counts[source.TV] > 0 {
+		out = append(out, builtin(source.TV))
+	}
 	return out, nil
 }
 
-// Sync queues a pass of the source.
+// Sync queues an import pass of a file source.
 func (l *Library) Sync(ctx context.Context, sourceID string) error {
 	if err := l.requireRunning(); err != nil {
 		return err
 	}
 	if _, ok := l.o.Sources.Get(sourceID); !ok {
-		return errs.New(ErrNotFound, "no source %s", sourceID)
+		return errs.New(ErrNotFound, "no file source %s", sourceID)
 	}
 	l.kick(sourceID)
 	return nil
