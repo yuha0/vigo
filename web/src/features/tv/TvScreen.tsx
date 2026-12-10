@@ -8,6 +8,7 @@ import { ConnectionCard } from "@/features/tv/ConnectionCard";
 import { DeviceCard } from "@/features/tv/DeviceCard";
 import { PairingCard } from "@/features/tv/PairingCard";
 import { SettingsCard } from "@/features/tv/SettingsCard";
+import { SlideshowCard } from "@/features/tv/SlideshowCard";
 import { useStatus } from "@/lib/queries";
 import { tvState } from "@/lib/tv-state";
 
@@ -36,6 +37,9 @@ export function TvScreen() {
         </Section>
         <Section title="Art settings" description="Read from the TV. Changes are checked by reading them back." className="order-2">
           <SettingsCard state={state} />
+        </Section>
+        <Section title="Slideshow" description="Let the TV change the artwork on a schedule." className="order-2">
+          <SlideshowCard status={status} state={state} />
         </Section>
         <Section title="Connection" className="order-4">
           <ConnectionCard />

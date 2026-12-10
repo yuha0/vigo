@@ -34,12 +34,12 @@ Before vigo, every flow below was proven with small standalone Python scripts (s
 1. **Off-subnet = instant refusal.** Samsung refuses websocket clients outside the TV's subnet. Making the client appear on the TV's subnet is what makes this work at all.
 2. **Tizen 9 needs the register frame first.** The TV does not volunteer `ms.channel.connect`; send `ms.channel.connect` yourself, tolerate `ms.error: No Authorized`, keep the socket open.
 3. **Upload: `conn_info.id` must equal `id` and `request_id`.** Otherwise the TV accepts the bytes and silently discards the image. No error.
-4. **`select_image` must omit `category_id`**, or you get `error_code: -7`.
+4. **`select_image` must omit `category_id`.** The item's own category gets `error_code: -7`; `null` gets no reply and puts error 30006 on screen.
 5. **Setters are `set_<item>`.** `set_artmode_settings` accepts anything and does nothing.
 
 ### What the TV will not tell you
 
-- **Whether the panel is lit.** Art-Mode-lit and Art-Mode-dark are identical on every readable field. A client can honestly say "currently *selected* X", never "currently *displaying* X".
+- **Whether the panel is lit.** Art-Mode-lit and Art-Mode-dark are identical on every readable field. A client can honestly say "currently *selected* X" (`get_current_artwork`), never "currently *displaying* X".
 - **Storage usage.** Only `tv_flash_size: 16` (GB, whole device). Track your own uploads.
 - **Anything about unknown requests.** Unsupported request names get **no reply at all**, so you cannot probe the API by looking for errors.
 
@@ -256,7 +256,6 @@ Verified 2026-10-31 against the actual unit.
 | Art channel read | yes | yes |
 | Art channel **write** | — | **yes** (`set_artmode_status`, all `set_<item>` setters, `select_image`) |
 | Thumbnail download (D2D socket) | — | **yes**, random high port, via the masquerade |
-| On-screen Art menu | usable | **blocked by Samsung account login** |
 
 ### TV settings that matter
 
@@ -352,19 +351,14 @@ That gets both behaviours without compromise.
 1. ~~Art upload~~ — **done**, verified end to end.
 2. ~~What state motion-sleep lands in~~ — **answered**: `PowerState: standby` with the network kept alive when IP Remote is on (see "The motion timer is the panel gate" and "TV settings that matter").
 3. **Power On with Mobile** — strongly implicated in remote wake but not cleanly proven; re-enable it and repeat the power cycle.
-4. Whether Art Store content keeps rendering while the TV is offline and unauthenticated.
+4. **Why Art Store selections fail** (see "Art Store artwork"): a subscription, content the TV has not downloaded, or both.
+5. **A brightness reset.** The TV's Art Mode menu can reset brightness; no request for it is known.
 
 ---
 
 ## 5. The art API in practice
 
 Everything below was exercised against the real TV on Tizen 9 `0090-2130`, from a client on another subnet through the router masquerade (§1).
-
-### Samsung gates the UI, not the local API
-
-**After the Tizen 9 upgrade, the on-screen Art menu demands a Samsung account login that cannot be dismissed** — art selection and Art Mode settings become unreachable from the remote. Samsung's own `0090` release note foreshadowed this ("requires a Samsung account for Smart View").
-
-**The local WebSocket API is not gated.** Art selection, art-mode settings and brightness all work over the websocket with no account. This is the single strongest argument for a local controller: it is not a convenience layer, it is the practical way to control this TV at all.
 
 ### Message envelope
 
@@ -386,12 +380,13 @@ Replies arrive as `d2d_service_message` whose `data` is itself a **JSON string**
 | `get_artmode_settings` | ✅ | full schema with ranges and valid values |
 | `set_<item>` | ✅ | e.g. `{"request":"set_brightness","value":"9"}`; all five items confirmed (2026-11-01) |
 | `get_content_list` | ✅ | all artworks; **ignores `category`** (2026-11-01, see "How content is stored") |
-| `get_current_artwork` | ⚠️ | **unreliable — see below** |
-| `select_image` | ⚠️ | **works only WITHOUT `category_id`** |
+| `get_current_artwork` | ✅ | the selected artwork — see "Selecting artwork" |
+| `select_image` | ✅ | **only WITHOUT `category_id`**; emits `image_selected` |
 | `get_thumbnail_list` | ✅ | returns `conn_info` for a D2D socket fetch |
 | `get_matte_list` | ✅ | matte types + colours |
 | `get_photo_filter_list` | ✅ | `None, Aqua, ArtDeco, Ink, Wash, Pastel, Feuve` |
-| `get_slideshow_status` | ✅ | |
+| `get_slideshow_status` | ✅ | see "Slideshow" |
+| `set_slideshow_status` | ✅ | My Photos only; see "Slideshow" |
 | `get_device_info` | ✅ | sensor support, flash size |
 | `set_artmode_settings` | ❌ | **silently does nothing** — no error, no effect |
 | `get_api_version` | ❌ | never replies |
@@ -439,13 +434,33 @@ Step 2 matters: after waking, the TV may be in normal mode. `set_artmode_status`
 
 Remote-channel keys (`KEY_HOME`, `KEY_ENTER`, `KEY_UP`, `KEY_VOLUP`) also reach a sleeping TV, but `KEY_HOME` lands on the home screen — use the art calls instead. **Never use `KEY_POWER` to wake: from motion-sleep it powers the TV fully OFF**, after which it leaves the network entirely and only the physical remote can recover it.
 
-### Three gotchas that cost real time
+### Two gotchas that cost real time
 
 1. **Setters are `set_<item>`, not `set_artmode_settings`.** `set_artmode_settings` accepts the request, returns no error, and changes nothing. All five setters are confirmed working (2026-11-01): `set_brightness`, `set_color_temperature`, `set_motion_sensitivity`, `set_motion_timer`, `set_brightness_sensor_setting`. Even so, an acknowledgement does not prove the value changed: re-read the settings.
-2. **`select_image` must omit `category_id`.** Passing the `category_id` that `get_content_list` reports for that very item returns `error_code: -7`. Send only `content_id` and `show`.
-3. **`get_current_artwork` is unreliable: neither the panel nor, dependably, the selection.** It was first understood as "the artwork the TV has selected", which the panel converges to with a lag of minutes, and has been observed both behind the panel (still reporting the old id after the art visibly changed) and ahead of it (reporting the new id while the deleted photo was still displayed, until the panel caught up). It also reports the artworks it passes through on the way, and was observed still reporting the previous artwork more than five minutes after a confirmed `select_image` (verified 2026-11-01). **It does not follow `select_image` at all:** across 2026-11-01/02 it reported `SAM-F0222` (with `category_id: "DEFAULT_CATEGORY"`, `content_type: "artstore"`) every time it was read: before any API selection, for 7 hours after a confirmed `select_image` of `SAM-S10004581`, and 2.5 hours after a confirmed `select_image` of `SAM-S0330` while the panel showed `SAM-S0330` (verified by eye). The likely reading, unverified, is that it reports the Art app's own default or on-screen selection, which API selections never update. Treat its value as unrelated to what API clients select. **Only the `select_image` reply (`is_shown: "Yes"`) and `image_selected` events reflect the selection.** Track the selection from those, and never act on `get_current_artwork`'s value as if it were the selection, e.g. by re-selecting it. A client that has never seen a selection cannot know the current artwork. Combined with the fact that nothing reports panel illumination at all, **a client cannot truthfully claim "currently displaying X"**; it can only claim "currently selected X", and only when the TV confirmed it.
+2. **`select_image` must omit `category_id`.** Passing the `category_id` that `get_content_list` reports for that very item returns `error_code: -7`, and `"category_id": null` gets no reply while the TV shows error 30006. Send only `content_id` and `show`.
 
 `error_code: -7` appears to be a generic refusal on this model — also reported for `change_matte` on LS03D elsewhere.
+
+### Selecting artwork
+
+`select_image` (`content_id`, `show: true`) replies with `image_selected` (`is_shown: "Yes"`) and the panel changes at once. From then on `get_current_artwork` returns the new id, and the selection stays across Art Mode off/on (verified 2026-12-09). It was also still selected after a TV restart, but the slideshow was on at the time, so that run is not conclusive.
+
+The TV also sends `image_selected` when it changes the selection itself, e.g. a slideshow step (together with `slideshow_image_changed`). So a client knows the selection by reading `get_current_artwork` once per connection and following `image_selected` events after that.
+
+### Slideshow
+
+The TV's own slideshow, verified 2026-12-09:
+
+- `get_slideshow_status` returns `value` (`off` or minutes), `category_id`, `type` (`slideshow` in order, `shuffleslideshow` shuffled), `current_content_id` and `content_list`.
+- `set_slideshow_status` takes `value`, `category_id` and `type`. Accepted values: `off`, `3`, `15`, `60`, `720`, `1440`, `10080` (minutes, 3 minutes to a week). Others, e.g. `5` and `30`, are refused with `error_code: -7`.
+- **Use `category_id: "MY-C0002"` (My Photos) only.** A slideshow over `MY-C0004` (Favourites, Art Store items) got no reply; the TV showed "Downloading Content…" and then error 30006.
+- **Changes made over the API emit no event**; re-read `get_slideshow_status`. Changes made in the TV's menu emit `slideshow_changed`.
+
+### Art Store artwork
+
+On 2026-12-09 `get_content_list` reported 81 of 90 `server` items (Art Store) with `width: 0`, `height: 0` and an empty `matte_id`; the other 9 reported 3840×2160. The TV's own Art menu offers paid artworks only to "Try it".
+
+With the TV cut off from the internet, `select_image` failed for both kinds: `SAM-S0119` (no size) and `SAM-S0330` (3840×2160, selected and shown fine on 2026-11-01) got **no reply**, the TV showed "Downloading Content…" (seen for `SAM-S0330`) and error 30006, and after `SAM-S0119` it left Art Mode about 1.5 minutes later. Whether the cause is a missing subscription, content the TV cannot download, or both is not established. vigo does not guess: it sends the request and reports the result.
 
 ### Art-mode settings schema
 
@@ -457,7 +472,7 @@ motion_timer               5   valid: off, 5, 15, 30, 60, 120, 240   (minutes)
 brightness_sensor_setting  on
 ```
 
-`motion_timer` is what turns the panel off when the room is empty — the mechanism for night-off. `brightness_sensor_setting: on` means ambient light also drives brightness, which may compete with a manual `set_brightness`. Every item has a working `set_<item>` (see "Three gotchas").
+`motion_timer` is what turns the panel off when the room is empty — the mechanism for night-off. `brightness_sensor_setting: on` means ambient light also drives brightness, which may compete with a manual `set_brightness`. Every item has a working `set_<item>` (see "Two gotchas").
 
 ### D2D socket transfers (thumbnails, uploads)
 
@@ -552,6 +567,4 @@ To track consumption, a client must keep its own tally of what it uploads.
 
 ### Content inventory (as of 2026-10-31)
 
-135 artworks: 1 `preinstall`, 134 `server` (Art Store items pulled down during a brief internet window), in categories `MY-C0008` (106) and `MY-C0004` (29), 3 flagged for slideshow, all 3840×2160. No user-uploaded content at the time.
-
-**Unverified:** whether the Art Store items keep rendering indefinitely now that the TV is offline and unauthenticated, or whether they expire.
+135 artworks: 1 `preinstall`, 134 `server` (Art Store items), in categories `MY-C0008` (106) and `MY-C0004` (29), 3 flagged for slideshow, all 3840×2160. No user-uploaded content at the time. The Art Store list changes as the TV syncs with Samsung; see "Art Store artwork" for what it looked like on 2026-12-09.

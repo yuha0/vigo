@@ -139,13 +139,6 @@ type Service struct {
 	refreshMu    sync.Mutex
 	lastRefresh  time.Time
 
-	// selMu is held across every selection change, including the store write
-	// and the published status, so concurrent selections, deletions and
-	// reports never leave memory, the database and Status disagreeing.
-	selMu sync.Mutex
-	// selection is the confirmed selection, or nil.
-	selection *selectionRecord
-
 	modelMu       sync.Mutex
 	modelObserved string
 	modelAt       time.Time
@@ -160,12 +153,13 @@ type Service struct {
 }
 
 type state struct {
-	power    corev1.PowerState
-	artMode  corev1.ArtModeState
-	conn     corev1.ConnectionState
-	selected *corev1.SelectedArt
-	device   *corev1.Device
-	warnings map[string]*corev1.Warning
+	power     corev1.PowerState
+	artMode   corev1.ArtModeState
+	conn      corev1.ConnectionState
+	selected  *corev1.SelectedArt
+	slideshow *corev1.Slideshow
+	device    *corev1.Device
+	warnings  map[string]*corev1.Warning
 }
 
 // New returns a standby service. Persisted state is loaded by Run, so a
@@ -199,7 +193,7 @@ func New(opts Options) (*Service, error) {
 	return s, nil
 }
 
-// load reads the persisted configuration, token and selection.
+// load reads the persisted configuration and token.
 func (s *Service) load(ctx context.Context) error {
 	overrides, err := s.store.Config(ctx)
 	if err != nil {
@@ -208,9 +202,6 @@ func (s *Service) load(ctx context.Context) error {
 	token, err := s.store.Token(ctx)
 	if err != nil {
 		return fmt.Errorf("tv: load token: %w", err)
-	}
-	if err := s.loadSelection(ctx); err != nil {
-		return fmt.Errorf("tv: load selection: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -361,6 +352,7 @@ func (s *Service) buildStatusLocked() *corev1.Status {
 	if st.selected != nil {
 		out.SelectedArt = proto.CloneOf(st.selected)
 	}
+	out.Slideshow = cloneSlideshow(st.slideshow)
 	for _, code := range sortedKeys(st.warnings) {
 		out.Warnings = append(out.Warnings, proto.CloneOf(st.warnings[code]))
 	}

@@ -70,20 +70,6 @@ func TestTVStore(t *testing.T) {
 		t.Errorf("after verification: invalidated=%v verified=%v", invalidated, verified)
 	}
 
-	if sel, err := s.Selection(ctx); err != nil || sel != nil {
-		t.Errorf("empty selection = %s, %v", sel, err)
-	}
-	if err := s.SetSelection(ctx, []byte(`{"content_id":"SAM-S2701","reported":"SAM-S2701"}`)); err != nil {
-		t.Fatal(err)
-	}
-	if sel, _ := s.Selection(ctx); !bytes.Contains(sel, []byte(`"content_id": "SAM-S2701"`)) {
-		t.Errorf("selection = %s", sel)
-	}
-	s.SetSelection(ctx, nil)
-	if sel, _ := s.Selection(ctx); sel != nil {
-		t.Errorf("selection after delete = %s", sel)
-	}
-
 	s.SetUpload(ctx, "MY_F0003", 1234)
 	s.SetUpload(ctx, "MY_F0004", 99)
 	s.DeleteUpload(ctx, "MY_F0004")

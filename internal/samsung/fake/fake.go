@@ -46,13 +46,11 @@ type TV struct {
 	pairDelay time.Duration
 	pairErr   error
 
-	settings  []samsung.ArtSetting
-	ignoreSet map[string]bool
-	content   []samsung.Content
-	current   samsung.CurrentArtwork
-	// reported, when set, is what get_current_artwork answers instead of
-	// current, like the real TV's minutes-long lag.
-	reported    *samsung.CurrentArtwork
+	settings    []samsung.ArtSetting
+	ignoreSet   map[string]bool
+	content     []samsung.Content
+	current     samsung.CurrentArtwork
+	slideshow   samsung.Slideshow
 	mattes      samsung.MatteList
 	refuseMatte bool
 	nextUpload  int
@@ -124,6 +122,7 @@ func New() *TV {
 		mobile("MY_F0002", "MY-C0008", "2026:11:01 06:39:13"),
 	}
 	tv.current = samsung.CurrentArtwork{ContentID: "SAM-S2701", MatteID: "none", PortraitMatteID: "shadowbox_polar", CategoryID: "MY-C0008", ContentType: "server"}
+	tv.slideshow = samsung.Slideshow{Value: "off"}
 	return tv
 }
 
@@ -200,16 +199,49 @@ func (tv *TV) RefuseMatte(refuse bool) {
 	tv.refuseMatte = refuse
 }
 
-// ReportCurrent pins what get_current_artwork answers to contentID,
-// regardless of the real selection. An empty id reports the real selection.
-func (tv *TV) ReportCurrent(contentID string) {
+// SelectOutside selects contentID as the TV's own menu or a phone would,
+// emitting image_selected.
+func (tv *TV) SelectOutside(contentID string) {
+	tv.mu.Lock()
+	c, ok := tv.find(contentID)
+	if ok {
+		tv.current = currentOf(c)
+	}
+	tv.mu.Unlock()
+	if ok {
+		tv.emit("image_selected", map[string]any{"content_id": contentID, "is_shown": "Yes"})
+	}
+}
+
+// SetSlideshowOutside changes the slideshow as the TV's own menu would,
+// emitting slideshow_changed.
+func (tv *TV) SetSlideshowOutside(s samsung.Slideshow) {
+	tv.mu.Lock()
+	tv.slideshow = normalSlideshow(s)
+	cur := tv.slideshow
+	tv.mu.Unlock()
+	tv.emit("slideshow_changed", map[string]any{"value": cur.Value, "category_id": cur.CategoryID, "type": cur.Type})
+}
+
+// SetCurrentSilently changes the selection without emitting image_selected,
+// as a change made while vigo was disconnected would look.
+func (tv *TV) SetCurrentSilently(contentID string) {
 	tv.mu.Lock()
 	defer tv.mu.Unlock()
-	if contentID == "" {
-		tv.reported = nil
-		return
+	if c, ok := tv.find(contentID); ok {
+		tv.current = currentOf(c)
 	}
-	tv.reported = &samsung.CurrentArtwork{ContentID: contentID, MatteID: "none"}
+}
+
+// SlideshowState returns the slideshow as get_slideshow_status would.
+func (tv *TV) SlideshowState() samsung.Slideshow {
+	tv.mu.Lock()
+	defer tv.mu.Unlock()
+	return tv.slideshow
+}
+
+func currentOf(c samsung.Content) samsung.CurrentArtwork {
+	return samsung.CurrentArtwork{ContentID: c.ContentID, MatteID: c.MatteID, PortraitMatteID: c.PortraitMatteID, CategoryID: c.CategoryID, ContentType: c.ContentType}
 }
 
 // FailNext makes the next art request named request (e.g. "get_content_list")
@@ -268,7 +300,7 @@ func (tv *TV) Restore(items []samsung.Content) {
 	}
 	if _, ok := tv.find(tv.current.ContentID); !ok && len(tv.content) > 0 {
 		c := tv.content[0]
-		tv.current = samsung.CurrentArtwork{ContentID: c.ContentID, MatteID: c.MatteID, PortraitMatteID: c.PortraitMatteID, CategoryID: c.CategoryID, ContentType: c.ContentType}
+		tv.current = currentOf(c)
 	}
 }
 
@@ -600,9 +632,6 @@ func (a *artConn) CurrentArtwork(ctx context.Context) (samsung.CurrentArtwork, e
 	if err := a.begin("get_current_artwork"); err != nil {
 		return samsung.CurrentArtwork{}, err
 	}
-	if tv.reported != nil {
-		return *tv.reported, nil
-	}
 	return tv.current, nil
 }
 
@@ -635,10 +664,49 @@ func (a *artConn) SelectImage(ctx context.Context, contentID string) error {
 	if tv.power == PowerStandby {
 		tv.power = PowerOn
 	}
-	tv.current = samsung.CurrentArtwork{ContentID: c.ContentID, MatteID: c.MatteID, PortraitMatteID: c.PortraitMatteID, CategoryID: c.CategoryID, ContentType: c.ContentType}
+	tv.current = currentOf(c)
 	tv.mu.Unlock()
 	tv.emit("image_selected", map[string]any{"content_id": contentID, "is_shown": "Yes"})
 	return nil
+}
+
+func (a *artConn) SlideshowStatus(ctx context.Context) (samsung.Slideshow, error) {
+	tv := a.tv
+	tv.mu.Lock()
+	defer tv.mu.Unlock()
+	if err := a.begin("get_slideshow_status"); err != nil {
+		return samsung.Slideshow{}, err
+	}
+	return tv.slideshow, nil
+}
+
+// SlideshowIntervals are the set_slideshow_status values the TV accepts
+// besides "off" (docs/tv-api.md §5 "Slideshow").
+var SlideshowIntervals = []string{"3", "15", "60", "720", "1440", "10080"}
+
+func (a *artConn) SetSlideshowStatus(ctx context.Context, s samsung.Slideshow) error {
+	tv := a.tv
+	tv.mu.Lock()
+	if err := a.begin("set_slideshow_status:" + s.Value + ":" + s.Type); err != nil {
+		tv.mu.Unlock()
+		return err
+	}
+	if s.Value != "off" && !slices.Contains(SlideshowIntervals, s.Value) {
+		tv.mu.Unlock()
+		return &samsung.TVError{Request: "set_slideshow_status", Code: "-7"}
+	}
+	// Changes made over the API are not announced; only the TV's own menu
+	// emits slideshow_changed (see SetSlideshowOutside).
+	tv.slideshow = normalSlideshow(s)
+	tv.mu.Unlock()
+	return nil
+}
+
+func normalSlideshow(s samsung.Slideshow) samsung.Slideshow {
+	if s.Value == "off" {
+		return samsung.Slideshow{Value: "off"}
+	}
+	return s
 }
 
 func (a *artConn) DeleteImages(ctx context.Context, contentIDs []string) ([]string, error) {
@@ -661,7 +729,7 @@ func (a *artConn) DeleteImages(ctx context.Context, contentIDs []string) ([]stri
 	// "Deleting the displayed artwork").
 	if slices.Contains(deleted, tv.current.ContentID) && len(tv.content) > 0 {
 		c := tv.content[0]
-		tv.current = samsung.CurrentArtwork{ContentID: c.ContentID, MatteID: c.MatteID, PortraitMatteID: c.PortraitMatteID, CategoryID: c.CategoryID, ContentType: c.ContentType}
+		tv.current = currentOf(c)
 	}
 	tv.mu.Unlock()
 	for _, id := range deleted {

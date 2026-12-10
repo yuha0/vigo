@@ -170,9 +170,12 @@ func (s *Service) handleEvent(ctx context.Context, conn samsung.ArtConn, ev sams
 			s.refreshArt(ctx, conn, false)
 		}
 	case "image_selected":
-		s.selected(ctx, &corev1.SelectedArt{ContentId: str("content_id"), MatteId: str("matte_id"), PortraitMatteId: str("portrait_matte_id")})
+		s.selected(&corev1.SelectedArt{ContentId: str("content_id"), MatteId: str("matte_id"), PortraitMatteId: str("portrait_matte_id")})
 		// select_image wakes the TV from motion-sleep.
 		s.signal(s.pollNow)
+	case "slideshow_changed":
+		// Sent for changes made on the TV, not over the API.
+		s.refreshSlideshow(ctx, conn)
 	case "image_added":
 		id := str("content_id")
 		if id == "" {
@@ -194,7 +197,7 @@ func (s *Service) handleEvent(ctx context.Context, conn samsung.ArtConn, ev sams
 		if id == "" {
 			return
 		}
-		s.forgetArtwork(ctx, id)
+		s.forgetArtwork(ctx, conn, id)
 		if s.announce("deleted:" + id) {
 			s.emit(&corev1.WatchEventsResponse{Event: &corev1.WatchEventsResponse_ArtDeleted{ArtDeleted: &corev1.ArtDeleted{ContentIds: []string{id}}}})
 		}
@@ -212,13 +215,14 @@ func (s *Service) setArtMode(on bool) {
 	s.update(func(st *state) { st.artMode = artModeState(on) })
 }
 
-// refreshArt re-reads art mode and the selected artwork; with device it
-// also reads the art channel's device info.
+// refreshArt re-reads art mode, the selected artwork and the slideshow;
+// with device it also reads the art channel's device info.
 func (s *Service) refreshArt(ctx context.Context, conn samsung.ArtConn, device bool) {
 	if on, err := call(s, ctx, "get_artmode_status", s.opts.RequestTimeout, conn.ArtModeStatus); err == nil {
 		s.setArtMode(on)
 	}
 	s.refreshSelected(ctx, conn)
+	s.refreshSlideshow(ctx, conn)
 	if !device {
 		return
 	}
@@ -228,21 +232,6 @@ func (s *Service) refreshArt(ctx context.Context, conn samsung.ArtConn, device b
 			st.device.SupportsMotionSensor = info.SupportsMotionSensor
 			st.device.SupportsBrightnessSensor = info.SupportsBrightnessSensor
 		})
-	}
-}
-
-func (s *Service) setSelected(sel *corev1.SelectedArt) {
-	changed := false
-	s.update(func(st *state) {
-		if st.selected == nil || st.selected.ContentId != sel.ContentId ||
-			st.selected.MatteId != sel.MatteId || st.selected.PortraitMatteId != sel.PortraitMatteId ||
-			st.selected.Confirmed != sel.Confirmed {
-			st.selected = sel
-			changed = true
-		}
-	})
-	if changed {
-		s.emit(&corev1.WatchEventsResponse{Event: &corev1.WatchEventsResponse_ArtSelected{ArtSelected: sel}})
 	}
 }
 

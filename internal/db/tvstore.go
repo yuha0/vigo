@@ -89,33 +89,6 @@ func (s *TVStore) TokenRejected(ctx context.Context) error {
 	return err
 }
 
-func (s *TVStore) Selection(ctx context.Context) ([]byte, error) {
-	var b []byte
-	err := s.d.pool.QueryRow(ctx, `SELECT record FROM selection WHERE id = 1`).Scan(&b)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("db: read selection: %w", err)
-	}
-	return b, nil
-}
-
-func (s *TVStore) SetSelection(ctx context.Context, record []byte) error {
-	var err error
-	if record == nil {
-		_, err = s.d.pool.Exec(ctx, `DELETE FROM selection WHERE id = 1`)
-	} else {
-		_, err = s.d.pool.Exec(ctx, `
-			INSERT INTO selection (id, record) VALUES (1, $1::jsonb)
-			ON CONFLICT (id) DO UPDATE SET record = $1::jsonb, updated_at = now()`, string(record))
-	}
-	if err != nil {
-		return fmt.Errorf("db: write selection: %w", err)
-	}
-	return nil
-}
-
 func (s *TVStore) Uploads(ctx context.Context) (map[string]int64, error) {
 	rows, err := s.d.pool.Query(ctx, `SELECT content_id, bytes FROM uploads`)
 	if err != nil {

@@ -98,7 +98,8 @@ func upsertTVItem(ctx context.Context, q querier, a *corev1.Artwork) error {
 		INSERT INTO tv_items (content_id, content_type, category_ids, width, height)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (content_id) DO UPDATE
-		SET content_type = $2, category_ids = $3, width = $4, height = $5, last_seen = now(), missing_count = 0
+		SET content_type = $2, category_ids = $3, width = $4, height = $5,
+			last_seen = now(), missing_count = 0
 		WHERE tv_items.gone_at IS NULL`,
 		a.ContentId, contentTypeName(a.ContentType), a.CategoryIds, a.Width, a.Height)
 	return err

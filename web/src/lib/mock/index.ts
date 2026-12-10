@@ -160,6 +160,10 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
         await wait();
         return tv.updateSetting(req);
       },
+      async updateSlideshow(req) {
+        await wait();
+        return { status: await tv.updateSlideshow(req.intervalMinutes, req.shuffle) };
+      },
       async sendKey(req) {
         await sleep(Math.min(latency, 60));
         auth.require();
