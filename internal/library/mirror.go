@@ -38,7 +38,7 @@ func (l *Library) refreshMirror(ctx context.Context) error {
 func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	var changed, sources []string
+	var changed []string
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
 		present := make([]string, 0, len(arts))
 		var recategorized []string
@@ -60,9 +60,12 @@ func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) erro
 			WHERE missing_count >= $1 AND gone_at IS NULL`, missingListings); err != nil {
 			return err
 		}
+		// A content id is a name only TV-only artworks use, so it is free.
 		rows, err := tx.Query(ctx, `
-			INSERT INTO artworks (id, tv_content_id, sync_state, width, height)
-			SELECT 'tv:' || t.content_id, t.content_id, $1, t.width, t.height
+			INSERT INTO artworks (id, tv_content_id, source_id, name, sync_state, width, height)
+			SELECT 'tv:' || t.content_id, t.content_id,
+			       CASE WHEN t.content_type = 'mobile' THEN 'tv' ELSE 'art-store' END,
+			       t.content_id, $1, t.width, t.height
 			FROM tv_items t
 			WHERE t.gone_at IS NULL AND NOT EXISTS (SELECT 1 FROM artworks a WHERE a.tv_content_id = t.content_id)
 			ON CONFLICT (id) DO NOTHING RETURNING id`, stateTVOnly)
@@ -72,11 +75,11 @@ func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) erro
 		if changed, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 			return err
 		}
-		gone, gsrc, err := l.processGone(ctx, tx)
+		gone, err := l.processGone(ctx, tx)
 		if err != nil {
 			return err
 		}
-		changed, sources = append(changed, gone...), gsrc
+		changed = append(changed, gone...)
 		rows, err = tx.Query(ctx, `SELECT id FROM artworks WHERE tv_content_id = ANY($1)`, present)
 		if err != nil {
 			return err
@@ -103,9 +106,6 @@ func (l *Library) applyListing(ctx context.Context, arts []*corev1.Artwork) erro
 		return err
 	}
 	l.changed(changed, nil)
-	for _, s := range sources {
-		l.kick(s)
-	}
 	signal(l.thumbKick)
 	return nil
 }
@@ -137,7 +137,7 @@ func upsertTVItem(ctx context.Context, q querier, a *corev1.Artwork) (bool, erro
 func (l *Library) contentDeleted(ctx context.Context, contentID, via string) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	var changed, sources []string
+	var changed []string
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO tv_items (content_id, content_type, gone_at, gone_via) VALUES ($1, '', now(), $2)
@@ -147,7 +147,7 @@ func (l *Library) contentDeleted(ctx context.Context, contentID, via string) {
 			return err
 		}
 		var err error
-		changed, sources, err = l.processGone(ctx, tx)
+		changed, err = l.processGone(ctx, tx)
 		return err
 	})
 	if err != nil {
@@ -155,71 +155,64 @@ func (l *Library) contentDeleted(ctx context.Context, contentID, via string) {
 		return
 	}
 	l.changed(changed, nil)
-	for _, s := range sources {
-		l.kick(s)
-	}
 }
 
-// processGone applies every proven TV deletion. A deletion vigo recorded
-// beforehand only unlinks the artwork. Any other deletion of a linked
-// artwork is a deletion on the TV: it is marked so that its source files
-// follow in the source's next pass.
-func (l *Library) processGone(ctx context.Context, tx pgx.Tx) (changed, sources []string, err error) {
+// processGone applies every proven TV deletion. A TV-only artwork goes. An
+// artwork in vigo loses its TV copy and stays: deletion from vigo is only
+// ever a user action in vigo. If vigo did not ask for the deletion, it was
+// made on the TV, and want_on_tv is cleared so the next sync does not put
+// the artwork back.
+func (l *Library) processGone(ctx context.Context, tx pgx.Tx) (changed []string, err error) {
 	rows, err := tx.Query(ctx, `
-		SELECT t.content_id, COALESCE(t.gone_via, ''), d.content_id IS NOT NULL, COALESCE(a.id, ''), COALESCE(a.hash, ''), COALESCE(a.linked, false)
+		SELECT t.content_id, COALESCE(t.gone_via, ''), d.content_id IS NOT NULL, COALESCE(a.id, '')
 		FROM tv_items t
 		LEFT JOIN tv_deletions d ON d.content_id = t.content_id
 		LEFT JOIN artworks a ON a.tv_content_id = t.content_id
 		WHERE t.gone_at IS NOT NULL`)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	type goneItem struct {
-		cid, via, id, hash string
-		ours, linked       bool
+		cid, via, id string
+		ours         bool
 	}
 	var gone []goneItem
 	var g goneItem
-	_, err = pgx.ForEachRow(rows, []any{&g.cid, &g.via, &g.ours, &g.id, &g.hash, &g.linked}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&g.cid, &g.via, &g.ours, &g.id}, func() error {
 		gone = append(gone, g)
 		return nil
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	for _, g := range gone {
 		switch {
 		case g.id == "":
 		case isTVArtwork(g.id):
 			if _, err := tx.Exec(ctx, `DELETE FROM artworks WHERE id = $1`, g.id); err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			changed = append(changed, g.id)
-		case g.ours || !g.linked:
-			if _, err := tx.Exec(ctx, `UPDATE artworks SET tv_content_id = NULL, linked = false WHERE id = $1`, g.id); err != nil {
-				return nil, nil, err
+		case g.ours:
+			if _, err := tx.Exec(ctx, `UPDATE artworks SET tv_content_id = NULL WHERE id = $1`, g.id); err != nil {
+				return nil, err
 			}
 			changed = append(changed, g.id)
 		default:
-			l.log.Info("artwork deleted on the TV; its source files will follow", "artwork", g.id, "content_id", g.cid, "proof", g.via)
-			if _, err := tx.Exec(ctx, `UPDATE artworks SET tv_content_id = NULL, linked = false, tv_deleted_at = now() WHERE id = $1`, g.id); err != nil {
-				return nil, nil, err
+			l.log.Info("artwork deleted on the TV; it stays in vigo, no longer wanted on the TV", "artwork", g.id, "content_id", g.cid, "proof", g.via)
+			if _, err := tx.Exec(ctx, `UPDATE artworks SET tv_content_id = NULL, want_on_tv = false WHERE id = $1`, g.id); err != nil {
+				return nil, err
 			}
 			changed = append(changed, g.id)
-			srcs, err := sourcesOf(ctx, tx, g.hash)
-			if err != nil {
-				return nil, nil, err
-			}
-			sources = append(sources, srcs...)
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM tv_deletions WHERE content_id = $1`, g.cid); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM tv_items WHERE content_id = $1`, g.cid); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
-	return changed, sources, settle(ctx, tx, changed)
+	return changed, settle(ctx, tx, changed)
 }
 
 // link records that artworkID was uploaded as art.
@@ -233,7 +226,7 @@ func (l *Library) link(ctx context.Context, artworkID string, art *corev1.Artwor
 		if _, err := upsertTVItem(ctx, tx, art); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE artworks SET tv_content_id = $2, linked = true, sync_error = '' WHERE id = $1`,
+		if _, err := tx.Exec(ctx, `UPDATE artworks SET tv_content_id = $2, sync_error = '' WHERE id = $1`,
 			artworkID, art.ContentId); err != nil {
 			return err
 		}

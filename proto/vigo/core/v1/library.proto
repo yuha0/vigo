@@ -7,18 +7,23 @@ import "vigo/core/v1/core.proto";
 
 option go_package = "github.com/yuha0/vigo/gen/go/vigo/core/v1;corev1";
 
-// LibraryService is vigo's index of artworks: everything on the TV plus
-// everything in configured sources, with tags and sync state.
+// LibraryService is vigo's library of artworks (docs/design.md "Art library
+// and sources"): the artworks vigo stores, from uploads and file sources,
+// plus the Art Store and other uploads on the TV, with names, tags and their
+// TV sync state.
 //
 // HTTP endpoints on the same server:
-//   GET  /library/{artwork_id}/thumbnail   image/jpeg, from the source file or the TV
-//   GET  /library/{artwork_id}/image       image/jpeg preview for the crop editor,
-//                                          long side at most 2048; LibraryArtwork.width/height
-//                                          are the original dimensions
-//   POST /sources/{source_id}/files        multipart "file" (and optional "path", a
-//                                          directory relative to the source root); writes
-//                                          the file into the source and starts its upload
-//                                          to the TV; responds 201 with LibraryArtwork as protojson
+//   GET  /library/{artwork_id}/thumbnail      image/jpeg, rendered from the stored image or
+//                                             downloaded from the TV
+//   GET  /library/{artwork_id}/image          image/jpeg preview of the stored image for the
+//                                             crop editor, long side at most 2048;
+//                                             LibraryArtwork.width/height are the stored dimensions
+//   POST /library/staging                     multipart "file" and "sha256" (hex of the file);
+//                                             stages a photo for ImportStaged; responds 201 with
+//                                             StagedPhoto as protojson, or 200 with a StagedPhoto
+//                                             naming the existing artwork for a duplicate
+//   GET  /library/staging/{staging_id}/image  image/jpeg preview of a staged photo, long side
+//                                             at most 2048
 service LibraryService {
   rpc ListArtworks(ListArtworksRequest) returns (ListArtworksResponse);
 
@@ -32,10 +37,11 @@ service LibraryService {
   // here; attempting it is invalid_argument.
   rpc UpdateTags(UpdateTagsRequest) returns (UpdateTagsResponse);
 
-  // Deletes an artwork everywhere it is synced: from its source and, through
-  // the reconciler, from the TV. The artwork stays listed with sync state
-  // PENDING_DELETE or DELETING until the TV confirms. TV_ONLY artworks are
-  // deleted from the TV directly, and only if they are uploads.
+  // Deletes an artwork from vigo. Its TV copy, if any, is deleted by the next
+  // TV sync; until then it stays listed (include_deleting) with sync state
+  // PENDING_DELETE or DELETING. Files in file sources are never touched.
+  // TV_ONLY artworks are deleted from the TV directly, and only if they are
+  // uploads.
   rpc DeleteArtwork(DeleteArtworkRequest) returns (DeleteArtworkResponse);
 
   // DeleteArtwork for several artworks. Each is handled independently; the
@@ -50,10 +56,10 @@ service LibraryService {
   // invalid_argument in their result.
   rpc RefreshThumbnails(RefreshThumbnailsRequest) returns (RefreshThumbnailsResponse);
 
-  // Crops an artwork in place in its source to the given rectangle, in
-  // pixels of the upright (EXIF-applied) original. Requires a source that
-  // supports editing. The content changes, so the response carries the new
-  // artwork id; the reconciler replaces the TV copy.
+  // Crops an artwork stored in vigo to the given rectangle, in pixels of the
+  // stored image. The result is a new artwork that replaces the original,
+  // taking its title, want_on_tv, user tags and vigo slideshow position;
+  // the next TV sync replaces the TV copy.
   rpc CropArtwork(CropArtworkRequest) returns (CropArtworkResponse);
 
   // Adds artworks to vigo's slideshow, at the end, or removes them. Members
@@ -78,28 +84,66 @@ service LibraryService {
 
   rpc ListSources(ListSourcesRequest) returns (ListSourcesResponse);
 
-  // Starts a reconciliation of one source now instead of at the next
+  // Starts an import pass of one file source now instead of at the next
   // interval. Returns once it has been queued.
   rpc SyncSource(SyncSourceRequest) returns (SyncSourceResponse);
+
+  // Sets or clears an artwork's title. Only artworks stored in vigo have
+  // titles (failed_precondition otherwise). A title another artwork has, or
+  // another artwork's name, is already_exists.
+  rpc SetArtworkTitle(SetArtworkTitleRequest) returns (SetArtworkTitleResponse);
+
+  // Reports which of the given SHA-256 hashes vigo already stores, so the
+  // browser can skip duplicates before uploading.
+  rpc CheckImports(CheckImportsRequest) returns (CheckImportsResponse);
+
+  // Imports staged photos into the upload source with their titles and
+  // crops. Every title is checked first: if any is in use, or used twice in
+  // the request, nothing is imported and the call fails with already_exists,
+  // its details listing the clashing staging ids (ImportStagedConflict).
+  // Otherwise each photo is imported on its own and reported in results.
+  rpc ImportStaged(ImportStagedRequest) returns (ImportStagedResponse);
+
+  // Removes staged photos that will not be imported.
+  rpc DiscardStaged(DiscardStagedRequest) returns (DiscardStagedResponse);
+
+  // Marks artworks stored in vigo as wanted on the TV, or not. The next TV
+  // sync acts on it. Art Store and other TV uploads fail with
+  // failed_precondition in their result.
+  rpc SetWantOnTV(SetWantOnTVRequest) returns (SetWantOnTVResponse);
+
+  // Starts a TV sync now: deletions, then uploads of wanted artworks if they
+  // fit the TV storage limit. Returns once it has been queued, with the
+  // storage figures it plans with; over_limit means it will upload nothing.
+  rpc SyncTV(SyncTVRequest) returns (SyncTVResponse);
+
+  // The TV storage vigo's uploads use, the limit, and the artworks that
+  // count against it.
+  rpc GetTVStorage(GetTVStorageRequest) returns (GetTVStorageResponse);
+
+  rpc SetTVStorageLimit(SetTVStorageLimitRequest) returns (SetTVStorageLimitResponse);
 }
 
 enum SyncState {
   SYNC_STATE_UNSPECIFIED = 0;
-  // On the TV and matching its source.
+  // Wanted on the TV and on it.
   SYNC_STATE_IN_SYNC = 1;
+  // Wanted on the TV, not on it yet.
   SYNC_STATE_PENDING_UPLOAD = 2;
   SYNC_STATE_UPLOADING = 3;
-  // Removed from the source or deleted in vigo; the TV copy is still there.
+  // On the TV but no longer wanted there, or deleted in vigo.
   SYNC_STATE_PENDING_DELETE = 4;
   SYNC_STATE_DELETING = 5;
   SYNC_STATE_ERROR = 6;
-  // On the TV only, not managed by any source (Art Store, outside uploads).
+  // On the TV only (Art Store, other TV uploads); vigo stores no image.
   SYNC_STATE_TV_ONLY = 7;
+  // Stored in vigo, neither wanted on the TV nor on it.
+  SYNC_STATE_LIBRARY_ONLY = 8;
 }
 
 enum TagOrigin {
   TAG_ORIGIN_UNSPECIFIED = 0;
-  // Maintained by vigo, e.g. source/art-store, folder/2024, issue/aspect-ratio.
+  // Maintained by vigo, e.g. folder/2024, issue/aspect-ratio.
   TAG_ORIGIN_SYSTEM = 1;
   TAG_ORIGIN_USER = 2;
 }
@@ -110,6 +154,7 @@ message Tag {
   TagOrigin origin = 2;
 }
 
+// Where a file source's artwork was imported from.
 message SourceRef {
   string source_id = 1;
   // Path relative to the source root, "/"-separated.
@@ -123,12 +168,13 @@ message LibraryArtwork {
   // Empty when not on the TV.
   string tv_content_id = 2;
   ContentType content_type = 3;
-  // Upright pixel dimensions of the original.
+  // Upright pixel dimensions of the stored image; 0 for TV-only artworks.
   int32 width = 4;
   int32 height = 5;
+  // Size of the stored image.
   int64 size_bytes = 6;
-  // Empty for TV-only artworks. Identical content in several places has
-  // several refs.
+  // For file-source artworks, the files with its content the source has
+  // seen; empty otherwise.
   repeated SourceRef sources = 7;
   repeated Tag tags = 8;
   SyncState sync_state = 9;
@@ -137,22 +183,45 @@ message LibraryArtwork {
   google.protobuf.Timestamp updated_at = 11;
   // Position in vigo slideshow, 1 first; 0 is not in it.
   int32 vigo_slideshow_position = 12;
+  // The source it belongs to: "art-store", "tv" (other TV uploads),
+  // "upload", or a file source's id.
+  string source_id = 13;
+  // Generated, unique and never changing: UPLOAD-<hex> for artworks in vigo,
+  // the TV content id for TV-only ones.
+  string name = 14;
+  // Set by the user; empty when none.
+  string title = 15;
+  // The title, else the name: what to show people.
+  string display_name = 16;
+  // The user wants it on the TV. Only artworks stored in vigo.
+  bool want_on_tv = 17;
+  // The TV has it.
+  bool on_tv = 18;
+  // Size of the upload to the TV, for the TV storage limit: as uploaded when
+  // on the TV, else as it would be. 0 for TV-only artworks.
+  int64 tv_size_bytes = 19;
+  // Deleted in vigo; listed (include_deleting) until its TV copy is gone.
+  bool deleted = 20;
 }
 
 message ListArtworksRequest {
   // Artworks carrying all of these tags. A value ending in "/" matches any
   // tag with that prefix, e.g. "folder/".
   repeated string tags = 1;
-  // Case-insensitive substring match on file names, tags and the TV content id.
+  // Case-insensitive substring match on names, titles, tags and the TV
+  // content id.
   string query = 2;
-  // Include artworks in PENDING_DELETE and DELETING. Defaults to true in
-  // clients that show them greyed out.
+  // Include artworks being deleted: deleted in vigo but still on the TV,
+  // and TV-only uploads being deleted. Clients show them greyed out.
   bool include_deleting = 3;
   int32 page_size = 4;
   string page_token = 5;
   // Restricts results to artworks vigo manages or not; combined with tags and
-  // query. Unspecified means both.
+  // query. Unspecified means both. Prefer source_id.
   ArtworkOrigin origin = 6;
+  // Only artworks of this source; empty means every enabled source.
+  // Artworks of disabled sources are never listed.
+  string source_id = 7;
 }
 
 enum ArtworkOrigin {
@@ -185,6 +254,8 @@ message TagCount {
 message ListTagsRequest {
   // Only tags starting with this, e.g. "folder/".
   string prefix = 1;
+  // Count only artworks of this source; empty means every enabled source.
+  string source_id = 2;
 }
 
 message ListTagsResponse {
@@ -226,11 +297,13 @@ message CropArtworkResponse {
 }
 
 message Source {
+  // "art-store", "upload", "tv", or a file source's id.
   string id = 1;
-  // "file".
+  // "art-store", "upload", "tv" or "file".
   string kind = 2;
   // Shown to people; for file sources the root path. Never contains secrets.
   string display = 3;
+  // Unused: vigo writes to no source.
   bool writable = 4;
   bool editable = 5;
   int32 artwork_count = 6;
@@ -241,6 +314,7 @@ message Source {
   reserved "halted_reason";
 }
 
+// Lists the enabled sources; "tv" only when it has artworks.
 message ListSourcesRequest {}
 
 message ListSourcesResponse {
@@ -309,4 +383,120 @@ message RefreshThumbnailsRequest {
 
 message RefreshThumbnailsResponse {
   repeated ItemResult results = 1;
+}
+
+message SetArtworkTitleRequest {
+  string id = 1;
+  // Trimmed; empty clears the title.
+  string title = 2;
+}
+
+message SetArtworkTitleResponse {
+  LibraryArtwork artwork = 1;
+}
+
+message CheckImportsRequest {
+  // Hex SHA-256 of the bytes that would be uploaded.
+  repeated string sha256 = 1;
+}
+
+message CheckImportsResponse {
+  // The hashes vigo already stores, with the artwork holding each.
+  map<string, LibraryArtwork> existing = 1;
+}
+
+// A photo in the staging area, waiting for ImportStaged.
+message StagedPhoto {
+  // Empty when the photo was a duplicate and not staged.
+  string staging_id = 1;
+  string sha256 = 2;
+  // Upright pixel dimensions of the photo as received; crop rectangles are
+  // in these pixels.
+  int32 width = 3;
+  int32 height = 4;
+  int64 size_bytes = 5;
+  // Set when vigo already stores this content: the photo was not staged.
+  LibraryArtwork existing = 6;
+}
+
+message ImportStagedItem {
+  string staging_id = 1;
+  // Trimmed; empty for no title.
+  string title = 2;
+  // Optional, in upright pixels of the staged photo.
+  Rect crop = 3;
+}
+
+message ImportStagedRequest {
+  repeated ImportStagedItem items = 1;
+}
+
+message ImportStagedResult {
+  string staging_id = 1;
+  // Set on success.
+  LibraryArtwork artwork = 2;
+  // Empty on success, else a Connect error code name.
+  string error_code = 3;
+  string error_message = 4;
+}
+
+message ImportStagedResponse {
+  repeated ImportStagedResult results = 1;
+}
+
+// Error detail of ImportStaged's already_exists.
+message ImportStagedConflict {
+  // The staging ids whose titles are in use or repeated.
+  repeated string staging_ids = 1;
+}
+
+message DiscardStagedRequest {
+  repeated string staging_ids = 1;
+}
+
+message DiscardStagedResponse {}
+
+message SetWantOnTVRequest {
+  repeated string ids = 1;
+  bool want = 2;
+}
+
+message SetWantOnTVResponse {
+  repeated ItemResult results = 1;
+}
+
+message TVStorage {
+  // vigo's limit for its own uploads on the TV.
+  int64 limit_bytes = 1;
+  // Bytes of vigo's uploads on the TV now.
+  int64 used_bytes = 2;
+  // What the TV would hold after the next sync: wanted artworks on the TV or
+  // to be uploaded.
+  int64 planned_bytes = 3;
+  // planned_bytes is above limit_bytes: a sync uploads nothing.
+  bool over_limit = 4;
+}
+
+message SyncTVRequest {}
+
+message SyncTVResponse {
+  TVStorage storage = 1;
+}
+
+message GetTVStorageRequest {}
+
+message GetTVStorageResponse {
+  TVStorage storage = 1;
+  // Artworks stored in vigo that are on the TV or wanted there, largest
+  // first.
+  repeated LibraryArtwork artworks = 2;
+}
+
+message SetTVStorageLimitRequest {
+  // At least 100 MB.
+  int64 limit_bytes = 1;
+}
+
+message SetTVStorageLimitResponse {
+  TVStorage storage = 1;
 }

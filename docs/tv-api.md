@@ -541,6 +541,23 @@ Verified: the padded upload came back from the TV as `width: "3840", height: "21
 
 **Offer both fits** — pad (whole image, bars) and crop (fills the screen, loses edges) — per image, since which one is right is a taste decision. The `width`/`height` the TV reports back is a useful post-upload check that the orientation survived.
 
+### What an item carries — no names
+
+**The TV reports no title, artist or description for any artwork** (verified 2026-12-10, raw replies logged from vigo's TV connection). Every entry of `get_content_list` had exactly these nine fields, the same for `preinstall` and `server` items:
+
+```json
+{"content_id": "SAM-F0222", "category_id": "MY-C0008", "slideshow": "false",
+ "matte_id": "none", "portrait_matte_id": "flexible_polar",
+ "width": 3840, "height": 2160, "image_date": "", "content_type": "preinstall"}
+{"content_id": "SAM-S0119", "category_id": "MY-C0008", "slideshow": "false",
+ "matte_id": "", "portrait_matte_id": "", "width": 0, "height": 0,
+ "image_date": "", "content_type": "server"}
+```
+
+The reply around the list holds only `event`, `request_id` and `content_list` (a JSON string). It listed 80 entries, 79 unique `content_id`s; there were no uploads on the TV at the time, so `mobile` items were not observed in this run. `get_current_artwork` carries no name either: `content_id`, `matte_id`, `portrait_matte_id`, `category_id` and `content_type`, and for `SAM-F0222` it reported `category_id: "DEFAULT_CATEGORY"` and `content_type: "artstore"`, not the `MY-C0008` and `preinstall` that `get_content_list` gives for the same item.
+
+Names for artworks are therefore vigo's own; the TV only ever identifies an item by `content_id`.
+
 ### How content is stored
 
 - **User uploads get `content_id` `MY_F0001`, `MY_F0002`, …** and `content_type: "mobile"` (Samsung's own art is `preinstall` or `server`).

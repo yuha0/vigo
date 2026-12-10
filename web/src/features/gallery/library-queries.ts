@@ -1,33 +1,36 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ArtworkOrigin, LibraryService, type Rect } from "@/gen/vigo/core/v1/library_pb";
+import { LibraryService, type ImportStagedItem, type Rect } from "@/gen/vigo/core/v1/library_pb";
 import { useClient } from "@/lib/backend";
 import { qk } from "@/lib/queries";
 
 export const PAGE_SIZE = 60;
 
-export type ArtworkFilter = { tags: string[]; query: string; origin: ArtworkOrigin };
+/** One source at a time; an empty sourceId waits for the sources to load. */
+export type ArtworkFilter = { tags: string[]; query: string; sourceId: string };
 
 export function useArtworks(filter: ArtworkFilter) {
   const client = useClient(LibraryService);
   const tags = [...filter.tags].sort();
   const query = filter.query.trim();
-  const origin = filter.origin;
+  const sourceId = filter.sourceId;
   return useInfiniteQuery({
-    queryKey: [...qk.libraryArtworks, tags, query, origin],
+    queryKey: [...qk.libraryArtworks, tags, query, sourceId],
     queryFn: ({ pageParam, signal }) =>
-      client.listArtworks({ tags, query, origin, includeDeleting: true, pageSize: PAGE_SIZE, pageToken: pageParam }, { signal }),
+      client.listArtworks({ tags, query, sourceId, includeDeleting: true, pageSize: PAGE_SIZE, pageToken: pageParam }, { signal }),
+    enabled: !!sourceId,
     initialPageParam: "",
     getNextPageParam: (last) => last.nextPageToken || undefined,
     placeholderData: keepPreviousData,
   });
 }
 
-export function useTags() {
+export function useTags(sourceId: string) {
   const client = useClient(LibraryService);
   return useQuery({
-    queryKey: qk.libraryTags,
-    queryFn: async ({ signal }) => (await client.listTags({}, { signal })).tags,
+    queryKey: [...qk.libraryTags, sourceId],
+    queryFn: async ({ signal }) => (await client.listTags({ sourceId }, { signal })).tags,
+    enabled: !!sourceId,
   });
 }
 
@@ -66,22 +69,57 @@ export function useCropArtwork() {
   return useLibraryMutation((v: { id: string; rect: Rect }) => client.cropArtwork({ id: v.id, rect: v.rect }), "Crop the artwork");
 }
 
+export function useSetTitle() {
+  const client = useClient(LibraryService);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; title: string }) => (await client.setArtworkTitle(v)).artwork,
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.library }),
+    // The title field explains a clash itself.
+    meta: { silent: true },
+  });
+}
+
+/** Marks artworks to be on the TV or not; the next sync does it. */
+export function useSetWantOnTV() {
+  const client = useClient(LibraryService);
+  return useLibraryMutation(async (v: { ids: string[]; want: boolean }) => (await client.setWantOnTV(v)).results, "Change what's on the TV");
+}
+
+/** Starts a TV sync; the storage figures say whether it will upload. */
+export function useSyncTV() {
+  const client = useClient(LibraryService);
+  return useLibraryMutation(async () => (await client.syncTV({})).storage, "Sync with the TV");
+}
+
+export function useTVStorage(enabled = true) {
+  const client = useClient(LibraryService);
+  return useQuery({
+    queryKey: [...qk.library, "tv-storage"],
+    queryFn: ({ signal }) => client.getTVStorage({}, { signal }),
+    enabled,
+  });
+}
+
+export function useSetTVStorageLimit() {
+  const client = useClient(LibraryService);
+  return useLibraryMutation(async (limitBytes: bigint) => (await client.setTVStorageLimit({ limitBytes })).storage, "Change the TV storage limit");
+}
+
+/** Imports staged photos; a title clash fails the whole request (see the dialog). */
+export function useImportStaged() {
+  const client = useClient(LibraryService);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (items: Pick<ImportStagedItem, "stagingId" | "title" | "crop">[]) => (await client.importStaged({ items })).results,
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.library }),
+    meta: { silent: true },
+  });
+}
+
 export function useSyncSource() {
   const client = useClient(LibraryService);
   return useLibraryMutation((sourceId: string) => client.syncSource({ sourceId }), "Sync the source");
-}
-
-/** Library-wide counts for the Art Store / Local tabs, exact from the server's origin filter. */
-export function useScopeCounts() {
-  const client = useClient(LibraryService);
-  return useQuery({
-    queryKey: [...qk.library, "scope-counts"],
-    queryFn: async ({ signal }) => {
-      const total = (origin: ArtworkOrigin) => client.listArtworks({ origin, includeDeleting: true, pageSize: 1 }, { signal }).then((r) => r.total);
-      const [store, local] = await Promise.all([total(ArtworkOrigin.TV_ONLY), total(ArtworkOrigin.SOURCES)]);
-      return { store, local };
-    },
-  });
 }
 
 export function useDeleteArtworks() {

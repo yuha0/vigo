@@ -146,3 +146,40 @@ func Crop(data []byte, r image.Rectangle) ([]byte, error) {
 	}
 	return jpegBytes(cropped, Quality)
 }
+
+// Normalized is an image as vigo stores it on import.
+type Normalized struct {
+	Data []byte
+	// "jpeg" or "png".
+	Format        string
+	Width, Height int
+}
+
+// Normalize prepares an image for storage (docs/design.md "Import"): it
+// applies the EXIF orientation, scales down (never up) to fit maxW x maxH,
+// and re-encodes in the image's own format, JPEG quality 92 or PNG, which
+// drops all metadata.
+func Normalize(data []byte, maxW, maxH int) (Normalized, error) {
+	_, _, format, err := Probe(data)
+	if err != nil {
+		return Normalized{}, err
+	}
+	img, err := decodeUpright(data)
+	if err != nil {
+		return Normalized{}, err
+	}
+	if b := img.Bounds(); b.Dx() > maxW || b.Dy() > maxH {
+		img = imaging.Fit(img, maxW, maxH, imaging.Lanczos)
+	}
+	out := Normalized{Format: format, Width: img.Bounds().Dx(), Height: img.Bounds().Dy()}
+	if format == "png" {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return Normalized{}, fmt.Errorf("imageprep: encode: %w", err)
+		}
+		out.Data = buf.Bytes()
+		return out, nil
+	}
+	out.Data, err = jpegBytes(img, Quality)
+	return out, err
+}

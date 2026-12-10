@@ -1,13 +1,16 @@
-# The art library. ReadWriteMany, because every vigo-core replica mounts it read-write (any of
-# them can become leader; only the leader writes). No storageClassName: the cluster default is
-# used, so set one that provides ReadWriteMany (NFS, CephFS, SMB, ...).
+# A folder of photos for the file source "art". Optional: vigo stores the images it imports in
+# its database, so the folder is only read, to import new photos. ReadWriteMany (or
+# ReadOnlyMany), because every vigo-core replica mounts it (any of them can become leader, and
+# only the leader imports). No storageClassName: the cluster default is used, so set one that
+# provides it (NFS, CephFS, SMB, ...). Remove this claim, the volume and the --source flag in
+# deployment.yaml if you only upload from the browser.
 #
 # If the class is backed by a CIFS/SMB share, patch the PersistentVolume once the claim is bound:
 #
-#   1. Mount as vigo-core's user. A share typically mounts as uid 0 with mode 0755, which the
-#      non-root vigo-core (65532) cannot write:
+#   1. Mount readable by vigo-core's user. A share typically mounts as uid 0; the non-root
+#      vigo-core (65532) needs read access:
 #        kubectl patch pv <pv> --type merge -p \
-#          '{"spec":{"mountOptions":["uid=65532","gid=65532","file_mode=0640","dir_mode=0750"]}}'
+#          '{"spec":{"mountOptions":["uid=65532","gid=65532","file_mode=0440","dir_mode=0550"]}}'
 #      (or use a StorageClass that sets these mountOptions).
 #   2. Keep the data if the claim is ever deleted:
 #        kubectl patch pv <pv> --type merge -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
@@ -23,3 +26,19 @@ spec:
   resources:
     requests:
       storage: 50Gi
+---
+# Browser uploads wait here between upload and Save (docs/design.md "The staging area"). vigo
+# empties it whenever a replica becomes leader and drops files older than 7 days, so nothing in
+# it needs keeping. Staging requests are served by the leader (standbys forward them), but every
+# replica mounts the claim because any of them can become leader: hence ReadWriteMany. The
+# cluster default class is used; set storageClassName as for the claim above.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: staging
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi

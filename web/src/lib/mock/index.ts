@@ -28,7 +28,7 @@ export type MockBackendOptions = Partial<MockTvOptions> & {
   homeMode?: HomeMode;
   /** "setup": no password yet; "login": password set, signed out; "ok": signed in (default). */
   auth?: AuthMode;
-  /** Which library sources exist: two writable ones, one, or only read-only ones. */
+  /** Which library sources exist: two folders and the Art Store, one folder, or the Art Store disabled. */
   sources?: MockSources;
 };
 
@@ -47,7 +47,7 @@ const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, m
 type Decoded = { width: number; height: number; thumbnail: string | null };
 
 /** Reads an uploaded file's upright size and renders a padded 16:9 thumbnail, as vigo-core would. */
-async function decode(file: File): Promise<Decoded> {
+async function decode(file: Blob): Promise<Decoded> {
   try {
     const bmp = await decodeOriented(file);
     const { width, height } = bmp;
@@ -90,7 +90,6 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
     sources: options.sources ?? "default",
     transitionMs: options.transitionMs ?? 0,
   });
-  const uploaded = new Map<string, { thumbnail: string; image: string }>();
 
   const auth = new MockAuth(options.auth ?? "ok");
   const calls: string[] = [];
@@ -204,7 +203,7 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       },
       async listTags(req) {
         await wait();
-        return { tags: library.listTags(req.prefix) };
+        return { tags: library.listTags(req.prefix, req.sourceId) };
       },
       async updateTags(req) {
         await wait();
@@ -241,6 +240,39 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       async cropArtwork(req) {
         await wait();
         return { artwork: library.cropArtwork(req.id, req.rect) };
+      },
+      async setArtworkTitle(req) {
+        await wait();
+        return { artwork: library.setTitle(req.id, req.title) };
+      },
+      async checkImports(req) {
+        await wait();
+        return { existing: library.checkImports(req.sha256) };
+      },
+      async importStaged(req) {
+        await wait();
+        return { results: library.importStaged(req.items) };
+      },
+      async discardStaged(req) {
+        await wait();
+        library.discardStaged(req.stagingIds);
+        return {};
+      },
+      async setWantOnTV(req) {
+        await wait();
+        return { results: library.setWantOnTV(req.ids, req.want) };
+      },
+      async syncTV() {
+        await wait();
+        return { storage: library.syncTV() };
+      },
+      async getTVStorage() {
+        await wait();
+        return library.tvStorage();
+      },
+      async setTVStorageLimit(req) {
+        await wait();
+        return { storage: library.setTVStorageLimit(req.limitBytes) };
       },
       async listSources() {
         await wait();
@@ -312,9 +344,10 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
     });
   }, { transport: { interceptors: [record, sessionInterceptor] } });
 
-  // Source artworks get art seeded by their own id, TV-only ones by content id, so the
+  // vigo's artworks get art seeded by their own id, TV-only ones by content id, so the
   // Home preview of a TV content id matches its gallery tile.
-  const seed = (a: LibraryArtwork) => (a.sources.length ? a.id : a.tvContentId);
+  const seed = (a: LibraryArtwork) => (a.id.startsWith("sha256:") ? a.id : a.tvContentId);
+  const uploaded = library.images;
   const aspect = (a: LibraryArtwork) => (a.width > 0 && a.height > 0 ? a.width / a.height : 16 / 9);
   const byId = (id: string) => library.artworks.find((a) => a.id === id);
 
@@ -333,12 +366,16 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       const a = byId(id);
       return uploaded.get(id)?.image ?? (a ? generatedArtUrl(seed(a), aspect(a)) : generatedArtUrl(id));
     },
-    async upload(sourceId, file, { path, onProgress, signal } = {}) {
+    stagedImageUrl(id) {
+      return library.staged.get(id)?.image ?? generatedArtUrl(id);
+    },
+    async stage(file, sha256, { onProgress, signal } = {}) {
       if (!auth.session) {
         notifySessionLost();
         throw new ConnectError("sign in first", Code.Unauthenticated);
       }
       await wait();
+      if (!/^image\/(jpeg|png)$/.test(file.type)) throw new ConnectError("only JPEG and PNG photos can be added", Code.InvalidArgument);
       const steps = 10;
       for (let i = 1; i <= steps; i++) {
         if (signal?.aborted) throw signal.reason;
@@ -347,9 +384,8 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       }
       await wait();
       const d = await decode(file);
-      const created = library.addFile(sourceId, file, path ?? "", d.width, d.height);
-      if (d.thumbnail) uploaded.set(created.id, { thumbnail: d.thumbnail, image: URL.createObjectURL(file) });
-      return created;
+      const image = URL.createObjectURL(file);
+      return library.stage(sha256, file.size, d.width, d.height, { image, thumbnail: d.thumbnail ?? image });
     },
   };
 

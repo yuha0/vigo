@@ -1,6 +1,6 @@
 // End-to-end check of the Gallery against a running vigo-core, through the Vite dev proxy.
 // Usage: E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD=… node e2e/gallery.e2e.mjs
-// It changes the library: it uploads, crops and deletes one generated image under "e2e/".
+// It changes the library: it uploads one generated image, sends it to the TV, crops it and deletes it.
 import { mkdirSync } from "node:fs";
 
 import { chromium } from "playwright";
@@ -45,9 +45,11 @@ if (await setup.count()) {
   await signIn.click();
 }
 
+// A fresh browser opens on the first source, Uploads.
+const sourceId = "upload";
 await check("lists artworks", async () => {
   await page.getByRole("list", { name: "Artworks" }).waitFor();
-  const api = await rpc("ListArtworks", { includeDeleting: true, pageSize: 60 });
+  const api = await rpc("ListArtworks", { sourceId, includeDeleting: true, pageSize: 60 });
   const n = await tiles().count();
   if (n !== api.artworks.length) throw new Error(`${n} tiles, API returned ${api.artworks.length}`);
   return `${n} tiles of ${api.total}`;
@@ -65,13 +67,13 @@ await check("thumbnails load", async () => {
 await page.screenshot({ path: `${shots}gallery-desktop.png`, fullPage: false });
 
 await check("tag filter maps to the API", async () => {
-  const tags = (await rpc("ListTags")).tags;
+  const tags = (await rpc("ListTags", { sourceId })).tags;
   const issue = tags.find((t) => t.tag.name === "issue/low-resolution");
   if (!issue) return "no low-resolution artworks to filter";
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("dialog", { name: "Filter" }).getByTitle("issue/low-resolution").click();
   await page.getByRole("button", { name: "Show results" }).click();
-  const api = await rpc("ListArtworks", { includeDeleting: true, tags: ["issue/low-resolution"] });
+  const api = await rpc("ListArtworks", { sourceId, includeDeleting: true, tags: ["issue/low-resolution"] });
   await page.waitForFunction((n) => document.querySelectorAll('ul[aria-label="Artworks"] > li[data-artwork-id]').length === n, api.artworks.length, { timeout: 5000 });
   await page.getByRole("button", { name: /^Clear$/ }).click();
   return `${api.artworks.length} match`;
@@ -79,14 +81,29 @@ await check("tag filter maps to the API", async () => {
 
 await check("search maps to the API", async () => {
   await page.getByRole("searchbox", { name: "Search" }).fill("harbour");
-  const api = await rpc("ListArtworks", { includeDeleting: true, query: "harbour" });
+  const api = await rpc("ListArtworks", { sourceId, includeDeleting: true, query: "harbour" });
   await page.waitForFunction((n) => document.querySelectorAll('ul[aria-label="Artworks"] > li[data-artwork-id]').length === n, api.artworks.length, { timeout: 5000 });
   await page.getByRole("searchbox", { name: "Search" }).fill("");
   return `${api.artworks.length} match`;
 });
 
-const name = `e2e-${Date.now()}.png`;
-await check("upload into a folder", async () => {
+const file = `e2e-${Date.now()}.png`;
+// The title screen prefills the file name without its extension.
+const name = file.replace(/\.png$/, "");
+const tile = (n) => page.locator(`li:has(button[aria-label^="${n}"])`);
+const watchStates = async (n, until) => {
+  const states = [];
+  for (let i = 0; i < 30; i++) {
+    const li = tile(n);
+    const s = (await li.count()) ? await li.getAttribute("data-sync-state") : "gone";
+    if (states.at(-1) !== s) states.push(s);
+    if (until.includes(s)) break;
+    await page.waitForTimeout(500);
+  }
+  return states.join(" → ");
+};
+
+await check("upload, title and save", async () => {
   const dataUrl = await page.evaluate(() => {
     const c = document.createElement("canvas");
     c.width = 1600;
@@ -104,25 +121,29 @@ await check("upload into a folder", async () => {
   });
   await page.getByRole("button", { name: "Upload" }).click();
   const dialog = page.getByRole("dialog", { name: "Add photos" });
-  await dialog.getByRole("combobox", { name: "Folder (optional)" }).fill("e2e");
-  await dialog.getByLabel("Photos to upload").setInputFiles({ name, mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1], "base64") });
+  await dialog.getByLabel("Photos to upload").setInputFiles({ name: file, mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1], "base64") });
+  await dialog.locator('li[data-status="staged"]').waitFor({ timeout: 15000 });
+  const title = await dialog.getByRole("textbox", { name: `Title for ${file}` }).inputValue();
+  if (title !== name) throw new Error(`title prefilled as ${title}`);
   await page.screenshot({ path: `${shots}upload-dialog.png` });
-  await dialog.getByRole("button", { name: "Upload", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await dialog.waitFor({ state: "detached", timeout: 15000 });
-  await page.getByRole("searchbox", { name: "Search" }).fill("e2e-");
-  await page.getByRole("button", { name: new RegExp(`^${name.replace(/\./g, "\\.")}`) }).waitFor({ timeout: 10000 });
-  const states = [];
-  for (let i = 0; i < 20; i++) {
-    const s = await page.locator(`li:has(button[aria-label^="${name}"])`).getAttribute("data-sync-state");
-    if (states.at(-1) !== s) states.push(s);
-    if (s === "IN_SYNC" || s === "ERROR") break;
-    await page.waitForTimeout(500);
-  }
-  return `states seen: ${states.join(" → ")}`;
+  await page.getByRole("searchbox", { name: "Search" }).fill(name);
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).first().waitFor({ timeout: 10000 });
+  return `state ${await tile(name).getAttribute("data-sync-state")}`;
 });
 await page.screenshot({ path: `${shots}after-upload.png` });
 
-let croppedName = name.replace(/\.png$/, ".jpg");
+await check("keep on the TV and sync", async () => {
+  await page.getByRole("button", { name: `Details for ${name}` }).click();
+  const sheet = page.getByRole("dialog", { name });
+  await sheet.getByRole("switch", { name: "Keep on the TV" }).click();
+  await sheet.getByText("Goes to the TV on the next sync.").waitFor({ timeout: 5000 });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Sync", exact: true }).click();
+  return `states seen: ${await watchStates(name, ["IN_SYNC", "ERROR"])}`;
+});
+
 await check("crop to 16:9", async () => {
   await page.getByRole("button", { name: `Details for ${name}` }).click();
   const sheet = page.getByRole("dialog", { name });
@@ -132,32 +153,24 @@ await check("crop to 16:9", async () => {
   await editor.getByTestId("crop-area").locator("img").evaluate((img) => img.decode());
   await page.screenshot({ path: `${shots}crop-editor.png` });
   const size = await editor.getByTestId("crop-size").textContent();
-  await editor.getByRole("button", { name: "Overwrite original" }).click();
+  await editor.getByRole("button", { name: "Save crop" }).click();
   await editor.waitFor({ state: "detached", timeout: 10000 });
-  const after = await rpc("ListArtworks", { includeDeleting: true, query: name.replace(/\.png$/, "") });
-  const a = after.artworks[0];
-  if (!a) throw new Error("artwork gone after crop");
-  croppedName = a.sources[0].path.split("/").pop();
+  const after = await rpc("ListArtworks", { sourceId, query: name });
+  const a = after.artworks.find((x) => x.title === name);
+  if (!a) throw new Error("the crop didn't keep the title");
   if (Math.abs(a.width / a.height - 16 / 9) > 0.001) throw new Error(`now ${a.width}×${a.height}`);
-  return `${size} → ${a.width}×${a.height}, ${a.sources[0].path}`;
+  await page.getByRole("button", { name: "Sync", exact: true }).click();
+  return `${size} → ${a.width}×${a.height}; ${await watchStates(name, ["IN_SYNC", "ERROR"])}`;
 });
 
 await check("delete with confirmation", async () => {
-  await page.getByRole("searchbox", { name: "Search" }).fill(croppedName.replace(/\.\w+$/, ""));
-  await page.getByRole("button", { name: `Details for ${croppedName}` }).click();
-  await page.getByRole("dialog", { name: croppedName }).getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: `Details for ${name}` }).click();
+  await page.getByRole("dialog", { name }).getByRole("button", { name: "Delete" }).click();
   const confirm = page.getByRole("alertdialog");
   const text = await confirm.textContent();
   await confirm.getByRole("button", { name: /^Delete/ }).click();
-  const states = [];
-  for (let i = 0; i < 20; i++) {
-    const li = page.locator(`li:has(button[aria-label^="${croppedName}"])`);
-    const s = (await li.count()) ? await li.getAttribute("data-sync-state") : "gone";
-    if (states.at(-1) !== s) states.push(s);
-    if (s === "gone") break;
-    await page.waitForTimeout(500);
-  }
-  return `"${text.slice(0, 90)}…" states: ${states.join(" → ")}`;
+  await page.getByRole("button", { name: "Sync", exact: true }).click();
+  return `"${text.slice(0, 90)}…" states: ${await watchStates(name, ["gone"])}`;
 });
 
 await check("phone layout", async () => {

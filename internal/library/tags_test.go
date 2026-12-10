@@ -2,6 +2,7 @@ package library
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -12,19 +13,19 @@ func TestSystemTags(t *testing.T) {
 		want []string
 	}{
 		{"art store", facts{tvOnly: true, contentType: "server", onTV: true, categories: []string{"MY-C0004"}},
-			[]string{"source/art-store", "status/on-tv", "tv-category/MY-C0004"}},
+			[]string{"status/on-tv", "tv-category/MY-C0004"}},
 		{"outside upload", facts{tvOnly: true, contentType: "mobile", onTV: true},
-			[]string{"source/upload", "status/on-tv"}},
-		{"synced 4K file", facts{refs: []ref{{"nas", "2024/snow.jpg"}}, onTV: true, width: 3840, height: 2160},
-			[]string{"folder/2024", "source/nas", "status/on-tv"}},
-		{"pending low-res portrait at the root", facts{refs: []ref{{"nas", "p.jpg"}}, width: 1080, height: 1920},
-			[]string{"issue/aspect-ratio", "issue/low-resolution", "source/nas"}},
-		{"within 1% of 16:9", facts{refs: []ref{{"nas", "a.jpg"}}, width: 3860, height: 2160},
-			[]string{"source/nas"}},
-		{"4:3", facts{refs: []ref{{"nas", "a.jpg"}}, width: 4032, height: 3024},
-			[]string{"issue/aspect-ratio", "source/nas"}},
-		{"two sources", facts{refs: []ref{{"a", "x/1.jpg"}, {"b", "y/1.jpg"}}, width: 3840, height: 2160},
-			[]string{"folder/x", "folder/y", "source/a", "source/b"}},
+			[]string{"status/on-tv"}},
+		{"synced 4K file", facts{paths: []string{"2024/snow.jpg"}, onTV: true, width: 3840, height: 2160},
+			[]string{"folder/2024", "status/on-tv"}},
+		{"low-res portrait upload", facts{width: 1080, height: 1920},
+			[]string{"issue/aspect-ratio", "issue/low-resolution"}},
+		{"within 1% of 16:9", facts{paths: []string{"a.jpg"}, width: 3860, height: 2160},
+			nil},
+		{"4:3", facts{width: 4032, height: 3024},
+			[]string{"issue/aspect-ratio"}},
+		{"seen in two folders", facts{paths: []string{"x/1.jpg", "y/1.jpg"}, width: 3840, height: 2160},
+			[]string{"folder/x", "folder/y"}},
 	}
 	for _, tt := range tests {
 		if got := systemTags(tt.f); !slices.Equal(got, tt.want) {
@@ -33,21 +34,15 @@ func TestSystemTags(t *testing.T) {
 	}
 }
 
-func TestFileName(t *testing.T) {
-	tests := []struct{ name, format, want string }{
-		{"IMG_0001.JPG", "jpeg", "IMG_0001.JPG"},
-		{"photo.jpeg", "jpeg", "photo.jpeg"},
-		{"converted.heic", "jpeg", "converted.jpg"},
-		{"a/b/../c.png", "png", "c.png"},
-		{`C:\Users\me\pic.png`, "png", "pic.png"},
-		{".bashrc", "jpeg", "bashrc.jpg"},
-		{"...", "jpeg", "upload.jpg"},
-		{"", "png", "upload.png"},
-		{"screenshot.png", "jpeg", "screenshot.jpg"},
+func TestCheckTitle(t *testing.T) {
+	for in, want := range map[string]string{"  Lake  ": "Lake", "": "", "家族の写真": "家族の写真"} {
+		if got, err := checkTitle(in); err != nil || got != want {
+			t.Errorf("checkTitle(%q) = %q, %v", in, got, err)
+		}
 	}
-	for _, tt := range tests {
-		if got := fileName(tt.name, tt.format); got != tt.want {
-			t.Errorf("fileName(%q, %s) = %q, want %q", tt.name, tt.format, got, tt.want)
+	for _, bad := range []string{"tab\tbed", strings.Repeat("a", 121)} {
+		if _, err := checkTitle(bad); err == nil {
+			t.Errorf("%q accepted", bad)
 		}
 	}
 }

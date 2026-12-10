@@ -46,7 +46,7 @@ type Options struct {
 	Web fs.FS
 	// Ready reports readiness; nil means always ready.
 	Ready func() bool
-	// MaxUploadBytes bounds a POST /sources/{id}/files body.
+	// MaxUploadBytes bounds a POST /library/staging body.
 	MaxUploadBytes int64
 	// Library serves LibraryService; nil answers unavailable.
 	Library *library.Library
@@ -113,13 +113,14 @@ func New(opts Options) (*Server, error) {
 	api.HandleFunc("GET /art/{content_id}/thumbnail", thumbnailHandler(opts.TV, opts.Library))
 	api.HandleFunc("GET /library/{artwork_id}/thumbnail", imageHandler(opts.Library, (*library.Library).Thumbnail))
 	api.HandleFunc("GET /library/{artwork_id}/image", imageHandler(opts.Library, (*library.Library).Preview))
-	api.HandleFunc("POST /sources/{source_id}/files", sourceFileHandler(opts.Library, opts.MaxUploadBytes, opts.Log))
+	api.HandleFunc("POST /library/staging", stagingHandler(opts.Library, opts.MaxUploadBytes, opts.Log))
+	api.HandleFunc("GET /library/staging/{staging_id}/image", stagedImageHandler(opts.Library))
 	s.api = storedThumbnails(opts.Library, s.toLeader(api))
 	return s, nil
 }
 
 func isAPI(path string) bool {
-	for _, p := range []string{"/vigo.core.v1.", "/art/", "/library/", "/sources/"} {
+	for _, p := range []string{"/vigo.core.v1.", "/art/", "/library/"} {
 		if strings.HasPrefix(path, p) {
 			return true
 		}

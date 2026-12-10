@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	corev1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
@@ -61,7 +62,7 @@ func (h *libraryHandlers) ListTags(ctx context.Context, req *corev1.ListTagsRequ
 	if err != nil {
 		return nil, err
 	}
-	tags, err := lib.ListTags(ctx, req.Prefix)
+	tags, err := lib.ListTags(ctx, req.Prefix, req.SourceId)
 	if err != nil {
 		return nil, toConnect(err)
 	}
@@ -200,11 +201,10 @@ func thumbnailID(lib *library.Library, r *http.Request) (string, bool) {
 	return "", false
 }
 
-// sourceFileHandler stores a browser upload: multipart "file" and an
-// optional "path", a directory relative to the source root. The file is
-// buffered in memory, bounded by maxBytes, because fields may arrive after
-// it and the runtime filesystem is read-only.
-func sourceFileHandler(lib *library.Library, maxBytes int64, log *slog.Logger) http.HandlerFunc {
+// stagingHandler stages a browser upload: multipart "file" and "sha256",
+// the hex hash of the file. The file is buffered in memory, bounded by
+// maxBytes, because the hash may arrive after it.
+func stagingHandler(lib *library.Library, maxBytes int64, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if lib == nil {
 			writeErr(w, errNoLibrary)
@@ -218,9 +218,8 @@ func sourceFileHandler(lib *library.Library, maxBytes int64, log *slog.Logger) h
 		}
 		var (
 			file     []byte
-			name     string
 			haveFile bool
-			dir      string
+			sha      string
 		)
 		for {
 			part, err := mr.NextPart()
@@ -233,13 +232,12 @@ func sourceFileHandler(lib *library.Library, maxBytes int64, log *slog.Logger) h
 			}
 			switch part.FormName() {
 			case "file":
-				name = part.FileName()
 				file, err = io.ReadAll(part)
 				haveFile = true
-			case "path":
+			case "sha256":
 				var b []byte
-				b, err = io.ReadAll(io.LimitReader(part, 1024))
-				dir = strings.TrimSpace(string(b))
+				b, err = io.ReadAll(io.LimitReader(part, 128))
+				sha = strings.TrimSpace(string(b))
 			default:
 				_, err = io.Copy(io.Discard, part)
 			}
@@ -253,20 +251,43 @@ func sourceFileHandler(lib *library.Library, maxBytes int64, log *slog.Logger) h
 			writeError(w, connect.CodeInvalidArgument, "the file field is required")
 			return
 		}
-		art, err := lib.AddFile(r.Context(), r.PathValue("source_id"), dir, name, file)
+		if sha == "" {
+			writeError(w, connect.CodeInvalidArgument, "the sha256 field is required")
+			return
+		}
+		staged, err := lib.Stage(r.Context(), file, sha)
 		if err != nil {
-			log.Warn("store upload", "source", r.PathValue("source_id"), "err", err)
+			log.Warn("stage upload", "err", err)
 			writeErr(w, err)
 			return
 		}
-		b, err := protojson.Marshal(art)
+		b, err := protojson.Marshal(staged)
 		if err != nil {
 			writeErr(w, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
+		if staged.Existing == nil {
+			w.WriteHeader(http.StatusCreated)
+		}
 		w.Write(b)
+	}
+}
+
+// stagedImageHandler serves the preview of a staged photo.
+func stagedImageHandler(lib *library.Library) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if lib == nil {
+			writeErr(w, errNoLibrary)
+			return
+		}
+		data, etag, err := lib.StagedPreview(r.Context(), r.PathValue("staging_id"))
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, no-cache")
+		serveJPEG(w, r, data, etag)
 	}
 }
 
@@ -363,4 +384,117 @@ func (h *libraryHandlers) RefreshThumbnails(ctx context.Context, req *corev1.Ref
 		return nil, toConnect(err)
 	}
 	return &corev1.RefreshThumbnailsResponse{Results: itemResults(req.Ids, outcomes)}, nil
+}
+
+func (h *libraryHandlers) SetArtworkTitle(ctx context.Context, req *corev1.SetArtworkTitleRequest) (*corev1.SetArtworkTitleResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	a, err := lib.SetTitle(ctx, req.Id, req.Title)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.SetArtworkTitleResponse{Artwork: a}, nil
+}
+
+func (h *libraryHandlers) CheckImports(ctx context.Context, req *corev1.CheckImportsRequest) (*corev1.CheckImportsResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	existing, err := lib.CheckImports(ctx, req.Sha256)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.CheckImportsResponse{Existing: existing}, nil
+}
+
+func (h *libraryHandlers) ImportStaged(ctx context.Context, req *corev1.ImportStagedRequest) (*corev1.ImportStagedResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	results, err := lib.ImportStaged(ctx, req.Items)
+	var conflict *library.StagedConflictError
+	if errors.As(err, &conflict) {
+		ce := connect.NewError(connect.CodeAlreadyExists, sentence(conflict.Error()))
+		if d, derr := connectproto.NewErrorDetail(&corev1.ImportStagedConflict{StagingIds: conflict.StagingIDs}); derr == nil {
+			ce = ce.WithDetail(d)
+		}
+		return nil, ce
+	}
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	resp := &corev1.ImportStagedResponse{}
+	for i, r := range results {
+		out := &corev1.ImportStagedResult{StagingId: req.Items[i].StagingId, Artwork: r.Artwork}
+		if r.Err != nil {
+			code := codeOf(r.Err)
+			out.ErrorCode = code.String()
+			out.ErrorMessage = userMessage(r.Err, code)
+		}
+		resp.Results = append(resp.Results, out)
+	}
+	return resp, nil
+}
+
+func (h *libraryHandlers) DiscardStaged(_ context.Context, req *corev1.DiscardStagedRequest) (*corev1.DiscardStagedResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	if err := lib.DiscardStaged(req.StagingIds); err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.DiscardStagedResponse{}, nil
+}
+
+func (h *libraryHandlers) SetWantOnTV(ctx context.Context, req *corev1.SetWantOnTVRequest) (*corev1.SetWantOnTVResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	outcomes, err := lib.SetWantOnTV(ctx, req.Ids, req.Want)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.SetWantOnTVResponse{Results: itemResults(req.Ids, outcomes)}, nil
+}
+
+func (h *libraryHandlers) SyncTV(ctx context.Context, _ *corev1.SyncTVRequest) (*corev1.SyncTVResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	st, err := lib.SyncTV(ctx)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.SyncTVResponse{Storage: st}, nil
+}
+
+func (h *libraryHandlers) GetTVStorage(ctx context.Context, _ *corev1.GetTVStorageRequest) (*corev1.GetTVStorageResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	st, arts, err := lib.TVStorage(ctx)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.GetTVStorageResponse{Storage: st, Artworks: arts}, nil
+}
+
+func (h *libraryHandlers) SetTVStorageLimit(ctx context.Context, req *corev1.SetTVStorageLimitRequest) (*corev1.SetTVStorageLimitResponse, error) {
+	lib, err := h.get()
+	if err != nil {
+		return nil, err
+	}
+	st, err := lib.SetTVStorageLimit(ctx, req.LimitBytes)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return &corev1.SetTVStorageLimitResponse{Storage: st}, nil
 }

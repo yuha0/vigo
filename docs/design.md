@@ -66,10 +66,11 @@ Binary payloads don't suit RPC, so these are plain HTTP:
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/art/{content_id}/thumbnail` | `image/jpeg`, `ETag`: the stored thumbnail of the content's artwork (a vigo upload maps to its source artwork) |
+| `GET` | `/art/{content_id}/thumbnail` | `image/jpeg`, `ETag`: the stored thumbnail of the content's artwork (a vigo upload maps to the artwork it was uploaded from) |
 | `GET` | `/library/{artwork_id}/thumbnail` | `image/jpeg`, `ETag`: stored in PostgreSQL and served by any replica (see Thumbnails) |
-| `GET` | `/library/{artwork_id}/image` | `image/jpeg` crop-editor preview, long side at most 2048 |
-| `POST` | `/sources/{source_id}/files` | `multipart/form-data`: `file`, optional `path` (directory relative to the source root). Writes the file into the source and starts its upload to the TV. Responds `201` with `vigo.core.v1.LibraryArtwork` as protojson. Errors are `{"code": "...", "message": "..."}` using Connect error code names |
+| `GET` | `/library/{artwork_id}/image` | `image/jpeg` crop-editor preview of the stored image, long side at most 2048 |
+| `POST` | `/library/staging` | `multipart/form-data`: `file`, `sha256` (hex of `file`, checked). Stages a photo for the title screen; nothing is stored in the library yet (see Import). Responds `201` with `vigo.core.v1.StagedPhoto` as protojson, or `200` with a `StagedPhoto` naming the existing artwork if vigo already has the content. Errors are `{"code": "...", "message": "..."}` using Connect error code names |
+| `GET` | `/library/staging/{staging_id}/image` | `image/jpeg` preview of a staged photo, long side at most 2048, for the title screen and its crop editor |
 | `GET` | `/healthz` | process is alive |
 | `GET` | `/readyz` | ready to serve |
 | `GET` | `/metrics` | Prometheus |
@@ -145,12 +146,13 @@ Two slideshows, and at most one runs. Starting one stops the other; turning the 
 | Table | Contents |
 |---|---|
 | `tv_credentials` | TV token (encrypted), client name, `created_at`, `last_verified_at`, `invalidated_at` |
-| `config` | one JSON document (`settings`) of sections, each written on its own: `tv` (runtime overrides of TV host, port and client name), `vigo_slideshow` (running, interval, order, the last artwork shown and when). New settings need no schema change |
-| `uploads` | own upload tally, content id → bytes |
+| `config` | one JSON document (`settings`) of sections, each written on its own: `tv` (runtime overrides of TV host, port and client name), `vigo_slideshow` (running, interval, order, the last artwork shown and when), `tv_sync` (the TV storage limit). New settings need no schema change |
+| `uploads` | own upload tally, content id → bytes; counts against the TV storage limit |
 | `tv_items` | mirror of the TV library from `get_content_list` |
 | `thumbnails` | one gallery thumbnail per artwork, with status and retry state (see Thumbnails) |
-| `sources`, `source_items` | configured sources; files with path, hash, size, mtime, upright dimensions |
-| `artworks`, `artwork_tags` | the library (see Art library and sources) |
+| `sources`, `source_items` | configured file sources; files seen with path, hash, size, mtime (what import has already read) |
+| `artworks`, `artwork_tags` | the library: source, name, title, `want_on_tv`, TV copy, sync state (see Art library and sources) |
+| `artwork_images` | the image of every artwork in vigo, stored out of line and uncompressed |
 | `model_history` | REST model strings seen, for the model-change warning |
 | `leader` | the current vigo-core leader's identity and `:8443` address |
 | `integrations` | per kind: leader instance, registered endpoint, certificate identity, last seen |
@@ -179,16 +181,79 @@ The TV token and the HAP pairing state need a human to recover. Never delete eit
 
 ## Art library and sources
 
-vigo keeps its own index of artworks (`vigo.core.v1.LibraryService`): everything on the TV plus everything in configured **sources**, with tags and a sync state per artwork.
+vigo keeps its own library of artworks (`vigo.core.v1.LibraryService`). **vigo is the primary store; the TV is a small cache of it.** Every artwork vigo holds has its image bytes in PostgreSQL. Getting an artwork into vigo ("import") and getting it onto the TV ("TV sync") are separate steps: importing never touches the TV, and the TV only ever receives what the user asked for.
 
-### Identity
+### Sources
 
-| Artwork | Id |
-|---|---|
-| content from a source | `sha256:<hex of the file bytes>` |
-| on the TV only (Art Store, uploads made outside vigo) | `tv:<content_id>` |
+Every artwork comes from exactly one source: the one that first brought its content into vigo. A source shows up in the Gallery's source menu.
 
-Content addressing means renames and moves never re-upload, identical files are one artwork, and an edit (crop) is a new artwork that replaces the old one on the TV.
+| Source | Id | `--source` | Image bytes in vigo | Contents |
+|---|---|---|---|---|
+| Art Store | `art-store` | `art-store`, `art-store=true` or `art-store=false`; on when not given | no (the TV's thumbnail only) | Samsung content on the TV (`preinstall`, `server`) |
+| a file source | the URL's `id` | `file:///path?id=<id>`, optionally `=true` or `=false` after the URL; repeatable | yes | image files under a directory, imported |
+| Uploads | `upload` | none: always on | yes | photos added in the web UI |
+| Other TV uploads | `tv` | none: always on, listed only when it has artworks | no (the TV's thumbnail only) | uploads on the TV that vigo did not make |
+
+- **`--source <spec>[=true|false]`** is the one way to configure a source, for every kind now and later: the spec names the source (`art-store`, or a URL whose scheme names its kind), and a trailing `=true` or `=false` enables or disables it (enabled when omitted). Ids `true` and `false` are reserved so the suffix is never ambiguous. Naming one source twice is an error.
+- **A disabled source** is not imported or mirrored into the library, and it and its artworks are not listed. Its artworks already in vigo stay stored (deletion is only ever a user action) and appear again when it is enabled; TV sync goes on treating them by `want_on_tv`. Disabling the Art Store stops listing Art Store items and downloading their thumbnails; they stay on the TV and the TV can still select them. The mirror (`tv_items`) still records them, since the TV's content list is one listing.
+- **Uploads and file sources are vigo's own.** Their artworks are stored in vigo and can be titled, cropped, deleted and sent to the TV. Art Store and Other TV uploads exist only on the TV: they can be selected, and an Other TV upload can be deleted from the TV, but vigo has no image to send or edit, and they keep their content id as their name.
+
+### Identity and names
+
+| Artwork | Id | Generated name |
+|---|---|---|
+| imported into vigo (upload or file source) | `sha256:<hex of the bytes as received>` | `UPLOAD-<first 8 hex of the hash>` |
+| on the TV only (Art Store, Other TV uploads) | `tv:<content_id>` | the content id, e.g. `SAM-F0222` |
+
+- **The bytes as received decide identity.** The browser hashes what it is about to send, so it can find duplicates before uploading anything; a file source hashes the file. Identical content is one artwork, wherever and however often it arrives.
+- **The TV reports no names** (docs/tv-api.md §5 "What an item carries — no names"), and vigo never derives a name from a file name: they are unreliable and a path is untrusted input. Every artwork gets a generated name (`artworks.name`), and an artwork stored in vigo (Uploads, file sources) may have a **title** (`artworks.title`, nullable), which the user sets: new uploads start with the title the user entered on the title screen, file-source imports with none. An artwork is shown as its title, else its name.
+- **Names and titles are unique.** Names are unique by construction: content ids are, and if two different contents share the first 8 hex digits the later one's name takes 16 (`UPLOAD-<16 hex>`), so no artwork is ever renamed. Titles are unique among titles, compared case-insensitively (a unique index on `lower(title)`), and a title may not equal another artwork's name. A title in use is `already_exists`.
+- Titles are 1 to 120 characters with no control characters, trimmed; an empty title clears it. `SetArtworkTitle` sets it; Art Store and Other TV uploads cannot have one (`failed_precondition`).
+
+### Import
+
+**Browser uploads** (the upload source) go through a **staging area** first, so the user can check, title and crop photos before anything is stored:
+
+1. The user picks one or more photos. HEIC is converted to JPEG in the browser (see Browser uploads), and the browser computes the SHA-256 of each file it would send.
+2. `CheckImports` reports which hashes vigo already has, with the existing artwork. The browser also finds repeats within the batch. Duplicates are not sent.
+3. Every other photo is sent to the staging area: `POST /library/staging` (multipart `file`, `sha256`). vigo checks the hash and that the file is a JPEG or PNG, and stores it as received under `--staging-dir` with its hash and upright dimensions. A photo that turns out to be a duplicate after all is answered with the existing artwork and not staged.
+4. The title screen shows every photo with its staged preview (`GET /library/staging/{id}/image`) and a title field prefilled with its file name without the extension. Each staged photo can be cropped there, with the crop editor at 16:9. Duplicates, of the library or of an earlier photo in the batch, are greyed out, say what they duplicate, cannot be titled and will not be saved.
+5. **Save** checks titles unique within the batch in the browser, then sends `ImportStaged` with every staged photo's id, title and crop. vigo checks every title against the library before importing anything: a clash fails the whole request with `already_exists` and the clashing items marked, so the user edits them and saves again. Otherwise each photo is imported (cropped first, if a crop was given) and removed from staging; one failing does not stop the others, and the results report each. Closing the dialog without saving discards the staged photos (`DiscardStaged`).
+6. Importing stores the photo in vigo only. It reaches the TV once it is marked for the TV and a TV sync runs (see TV sync).
+
+**The staging area** is a directory (`--staging-dir`) that every vigo-core replica can reach, because the leader that receives a photo may not be the one that imports it: in Kubernetes a ReadWriteMany volume. Staging is only scratch space: the leader empties it when it starts leading, and its reconciliation deletes staged photos older than 7 days. The database never refers to it.
+
+**File sources** are imported by a loop on the leader, every `--source-sync-interval` (default 10 minutes) and on `SyncSource`:
+
+- The source is scanned. A file whose path, size and modification time are unchanged since the last scan is not read again (`source_items` keeps path, size, mtime and hash).
+- A file with new content is read and hashed. If vigo already has that hash, it is a duplicate and is skipped. Otherwise it is imported like an upload, with no title.
+- **A file is imported once.** Removing, renaming or changing a file never deletes or changes an artwork in vigo, and deleting an imported artwork in vigo does not bring it back while the file is unchanged: `source_items` remembers the path's hash. Only a file with content the source has not seen before is imported.
+- A source whose root is missing or unreadable is an error, never an empty source. A file being written (empty or undecodable) is skipped until a later scan.
+- File sources are read-only to vigo: it never writes, renames or deletes files.
+
+**What importing stores.** JPEG and PNG only. A crop chosen while staging is applied first. The image is decoded with its EXIF orientation applied, scaled down (never up) to fit 7680x4320 so a 16:9 crop still has 4K pixels, and re-encoded in its own format (JPEG quality 92, PNG), which drops all metadata such as GPS position. The result goes in `artwork_images` (out of line, uncompressed: JPEG and PNG do not compress). The id stays the hash of the bytes as received. The thumbnail is rendered at the same time, and the size of the TV upload is computed once (`artworks.tv_size_bytes`: the image as `internal/imageprep` would send it, padded to 3840x2160) for the storage limit. At most 256 MiB per file.
+
+### TV sync
+
+Each artwork vigo holds has two flags:
+
+- **`want_on_tv`**: what the user wants. Set and cleared in the Gallery, one artwork at a time or for a selection, and cleared in the TV storage screen. New imports start without it.
+- **on the TV**: what the TV has, `artworks.tv_content_id` set while the mirror lists that content. Never set by hand.
+
+A **TV sync** brings the TV in line with `want_on_tv`. The Gallery's Sync button runs one now (`SyncTV`); the leader also runs one every `--tv-sync-interval` (default 10 minutes). Both are the same operation, one at a time:
+
+1. **Mirror**: re-read the TV's content list, so the rest works from what the TV has now.
+2. **Delete first**: TV copies of vigo artworks no longer wanted, and Other TV uploads the user deleted, in one `delete_image_list` (one by one if the TV refuses the batch). This frees space before anything is added.
+3. **Check the limit**: the bytes vigo has uploaded that are still on the TV (`uploads`), plus `tv_size_bytes` of every wanted artwork not on the TV yet, against the TV storage limit (`tv_sync` config section, `limit_bytes`, default 5 GB, set on the TV page). Over the limit, **no upload happens**: `SyncTV` returns the numbers with `over_limit`, the Gallery opens the TV storage screen, and a background sync raises the `tv_storage` warning instead. Art Store items and Other TV uploads do not count: the TV does not report their size (docs/tv-api.md §5 "Storage limits").
+4. **Upload** the wanted artworks that are not on the TV, oldest first, one at a time, each padded to 3840x2160 (`internal/imageprep`). Each upload's bytes are recorded in `uploads`.
+
+An unavailable TV stops the sync and leaves the rest for the next one. A failure on one artwork is recorded on it (`sync_state` `ERROR`, with the reason) and retried by the next sync.
+
+**The TV storage screen** lists the vigo artworks on the TV or wanted on it, largest first, with the total against the limit. The user unmarks some and runs Sync again.
+
+**Deletion is only ever a user action in vigo.** A vigo artwork deleted on the TV (from the TV's menu) stays in vigo: it is no longer on the TV and its `want_on_tv` is cleared, so the next sync does not put it back. Deleting an artwork in vigo (`DeleteArtwork`, `DeleteArtworks`) removes it from vigo, and the next sync deletes its TV copy. Proof of a deletion on the TV is unchanged: an `image_deleted` event, or absence from two consecutive complete content listings; vigo's own deletions are recorded before they are sent so they are never mistaken for deletions on the TV.
+
+Sync states, derived from the two flags: `IN_SYNC` (wanted and on the TV), `PENDING_UPLOAD`, `UPLOADING`, `PENDING_DELETE` (on the TV, not wanted, or deleted in vigo), `DELETING`, `LIBRARY_ONLY` (neither), `ERROR` with the reason, and `TV_ONLY` (Art Store and Other TV uploads).
 
 ### Tags
 
@@ -196,10 +261,7 @@ Stored in `artwork_tags (artwork_id, tag, origin)`, primary key on the first two
 
 | Tag | Origin | Meaning |
 |---|---|---|
-| `source/art-store` | system | Samsung content (`server`, `preinstall`) |
-| `source/upload` | system | on the TV, uploaded outside vigo's sources |
-| `source/<source-id>` | system | from that vigo source |
-| `folder/<dir>` | system | directory within a filesystem source, relative to its root |
+| `folder/<dir>` | system | for file-source artworks: the directory of the file it was imported from, relative to the root |
 | `tv-category/<id>` | system | the TV's `category_id` (opaque; the TV reports no names). `MY-C0004` is Favourites, `MY-C0002` My Photos |
 | `slideshow/vigo` | system | in vigo slideshow (`artworks.vigo_slideshow_position` > 0) |
 | `status/on-tv` | system | currently on the TV |
@@ -207,61 +269,24 @@ Stored in `artwork_tags (artwork_id, tag, origin)`, primary key on the first two
 | `issue/aspect-ratio` | system | more than 1% from 16:9 |
 | anything without `/` | user | edited in the UI |
 
-### Sources
-
-A source is a store of image files outside the TV. Flag `--source <url>`, repeatable. The source id comes from the `id` query parameter, else a short hash of the URL; keep it stable, it is part of tags and of the cache layout.
-
-| Capability | Meaning | `file://` |
-|---|---|---|
-| scan | list files with size and modification time | walk the tree; skip hidden entries; JPEG and PNG |
-| read | open a file | yes |
-| write | accept browser uploads | yes |
-| edit | replace a file in place (crop) | yes, atomic rename |
-
-`--cache-dir/<source-id>/` holds crop-editor previews (long side 2048), generated on demand. Only the leader uses it, and it is emptied at startup. The database is the source of truth; the cache is disposable. Thumbnails are not cached here: they live in the database.
-
-### Sync
-
-Sources and the TV are kept in sync **both ways** for artworks that came from a source and that vigo uploaded ("linked"). TV-only artworks are never written to a source.
-
-| Change | Result |
-|---|---|
-| file added to a source | uploaded to the TV |
-| file changed (new content) | new artwork uploaded, old TV copy deleted |
-| file removed from a source, or deleted in vigo | TV copy deleted |
-| linked artwork deleted on the TV | file deleted from its source |
-| browser upload | file written to the chosen source, then uploaded right away |
-
-The reconciler runs on the leader per source every `--source-sync-interval` (default 10 minutes), on `SyncSource`, and after uploads and edits. The TV library is mirrored in `tv_items` from `get_content_list` periodically, on `image_added`/`image_deleted`, and on `Refresh`.
-
-Correctness rules, because sync deletes user files:
-
-- **"Deleted on the TV" needs proof:** an `image_deleted` event, or absence from two consecutive complete content listings. A failed or partial listing never counts.
-- **vigo's own deletions are recorded before they are sent,** so their disappearance from the TV is never read as a deletion on the TV.
-- **Sync only ever deletes uploads vigo made from the TV.** An explicit user deletion (`DeleteArtwork`, `DeleteArtworks`) of a TV-only upload is the one other way anything leaves the TV.
-- **No deletion threshold.** A user deleting every file is a valid choice, and an arbitrary percentage is not a correctness rule. Correctness comes from the rules above: deletions happen only on proof, never on a failed or partial observation.
-- A source whose root is missing or unreadable is an error, never an empty source.
-
-Sync states: `IN_SYNC`, `PENDING_UPLOAD`, `UPLOADING`, `PENDING_DELETE`, `DELETING` (both shown greyed out until the TV confirms), `ERROR` with the reason, and `TV_ONLY`.
-
-`DeleteArtworks` handles each id as `DeleteArtwork` would and reports every outcome separately; only an empty request or more than 500 ids fail as a whole. Files are removed at once, and TV-only uploads are recorded for deletion rather than sent one by one; the reconciler then deletes the whole batch's TV copies in one pass with one `delete_image_list`, trying items singly only if the TV refuses the batch. One `LibraryChanged` names every affected artwork.
+The source is `artworks.source_id`, not a tag: `ListArtworks` filters by `source_id`.
 
 ### Thumbnails
 
 Every artwork's gallery thumbnail is stored in PostgreSQL (`thumbnails`, keyed by artwork id, `data` stored uncompressed out of line since JPEGs do not compress), so any replica serves it with an `ETag` and nothing is lost on restart. A request for a thumbnail not stored yet is forwarded to the leader, which renders or downloads it on the spot and stores it.
 
-- **Source artworks** are rendered (480 px box, JPEG quality 80) when the reconciler indexes new content. Content addressing makes them immutable: never rendered again.
+- **Artworks in vigo** are rendered from `artwork_images` (480 px box, JPEG quality 80) when imported. Content addressing makes them immutable: never rendered again.
 - **TV-only artworks** are downloaded from the TV in the background by the leader, after each mirror pass and when items appear, one D2D transfer at a time and only while no interactive TV call is in flight, so a user's request waits at most for the one transfer already running.
 - **A stored thumbnail is never downloaded again automatically**: TV artwork does not change. `RefreshThumbnails` queues TV-only artworks for a new download ahead of background work and returns at once; a `LibraryChanged` follows when the new thumbnail is stored, and its new `ETag` busts client caches.
 - **Statuses:** `ok`; `missing`, when the TV has no thumbnail for the item (served as `404`, rechecked weekly); `error`, retried with exponential backoff from 1 minute to 6 hours, at most five failures per run. A row is deleted with its artwork.
 
 ### Editing
 
-`CropArtwork` takes a rectangle in upright original pixels, crops, re-encodes in the file's own format (JPEG quality 92, or PNG for a PNG, so the name always matches the content; EXIF orientation baked in, metadata stripped) and **overwrites the file in place** through the source's edit capability, as one atomic replace. Offered in the UI for `issue/aspect-ratio` artworks whose source is editable; the editor fixes the rectangle at 16:9.
+`CropArtwork` takes a rectangle in upright pixels of the stored image, crops and re-encodes it in its own format (JPEG quality 92, or PNG), and imports the result as a new artwork that **replaces** the original in one transaction: the new artwork stays in the original's source and takes its title, `want_on_tv`, user tags and vigo slideshow position, and the original is deleted (so the next sync replaces the TV copy). Offered for any artwork in vigo with the `issue/aspect-ratio` tag; the editor fixes the rectangle at 16:9.
 
 ### Browser uploads
 
-`<input type="file" accept="image/*">`, which on iOS opens the system photo picker. An installed iOS PWA can receive HEIC, which vigo-core cannot decode; the browser converts HEIC to JPEG with `createImageBitmap` and a canvas before uploading, capping the long side at 4096 pixels (iOS canvas limit; still above 3840).
+`<input type="file" accept="image/*" multiple>`, which on iOS opens the system photo picker. An installed iOS PWA can receive HEIC, which vigo-core cannot decode; the browser converts HEIC to JPEG with `createImageBitmap` and a canvas before hashing and uploading, capping the long side at 4096 pixels (iOS canvas limit; still above 3840).
 
 ## Observability
 
@@ -286,7 +311,7 @@ Required vigo-core metrics:
 | `vigo_tv_d2d_duration_seconds` | histogram | `direction` |
 | `vigo_leader` | gauge | |
 
-Also on vigo-core: `vigo_db_up`, `vigo_integration_leader` (gauge, label `kind`, 1 while a leader stream is held), `vigo_tls_cert_expiry_seconds` (gauge, label `listener`), `vigo_thumbnails` (gauge, labels `origin` `source`|`tv` and `status` `ok`|`missing`|`error`|`pending`) and `vigo_thumbnail_jobs_total` (counter, labels `origin` and `outcome`).
+Also on vigo-core: `vigo_db_up`, `vigo_integration_leader` (gauge, label `kind`, 1 while a leader stream is held), `vigo_tls_cert_expiry_seconds` (gauge, label `listener`), `vigo_thumbnails` (gauge, labels `origin` `source`|`tv` and `status` `ok`|`missing`|`error`|`pending`), `vigo_thumbnail_jobs_total` (counter, labels `origin` and `outcome`), `vigo_library_bytes` (gauge, the image bytes vigo stores) and `vigo_tv_storage_bytes` (gauge, label `kind`: `used`, `planned`, `limit`; see "TV sync").
 
 Required vigo-home metrics: `vigo_home_leader`, `vigo_home_paired` (gauge, label `group`), `vigo_home_core_connected`, `vigo_home_characteristic_writes_total` (labels `accessory`, `outcome`), `vigo_tls_cert_expiry_seconds`.
 
@@ -336,9 +361,9 @@ Only `KEY_UP`, `KEY_ENTER`, `KEY_HOME` and `KEY_VOLUP` have been observed reachi
 
 React 19 + Vite + TypeScript + Tailwind + shadcn/ui, TanStack Query over the generated Connect client, installable as a PWA.
 
-- **Home:** one layout in every TV state: the navigation rail and a TV card with a fixed-size preview (the selected artwork's thumbnail in Art Mode, labelled "Selected"; a placeholder otherwise), the state, the running slideshow from `Status.slideshow`, and the actions that help. Calls `TVService.Refresh` on load and whenever the page becomes visible.
-- **TV:** art-mode settings generated from `ListSettings` (range → slider, enum → segmented control or select, toggle → switch); art mode on/off; Show Art; the slideshow: Off, Native slideshow (source, interval, order) or vigo slideshow (interval, order, artwork count, next change); TV host/port/client name; pairing flow with "press Allow on the TV" guidance. Unconfirmed setter results are shown, not hidden.
-- **Gallery:** the library from `LibraryService`: grid with sync-state badges (deleting artworks greyed out until confirmed), tag filter (grouped by namespace) and search, select on the TV (the badge moves when the TV reports the new selection), issue badges, a crop editor for `issue/aspect-ratio` artworks in editable sources, user tag editing, vigo slideshow membership and Favourites (Art Store only), one at a time or for a selection, marked on the tiles (the slideshow mark shows the position), the slideshow view to reorder (drag, or up/down) and remove with Save, upload into a writable source, delete (syncs to source and TV), and per-source status with Sync now.
+- **Home:** one layout in every TV state: the navigation rail and a TV card with a fixed-size preview (the selected artwork's thumbnail in Art Mode, labelled "Selected" with the artwork's title or name; a placeholder otherwise), the state, the running slideshow from `Status.slideshow`, and the actions that help. Calls `TVService.Refresh` on load and whenever the page becomes visible.
+- **TV:** art-mode settings generated from `ListSettings` (range → slider, enum → segmented control or select, toggle → switch); art mode on/off; Show Art; the slideshow: Off, Native slideshow (source, interval, order) or vigo slideshow (interval, order, artwork count, next change); the TV storage limit with the space vigo's uploads use; TV host/port/client name; pairing flow with "press Allow on the TV" guidance. Unconfirmed setter results are shown, not hidden.
+- **Gallery:** the library from `LibraryService`, one source at a time, chosen from a menu of the enabled sources (remembered per device): grid of artworks shown by title or name, with sync-state badges (deleting artworks greyed out until confirmed), tag filter (grouped by namespace) and search, select on the TV (the badge moves when the TV reports the new selection), issue badges, title editing, a crop editor for `issue/aspect-ratio` artworks in vigo, user tag editing, "Keep on the TV" (`want_on_tv`), vigo slideshow membership and Favourites (Art Store only), one at a time or for a selection, marked on the tiles (the slideshow mark shows the position), the slideshow view to reorder (drag, or up/down) and remove with Save, Add photos (on the Uploads source only: pick, title screen, Save; see Import), delete, **Sync** with the TV beside the source menu (see TV sync) and the TV storage screen it opens when over the limit, and, for a file source, its folder status with Import now. Slideshow order is linked beside the title; Select sits with search and Filters.
 - **Integrations › Apple Home:** per pairing group, a QR code and setup code when unpaired; accessory enable toggles; reset pairing behind an explicit confirmation.
 - **Remote:** on iOS, an "Open iPhone Remote" button (`tvremote://`, unverified, iOS 16+) above the virtual remote; elsewhere just the virtual remote. The virtual remote has no power key.
 

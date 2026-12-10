@@ -10,7 +10,6 @@ import (
 	"github.com/yuha0/vigo/internal/errs"
 	"github.com/yuha0/vigo/internal/library"
 	"github.com/yuha0/vigo/internal/samsung"
-	"github.com/yuha0/vigo/internal/source"
 	"github.com/yuha0/vigo/internal/tv"
 )
 
@@ -21,7 +20,7 @@ func TestUserMessages(t *testing.T) {
 		want string
 	}{
 		{errs.New(library.ErrInvalid, "path %q is not allowed", "../x"), connect.CodeInvalidArgument, `Path "../x" is not allowed.`},
-		{errs.New(source.ErrExists, "a file named %s already exists", "a.jpg"), connect.CodeAlreadyExists, "A file named a.jpg already exists."},
+		{errs.New(library.ErrExists, "the title %q is in use", "Lake"), connect.CodeAlreadyExists, `The title "Lake" is in use.`},
 		{tv.ErrNotPaired, connect.CodeFailedPrecondition, "Not paired with the TV."},
 		{fmt.Errorf("select image: %w", errs.New(tv.ErrNotFound, "no artwork %s", "X")), connect.CodeNotFound, "Select image: no artwork X."},
 		{&samsung.TVError{Request: "change_matte", Code: "-7"}, connect.CodeFailedPrecondition, "Change_matte refused with error_code -7."},

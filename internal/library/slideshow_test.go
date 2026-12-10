@@ -2,8 +2,6 @@ package library
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -31,12 +29,18 @@ func positions(t *testing.T, e *env) []string {
 }
 
 func TestVigoSlideshowMembership(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	e.writeImage("a.jpg", 64, 36, 1)
 	e.writeImage("b.jpg", 400, 300, 2)
 	e.writeImage("c.jpg", 64, 36, 3)
 	e.pass()
 	a, b, c := e.byPath("a.jpg"), e.byPath("b.jpg"), e.byPath("c.jpg")
+	// The playlist holds what is on the TV.
+	e.want(true, a.Id, b.Id, c.Id)
+	if err := e.sync(); err != nil {
+		t.Fatal(err)
+	}
+	a, b, c = e.get(a.Id), e.get(b.Id), e.get(c.Id)
 
 	errs, err := e.lib.SetVigoSlideshowMembership(e.ctx, []string{b.Id, "tv:SAM-S2702", a.Id, "nope"}, true)
 	if err != nil {
@@ -75,21 +79,22 @@ func TestVigoSlideshowMembership(t *testing.T) {
 	if cropped.VigoSlideshowPosition != 1 {
 		t.Errorf("cropped artwork at %d, want 1", cropped.VigoSlideshowPosition)
 	}
-	e.pass()
+	e.sync()
 	if got, want := positions(t, e), []string{cropped.Id, a.Id, c.Id}; !slices.Equal(got, want) {
 		t.Errorf("after the crop = %v, want %v", got, want)
 	}
 
 	// A deleted artwork leaves, and the rest close up.
-	os.Remove(filepath.Join(e.root, "a.jpg"))
-	e.pass()
+	if _, err := e.lib.Delete(e.ctx, a.Id); err != nil {
+		t.Fatal(err)
+	}
 	if got, want := positions(t, e), []string{cropped.Id, c.Id}; !slices.Equal(got, want) {
 		t.Errorf("after deleting a = %v, want %v", got, want)
 	}
 }
 
 func TestSaveVigoSlideshow(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	e.writeImage("a.jpg", 64, 36, 1)
 	e.writeImage("b.jpg", 64, 36, 2)
 	e.writeImage("c.jpg", 64, 36, 3)
@@ -137,7 +142,7 @@ func TestSaveVigoSlideshow(t *testing.T) {
 }
 
 func TestSetFavourite(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	e.lib.refreshMirror(e.ctx)
 	errs, err := e.lib.SetFavourite(e.ctx, []string{"tv:SAM-S2702", "tv:MY_F0001", "nope"}, true)
 	if err != nil {
@@ -169,7 +174,7 @@ func TestSetFavourite(t *testing.T) {
 // A Favourites change made elsewhere, e.g. on the TV, reaches the web UI
 // with the next listing.
 func TestListingAnnouncesCategoryChange(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	e.lib.refreshMirror(e.ctx)
 	_, events, cancel := e.svc.Subscribe()
 	defer cancel()

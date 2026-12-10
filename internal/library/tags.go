@@ -9,12 +9,6 @@ import (
 	"unicode/utf8"
 )
 
-// ref is one place an artwork's content is stored.
-type ref struct {
-	sourceID string
-	path     string
-}
-
 // facts are what an artwork's system tags derive from.
 type facts struct {
 	tvOnly bool
@@ -22,11 +16,14 @@ type facts struct {
 	contentType string
 	categories  []string
 	onTV        bool
-	refs        []ref
+	// paths are where a file-source artwork's content was seen in its
+	// source.
+	paths []string
 	// inVigoSlideshow: the artwork is in vigo's slideshow.
 	inVigoSlideshow bool
-	// Upright dimensions; unknown (0) for TV-only artworks, whose reported
-	// dimensions are unreliable (swapped for uploads, docs/tv-api.md §5).
+	// Upright dimensions of the stored image; unknown (0) for TV-only
+	// artworks, whose reported dimensions are unreliable (swapped for
+	// uploads, docs/tv-api.md §5).
 	width, height int
 }
 
@@ -53,17 +50,8 @@ func systemTags(f facts) []string {
 			tags = append(tags, t)
 		}
 	}
-	if f.tvOnly {
-		switch f.contentType {
-		case "server", "preinstall":
-			add("source/art-store")
-		case "mobile":
-			add("source/upload")
-		}
-	}
-	for _, r := range f.refs {
-		add("source/" + r.sourceID)
-		if dir := path.Dir(r.path); dir != "." {
+	for _, p := range f.paths {
+		if dir := path.Dir(p); dir != "." {
 			add("folder/" + dir)
 		}
 	}
@@ -90,12 +78,12 @@ func systemTags(f facts) []string {
 	return tags
 }
 
-// searchText is what the substring search runs over: file names, tags and
-// the TV content id.
-func searchText(f facts, tags []string, contentID string) string {
-	var parts []string
-	for _, r := range f.refs {
-		parts = append(parts, path.Base(r.path))
+// searchText is what the substring search runs over: the name, title, tags
+// and the TV content id.
+func searchText(name, title string, tags []string, contentID string) string {
+	parts := []string{name}
+	if title != "" {
+		parts = append(parts, title)
 	}
 	parts = append(parts, tags...)
 	if contentID != "" {
@@ -124,41 +112,4 @@ func checkUserTag(t string) (string, error) {
 		}
 	}
 	return t, nil
-}
-
-// fileName makes a safe file name for an upload: the base name only,
-// without leading dots or control characters, with an extension matching
-// the detected format.
-func fileName(name, format string) string {
-	name = path.Base(strings.ReplaceAll(name, "\\", "/"))
-	name = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || r == '/' {
-			return -1
-		}
-		return r
-	}, name)
-	name = strings.TrimLeft(strings.TrimSpace(name), ".")
-	ext := strings.ToLower(path.Ext(name))
-	stem := strings.TrimSuffix(name, path.Ext(name))
-	want := ".jpg"
-	if format == "png" {
-		want = ".png"
-	}
-	switch {
-	case format == "jpeg" && (ext == ".jpg" || ext == ".jpeg"):
-	case format == "png" && ext == ".png":
-	default:
-		if stem == "" || ext == "" {
-			stem = name
-		}
-		name = stem + want
-	}
-	if strings.TrimSuffix(name, path.Ext(name)) == "" {
-		name = "upload" + want
-	}
-	if len(name) > 200 {
-		e := path.Ext(name)
-		name = name[:200-len(e)] + e
-	}
-	return name
 }

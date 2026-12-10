@@ -1,15 +1,19 @@
 import { fromJson } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 
-import { LibraryArtworkSchema, type LibraryArtwork } from "@/gen/vigo/core/v1/library_pb";
+import { StagedPhotoSchema, type StagedPhoto } from "@/gen/vigo/core/v1/library_pb";
 import { notifySessionLost } from "@/lib/session";
 
 export type UploadOptions = {
-  /** Directory relative to the source root; empty means the root. */
-  path?: string;
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
 };
+
+/** The hex SHA-256 of a file's bytes, as vigo-core identifies content. */
+export async function sha256Hex(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** vigo-core's plain-HTTP image endpoints, kept apart from the RPC clients. */
 export interface ArtApi {
@@ -22,8 +26,13 @@ export interface ArtApi {
   thumbnailUrl(artworkId: string, version?: string): string;
   /** Upright preview of a library artwork for the crop editor (long side at most 2048). */
   imageUrl(artworkId: string): string;
-  /** Writes a file into a source; vigo-core then uploads it to the TV. */
-  upload(sourceId: string, file: File, options?: UploadOptions): Promise<LibraryArtwork>;
+  /** Preview of a staged photo (long side at most 2048), for the title screen and its crop. */
+  stagedImageUrl(stagingId: string): string;
+  /**
+   * Stages a photo for import. `sha256` is the hex hash of `file`. Content vigo
+   * already has is not staged: the result then carries the existing artwork.
+   */
+  stage(file: Blob, sha256: string, options?: UploadOptions): Promise<StagedPhoto>;
 }
 
 const codeByName = new Map<string, Code>(
@@ -60,15 +69,16 @@ export function createHttpArtApi(baseUrl = ""): ArtApi {
     tvThumbnailUrl: (id) => `${baseUrl}/art/${enc(id)}/thumbnail`,
     thumbnailUrl: (id, version) => `${baseUrl}/library/${enc(id)}/thumbnail${version ? `?v=${enc(version)}` : ""}`,
     imageUrl: (id) => `${baseUrl}/library/${enc(id)}/image`,
-    upload(sourceId, file, { path, onProgress, signal } = {}) {
-      return new Promise<LibraryArtwork>((resolve, reject) => {
+    stagedImageUrl: (id) => `${baseUrl}/library/staging/${enc(id)}/image`,
+    stage(file, sha256, { onProgress, signal } = {}) {
+      return new Promise<StagedPhoto>((resolve, reject) => {
         const form = new FormData();
+        form.append("sha256", sha256);
         form.append("file", file);
-        if (path) form.append("path", path);
 
         // XHR rather than fetch: fetch still has no upload progress events in Safari.
         const xhr = new XMLHttpRequest();
-        xhr.open("POST", `${baseUrl}/sources/${enc(sourceId)}/files`);
+        xhr.open("POST", `${baseUrl}/library/staging`);
         xhr.responseType = "text";
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) onProgress?.(e.loaded / e.total);
@@ -76,7 +86,7 @@ export function createHttpArtApi(baseUrl = ""): ArtApi {
         xhr.onload = () => {
           if (xhr.status === 201 || xhr.status === 200) {
             try {
-              resolve(fromJson(LibraryArtworkSchema, JSON.parse(xhr.responseText), { ignoreUnknownFields: true }));
+              resolve(fromJson(StagedPhotoSchema, JSON.parse(xhr.responseText), { ignoreUnknownFields: true }));
             } catch (err) {
               reject(ConnectError.from(err, Code.Internal));
             }

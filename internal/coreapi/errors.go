@@ -37,7 +37,7 @@ func codeOf(err error) connect.Code {
 		return connect.CodeInvalidArgument
 	case errors.Is(err, library.ErrNotFound), errors.Is(err, source.ErrNotFound):
 		return connect.CodeNotFound
-	case errors.Is(err, source.ErrExists):
+	case errors.Is(err, library.ErrExists):
 		return connect.CodeAlreadyExists
 	case errors.Is(err, library.ErrUnsupported):
 		return connect.CodeFailedPrecondition

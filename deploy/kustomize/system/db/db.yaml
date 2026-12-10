@@ -22,8 +22,10 @@ spec:
       dataChecksums: true
   # No storageClass: the cluster default is used. Postgres needs ReadWriteOnce block or
   # filesystem storage; set storageClass here to pick another class.
+  # vigo stores every artwork's image in the database, so size this for the library rather
+  # than the TV: images, plus about 10% for thumbnails, WAL and indexes.
   storage:
-    size: 5Gi
+    size: 15Gi
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname

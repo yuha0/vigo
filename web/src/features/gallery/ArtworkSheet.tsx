@@ -1,4 +1,5 @@
-import { Crop, Folder, Heart, ImageDown, LoaderCircle, Plus, Smartphone, Sparkles, Store, Trash2, X } from "lucide-react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { Crop, Database, Heart, ImageDown, LoaderCircle, Pencil, Plus, Smartphone, Sparkles, Store, Trash2, X } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -17,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { SyncState, TagOrigin, type LibraryArtwork, type Source } from "@/gen/vigo/core/v1/library_pb";
 import { SyncBadge } from "@/features/gallery/ArtworkTile";
 import { batchToast } from "@/features/gallery/batch";
@@ -24,22 +26,31 @@ import {
   useDeleteArtwork,
   useRefreshThumbnails,
   useSetFavourite,
+  useSetTitle,
   useSetVigoSlideshowMembership,
+  useSetWantOnTV,
   useUpdateTags,
 } from "@/features/gallery/library-queries";
 import {
   artworkName,
   canCrop,
   canFavourite,
+  canTitle,
+  canWant,
   FAVOURITE,
+  formatBytes,
   hasTag,
   isArtStore,
   isDeleting,
+  isManaged,
   issueText,
   provenance,
+  sourceLabel,
   tagLabel,
   VIGO_SLIDESHOW,
 } from "@/features/gallery/tags";
+import { MAX_TITLE } from "@/features/gallery/titles";
+import { describeError } from "@/lib/errors";
 import { SlideshowIcon } from "@/features/gallery/ArtworkTile";
 import { useArtApi } from "@/lib/backend";
 import { cn } from "@/lib/utils";
@@ -53,6 +64,7 @@ const syncText: Record<SyncState, string> = {
   [SyncState.DELETING]: "Being deleted from the TV",
   [SyncState.ERROR]: "Sync failed",
   [SyncState.TV_ONLY]: "On the TV only",
+  [SyncState.LIBRARY_ONLY]: "In vigo, not on the TV",
 };
 
 function megabytes(n: bigint): string {
@@ -129,7 +141,7 @@ function Details({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="break-all">{name}</DialogTitle>
+        <DialogTitle className="break-words">{name}</DialogTitle>
         <DialogDescription className="break-all">
           {ref ? (
             <>
@@ -137,6 +149,11 @@ function Details({
             </>
           ) : isArtStore(a) ? (
             "Samsung Art Store"
+          ) : isManaged(a) ? (
+            <>
+              {a.title && <span className="font-mono text-[0.8125rem]">{a.name} · </span>}
+              {sourceLabel(a.sourceId, sources)}
+            </>
           ) : (
             "Uploaded to the TV outside vigo"
           )}
@@ -157,6 +174,10 @@ function Details({
 
       <ProvenanceNote artwork={a} sources={sources} />
 
+      {canTitle(a) && <TitleEditor key={a.id + a.title} artwork={a} />}
+
+      {canWant(a) && <WantOnTV artwork={a} />}
+
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-muted-foreground">Sync</dt>
         <dd>
@@ -169,6 +190,7 @@ function Details({
             <dd className="tabular-nums">
               {a.width} × {a.height}
               {a.sizeBytes > 0n && <span className="text-muted-foreground"> · {megabytes(a.sizeBytes)}</span>}
+              {a.tvSizeBytes > 0n && <span className="text-muted-foreground"> · {formatBytes(a.tvSizeBytes)} on the TV</span>}
             </dd>
           </>
         )}
@@ -185,7 +207,7 @@ function Details({
           {issues.map((t) => (
             <li key={t.name} className="flex items-center justify-between gap-3 rounded-xl bg-warning-surface px-3.5 py-2.5 text-sm text-warning-foreground">
               <span>{issueText[t.name]}</span>
-              {t.name === "issue/aspect-ratio" && canCrop(a, sources) && (
+              {t.name === "issue/aspect-ratio" && canCrop(a) && (
                 <Button variant="outline" className="bg-card" onClick={() => onCrop(a.id)}>
                   <Crop /> Crop
                 </Button>
@@ -199,13 +221,13 @@ function Details({
 
       {!deleting && <SlideshowToggles artwork={a} />}
 
-      <TagEditor artwork={a} sources={sources} disabled={deleting} />
+      <TagEditor artwork={a} disabled={deleting} />
 
       <div className="flex flex-col-reverse gap-2 border-t border-border/70 pt-5 sm:flex-row sm:justify-between">
-        {!isArtStore(a) && !deleting ? <DeleteButton artwork={a} sources={sources} onDeleted={onDeleted} /> : <span />}
+        {!isArtStore(a) && !deleting ? <DeleteButton artwork={a} onDeleted={onDeleted} /> : <span />}
         <Button onClick={() => onSelect(a.tvContentId)} disabled={!a.tvContentId || deleting || selected || busy}>
           {pending ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
-          {selected ? "Selected on the TV" : pending ? "Selecting…" : a.tvContentId ? "Select on the TV" : "Not on the TV yet"}
+          {selected ? "Selected on the TV" : pending ? "Selecting…" : a.tvContentId ? "Select on the TV" : "Not on the TV"}
         </Button>
       </div>
     </>
@@ -282,17 +304,19 @@ function RefreshThumbnailButton({ artwork: a }: { artwork: LibraryArtwork }) {
 
 function ProvenanceNote({ artwork: a, sources }: { artwork: LibraryArtwork; sources: Source[] }) {
   const p = provenance(a);
-  const display = (id: string) => sources.find((s) => s.id === id)?.display ?? id;
-  const where = [...new Set(a.sources.map((r) => display(r.sourceId)))].join(", ");
   const [Icon, title, body] =
     p === "managed"
-      ? [Folder, `Managed by vigo, from ${where}`, "Changes sync both ways: editing or deleting it here changes the file, and the TV follows."]
+      ? [
+          Database,
+          `Stored in vigo, from ${sourceLabel(a.sourceId, sources)}`,
+          "vigo keeps the image. It's on the TV only while “Keep on the TV” is on, after a sync. Deleting it here never touches your folders.",
+        ]
       : p === "art-store"
         ? [Store, "Samsung Art Store, not managed by vigo", "It can't be deleted or edited here. You can still select it on the TV."]
         : [
             Smartphone,
             "Uploaded to the TV elsewhere, not managed by vigo",
-            "It has no source file, so it can't be edited here. Deleting removes it from the TV.",
+            "vigo has no copy of it, so it can't be edited here. Deleting removes it from the TV.",
           ];
   return (
     <div
@@ -311,7 +335,100 @@ function ProvenanceNote({ artwork: a, sources }: { artwork: LibraryArtwork; sour
   );
 }
 
-function TagEditor({ artwork: a, sources, disabled }: { artwork: LibraryArtwork; sources: Source[]; disabled: boolean }) {
+/** Titles are unique in vigo, ignoring case, and can't be another artwork's name. Empty clears it. */
+function TitleEditor({ artwork: a }: { artwork: LibraryArtwork }) {
+  const set = useSetTitle();
+  const id = useId();
+  const [draft, setDraft] = useState(a.title);
+  const [error, setError] = useState("");
+  const value = draft.trim();
+  const tooLong = value.length > MAX_TITLE;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (tooLong || value === a.title) return;
+    setError("");
+    set.mutate(
+      { id: a.id, title: value },
+      {
+        onSuccess: () => toast.success(value ? "Title saved" : "Title cleared"),
+        onError: (err) => {
+          const ce = ConnectError.from(err);
+          if (ce.code === Code.AlreadyExists) setError("Another artwork already has this title or name.");
+          else setError(describeError(err, { action: "Save the title" })?.title ?? "Couldn't save the title.");
+        },
+      },
+    );
+  };
+  return (
+    <form onSubmit={submit} className="grid gap-1.5">
+      <label htmlFor={id} className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">
+        Title
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setError("");
+          }}
+          placeholder={a.name}
+          aria-invalid={tooLong || !!error || undefined}
+          aria-describedby={`${id}-hint`}
+          enterKeyHint="done"
+        />
+        <Button type="submit" variant="outline" disabled={tooLong || value === a.title || set.isPending}>
+          {set.isPending ? <LoaderCircle className="animate-spin" /> : <Pencil />}
+          Save
+        </Button>
+      </div>
+      <p id={`${id}-hint`} className={cn("text-sm", tooLong || error ? "text-destructive" : "text-muted-foreground")}>
+        {tooLong ? `Keep it to ${MAX_TITLE} characters.` : error || `Without a title it's shown as ${a.name}.`}
+      </p>
+    </form>
+  );
+}
+
+/** The user's intent; a sync makes the TV match. */
+function WantOnTV({ artwork: a }: { artwork: LibraryArtwork }) {
+  const want = useSetWantOnTV();
+  const id = useId();
+  const status = a.wantOnTv
+    ? a.onTv
+      ? "On the TV."
+      : "Goes to the TV on the next sync."
+    : a.onTv
+      ? "Leaves the TV on the next sync; it stays in vigo."
+      : "Only in vigo.";
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl bg-muted/60 px-3.5 py-3">
+      <div className="min-w-0">
+        <label htmlFor={id} className="block font-medium">
+          Keep on the TV
+        </label>
+        <p className="text-sm text-muted-foreground">{status}</p>
+      </div>
+      <Switch
+        id={id}
+        checked={a.wantOnTv}
+        disabled={want.isPending}
+        onCheckedChange={(on) =>
+          want.mutate(
+            { ids: [a.id], want: on },
+            {
+              onSuccess: (results) => {
+                const r = results[0];
+                if (r?.errorCode) toast.error(r.errorMessage || r.errorCode);
+              },
+            },
+          )
+        }
+      />
+    </div>
+  );
+}
+
+function TagEditor({ artwork: a, disabled }: { artwork: LibraryArtwork; disabled: boolean }) {
   const update = useUpdateTags();
   const [draft, setDraft] = useState("");
   const inputId = useId();
@@ -370,7 +487,7 @@ function TagEditor({ artwork: a, sources, disabled }: { artwork: LibraryArtwork;
         <ul className="flex flex-wrap gap-1.5" aria-label="System tags">
           {system.map((t) => (
             <li key={t.name} title={t.name} className="inline-flex h-7 items-center rounded-full border border-border px-2.5 text-xs text-muted-foreground">
-              {tagLabel(t.name, sources)}
+              {tagLabel(t.name)}
             </li>
           ))}
         </ul>
@@ -379,11 +496,10 @@ function TagEditor({ artwork: a, sources, disabled }: { artwork: LibraryArtwork;
   );
 }
 
-function DeleteButton({ artwork: a, sources, onDeleted }: { artwork: LibraryArtwork; sources: Source[]; onDeleted: () => void }) {
+function DeleteButton({ artwork: a, onDeleted }: { artwork: LibraryArtwork; onDeleted: () => void }) {
   const del = useDeleteArtwork();
   const name = artworkName(a);
-  const refs = a.sources;
-  const display = (id: string) => sources.find((s) => s.id === id)?.display ?? id;
+  const managed = isManaged(a);
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
@@ -393,28 +509,18 @@ function DeleteButton({ artwork: a, sources, onDeleted }: { artwork: LibraryArtw
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{refs.length ? `Delete ${name}?` : `Delete ${name} from the TV?`}</AlertDialogTitle>
+          <AlertDialogTitle>{managed ? `Delete ${name} from vigo?` : `Delete ${name} from the TV?`}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="grid gap-2">
-              {refs.length > 1 ? (
+              {managed ? (
                 <>
-                  <p>The same image is stored in {refs.length} places. All of these files will be deleted, and it will be removed from the TV:</p>
-                  <ul className="grid gap-1 rounded-xl bg-muted/60 px-3.5 py-2.5" aria-label="Files to delete">
-                    {refs.map((r) => (
-                      <li key={`${r.sourceId}/${r.path}`} className="font-mono text-[0.8125rem] break-all text-foreground">
-                        {display(r.sourceId)}/{r.path}
-                      </li>
-                    ))}
-                  </ul>
-                  <p>This can't be undone.</p>
+                  <p>
+                    vigo deletes its copy{a.onTv ? " and removes it from the TV on the next sync" : ""}. It can't be undone.
+                  </p>
+                  {a.sources.length > 0 && <p>The file in your folder isn't touched, and vigo won't import it again while it's unchanged.</p>}
                 </>
-              ) : refs.length === 1 ? (
-                <p>
-                  This deletes the file <span className="font-mono text-[0.8125rem] break-all">{refs[0].path}</span> from {display(refs[0].sourceId)} and
-                  removes it from the TV. It can't be undone.
-                </p>
               ) : (
-                <p>It was uploaded to the TV outside vigo and has no source file, so this removes it from the TV. It can't be undone.</p>
+                <p>It was uploaded to the TV outside vigo and vigo has no copy, so this removes it from the TV. It can't be undone.</p>
               )}
             </div>
           </AlertDialogDescription>
@@ -425,13 +531,13 @@ function DeleteButton({ artwork: a, sources, onDeleted }: { artwork: LibraryArtw
             onClick={() =>
               del.mutate(a.id, {
                 onSuccess: () => {
-                  toast.success(`Deleting ${name}`, { description: "It stays greyed out until the TV confirms." });
+                  toast.success(`Deleted ${name}`, { description: a.onTv ? "It stays greyed out until it's off the TV." : undefined });
                   onDeleted();
                 },
               })
             }
           >
-            {refs.length > 1 ? `Delete all ${refs.length}` : "Delete"}
+            Delete
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

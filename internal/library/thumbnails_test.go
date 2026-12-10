@@ -88,7 +88,7 @@ func TestSourceThumbnailsStoredWhenIndexed(t *testing.T) {
 }
 
 func TestPrefetchFillsTVThumbnails(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	rec := &recordingTV{TV: e.lib.o.TV}
 	e.lib.o.TV = rec
 	e.tv.FailNext("thumbnail", samsung.ErrNoData)
@@ -128,7 +128,7 @@ func TestPrefetchFillsTVThumbnails(t *testing.T) {
 }
 
 func TestMissingThumbnailIsRecheckedWeekly(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	e.tv.FailNext("thumbnail", samsung.ErrNoData)
 	e.lib.runThumbJobs(e.ctx)
 	var missing string
@@ -156,7 +156,7 @@ func TestMissingThumbnailIsRecheckedWeekly(t *testing.T) {
 }
 
 func TestThumbnailErrorsBackOff(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	e.lib.runThumbJobs(e.ctx)
 	e.lib.pool.Exec(e.ctx, `DELETE FROM thumbnails WHERE artwork_id = 'tv:SAM-S2705'`)
 	for attempt, wantGap := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute} {
@@ -184,7 +184,7 @@ func TestThumbnailErrorsBackOff(t *testing.T) {
 }
 
 func TestUserThumbnailIsNotBackground(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	rec := &recordingTV{TV: e.lib.o.TV}
 	e.lib.o.TV = rec
 	if _, _, err := e.lib.Thumbnail(e.ctx, "tv:SAM-S2703"); err != nil {
@@ -205,7 +205,8 @@ func TestThumbnailRowsGoWithTheirArtwork(t *testing.T) {
 	if _, err := e.lib.Delete(e.ctx, a.Id); err != nil {
 		t.Fatal(err)
 	}
-	e.pass()
+	// The row goes once the sync has deleted the TV copy.
+	e.sync()
 	e.tv.RemoveSilently("SAM-S2706")
 	e.lib.refreshMirror(e.ctx)
 	e.lib.refreshMirror(e.ctx)
@@ -238,7 +239,7 @@ func distinctJPEG(t *testing.T, shade uint8) []byte {
 }
 
 func TestRefreshThumbnails(t *testing.T) {
-	e := newEnv(t, "")
+	e := newEnv(t)
 	e.lib.runThumbJobs(e.ctx)
 	_, _, _, before := e.thumbRow("tv:SAM-S2702")
 	_, events, cancel := e.svc.Subscribe()

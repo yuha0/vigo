@@ -129,6 +129,7 @@ describe("Integrations navigation", () => {
 describe("Selection", () => {
   it("follows the TV from the Gallery to Home", async () => {
     localStorage.clear();
+    localStorage.setItem("vigo.gallery.source", "art-store");
     const { user, backend } = renderApp("/gallery", { scenario: "art" });
     await screen.findByRole("list", { name: "Artworks" });
     await user.type(screen.getByRole("searchbox", { name: "Search" }), "SAM-F0101");

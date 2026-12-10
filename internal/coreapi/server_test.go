@@ -3,7 +3,9 @@ package coreapi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"image"
@@ -13,8 +15,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,6 +24,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"connectrpc.com/connect/v2/connectproto"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	corev1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
@@ -414,7 +416,7 @@ func TestLibraryWithoutDatabase(t *testing.T) {
 		t.Errorf("ListArtworks: %v", err)
 	}
 	ctype, body := multipartBody(t, nil, []byte("x"))
-	resp, err := http.Post(e.url+"/sources/art/files", ctype, body)
+	resp, err := http.Post(e.url+"/library/staging", ctype, body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +458,7 @@ func TestLibraryHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lib, err := library.New(library.Options{DB: dbe.DB, TV: svc, Sources: reg, CacheDir: t.TempDir(), Metrics: m, SyncInterval: time.Hour})
+	lib, err := library.New(library.Options{DB: dbe.DB, TV: svc, Sources: reg, CacheDir: t.TempDir(), StagingDir: t.TempDir(), Metrics: m, SyncInterval: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,29 +479,28 @@ func TestLibraryHTTP(t *testing.T) {
 	jpeg.Encode(&img, image.NewRGBA(image.Rect(0, 0, 400, 300)), nil)
 	var other bytes.Buffer
 	jpeg.Encode(&other, image.NewGray(image.Rect(0, 0, 300, 400)), nil)
+	sha := func(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 
 	tests := []struct {
 		name     string
-		url      string
 		file     string
 		data     []byte
 		fields   map[string]string
 		wantCode int
 		wantErr  string
 	}{
-		{name: "into a folder", url: "/sources/art/files", file: "IMG_0001.jpg", data: img.Bytes(), fields: map[string]string{"path": "phone/2026"}, wantCode: 201},
-		{name: "at the root", url: "/sources/art/files", file: "portrait.jpg", data: other.Bytes(), wantCode: 201},
-		{name: "taken", url: "/sources/art/files", file: "IMG_0001.jpg", data: img.Bytes(), fields: map[string]string{"path": "phone/2026"}, wantCode: 409, wantErr: "already_exists"},
-		{name: "escaping path", url: "/sources/art/files", file: "x.jpg", data: img.Bytes(), fields: map[string]string{"path": "../.."}, wantCode: 400, wantErr: "invalid_argument"},
-		{name: "not an image", url: "/sources/art/files", file: "x.heic", data: []byte("ftypheic"), wantCode: 400, wantErr: "invalid_argument"},
-		{name: "no file", url: "/sources/art/files", wantCode: 400, wantErr: "invalid_argument"},
-		{name: "unknown source", url: "/sources/nas/files", file: "x.jpg", data: img.Bytes(), wantCode: 404, wantErr: "not_found"},
-		{name: "too large", url: "/sources/art/files", file: "big.jpg", data: bytes.Repeat([]byte{1}, 2<<20), wantCode: 429, wantErr: "resource_exhausted"},
+		{name: "staged", file: "IMG_0001.jpg", data: img.Bytes(), fields: map[string]string{"sha256": sha(img.Bytes())}, wantCode: 201},
+		{name: "another", file: "portrait.jpg", data: other.Bytes(), fields: map[string]string{"sha256": sha(other.Bytes())}, wantCode: 201},
+		{name: "wrong hash", file: "x.jpg", data: img.Bytes(), fields: map[string]string{"sha256": sha(other.Bytes())}, wantCode: 400, wantErr: "invalid_argument"},
+		{name: "no hash", file: "x.jpg", data: img.Bytes(), wantCode: 400, wantErr: "invalid_argument"},
+		{name: "not an image", file: "x.heic", data: []byte("ftypheic"), fields: map[string]string{"sha256": sha([]byte("ftypheic"))}, wantCode: 400, wantErr: "invalid_argument"},
+		{name: "no file", fields: map[string]string{"sha256": sha(img.Bytes())}, wantCode: 400, wantErr: "invalid_argument"},
+		{name: "too large", file: "big.jpg", data: bytes.Repeat([]byte{1}, 2<<20), wantCode: 429, wantErr: "resource_exhausted"},
 	}
-	var uploaded *corev1.LibraryArtwork
+	var staged []*corev1.StagedPhoto
 	for _, tt := range tests {
 		ctype, body := multipartFile(t, tt.file, tt.data, tt.fields)
-		resp, err := http.Post(e.url+tt.url, ctype, body)
+		resp, err := http.Post(e.url+"/library/staging", ctype, body)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -514,26 +515,70 @@ func TestLibraryHTTP(t *testing.T) {
 			if json.Unmarshal(b, &eb); eb.Code != tt.wantErr || eb.Message == "" {
 				t.Errorf("%s: body %s", tt.name, b)
 			}
-			for _, prefix := range []string{"invalid argument", "not found:", "source:", "already exists:"} {
-				if strings.Contains(strings.ToLower(eb.Message), prefix) && !strings.Contains(eb.Message, "already exists.") {
+			for _, prefix := range []string{"invalid argument", "not found:", "library:", "already exists:"} {
+				if strings.Contains(strings.ToLower(eb.Message), prefix) {
 					t.Errorf("%s: message has a Go prefix: %q", tt.name, eb.Message)
 				}
 			}
 			continue
 		}
-		var a corev1.LibraryArtwork
-		if err := protojson.Unmarshal(b, &a); err != nil {
+		var p corev1.StagedPhoto
+		if err := protojson.Unmarshal(b, &p); err != nil {
 			t.Fatalf("%s: %s: %v", tt.name, b, err)
 		}
-		if uploaded == nil {
-			uploaded = &a
-			if len(a.Sources) != 1 || a.Sources[0].Path != "phone/2026/IMG_0001.jpg" || a.Width != 400 {
-				t.Errorf("uploaded = %v", &a)
-			}
-		}
+		staged = append(staged, &p)
 	}
-	if _, err := os.Stat(filepath.Join(root, "phone/2026/IMG_0001.jpg")); err != nil {
-		t.Error("upload not written into the source")
+	if len(staged) != 2 || staged[0].StagingId == "" || staged[0].Width != 400 {
+		t.Fatalf("staged = %v", staged)
+	}
+	if r, err := http.Get(e.url + "/library/staging/" + staged[0].StagingId + "/image"); err != nil || r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/jpeg" {
+		t.Errorf("staged preview: %v %v", r, err)
+	}
+
+	c := corev1connect.NewLibraryServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
+	// A title repeated in the request: nothing is imported, and the detail
+	// names the photos to retitle.
+	_, err = c.ImportStaged(ctx, &corev1.ImportStagedRequest{Items: []*corev1.ImportStagedItem{
+		{StagingId: staged[0].StagingId, Title: "Lake"},
+		{StagingId: staged[1].StagingId, Title: "lake"},
+	}})
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeAlreadyExists || len(ce.Details()) != 1 {
+		t.Fatalf("duplicate titles: %v", err)
+	}
+	detail, err := connectproto.UnmarshalErrorDetail(ce.Details()[0])
+	if conflict, ok := detail.(*corev1.ImportStagedConflict); err != nil || !ok || len(conflict.StagingIds) != 1 {
+		t.Errorf("conflict detail = %v, %v", detail, err)
+	}
+	imported, err := c.ImportStaged(ctx, &corev1.ImportStagedRequest{Items: []*corev1.ImportStagedItem{
+		{StagingId: staged[0].StagingId, Title: "Lake"},
+		{StagingId: staged[1].StagingId},
+		{StagingId: "0123456789abcdef0123456789abcdef"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := imported.Results
+	if len(r) != 3 || r[0].Artwork.GetTitle() != "Lake" || r[1].ErrorCode != "" || r[2].ErrorCode != "not_found" || r[2].ErrorMessage == "" {
+		t.Fatalf("import results = %v", r)
+	}
+	uploaded := r[0].Artwork
+
+	// Uploading it again finds it in vigo.
+	ctype, body := multipartFile(t, "again.jpg", img.Bytes(), map[string]string{"sha256": sha(img.Bytes())})
+	resp, err := http.Post(e.url+"/library/staging", ctype, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	var again corev1.StagedPhoto
+	if protojson.Unmarshal(b, &again); resp.StatusCode != 200 || again.StagingId != "" || again.Existing.GetId() != uploaded.Id {
+		t.Errorf("duplicate upload: %d %s", resp.StatusCode, b)
+	}
+	check, err := c.CheckImports(ctx, &corev1.CheckImportsRequest{Sha256: []string{sha(img.Bytes()), sha([]byte("x"))}})
+	if err != nil || len(check.Existing) != 1 {
+		t.Errorf("CheckImports = %v, %v", check, err)
 	}
 
 	get := func(path string, header ...string) *http.Response {
@@ -567,14 +612,34 @@ func TestLibraryHTTP(t *testing.T) {
 		}
 	}
 
-	c := corev1connect.NewLibraryServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
-	list, err := c.ListArtworks(ctx, &corev1.ListArtworksRequest{Tags: []string{"source/art"}})
+	list, err := c.ListArtworks(ctx, &corev1.ListArtworksRequest{SourceId: "upload"})
 	if err != nil || list.Total != 2 {
 		t.Errorf("list = %v, %v", list, err)
 	}
 	srcs, err := c.ListSources(ctx, &corev1.ListSourcesRequest{})
-	if err != nil || len(srcs.Sources) != 1 || !srcs.Sources[0].Writable || srcs.Sources[0].Display != root {
+	var ids []string
+	for _, s := range srcs.GetSources() {
+		ids = append(ids, s.Id)
+	}
+	if err != nil || !slices.Equal(ids, []string{"upload", "art", "art-store", "tv"}) {
 		t.Errorf("sources = %v, %v", srcs, err)
+	}
+	if _, err := c.SetArtworkTitle(ctx, &corev1.SetArtworkTitleRequest{Id: r[1].Artwork.Id, Title: "LAKE"}); connectCode(err) != connect.CodeAlreadyExists {
+		t.Errorf("title in use: %v", err)
+	}
+	want, err := c.SetWantOnTV(ctx, &corev1.SetWantOnTVRequest{Ids: []string{uploaded.Id, "tv:SAM-S2701"}, Want: true})
+	if err != nil || len(want.Results) != 2 || want.Results[0].ErrorCode != "" || want.Results[1].ErrorCode != "failed_precondition" {
+		t.Errorf("SetWantOnTV = %v, %v", want, err)
+	}
+	storage, err := c.GetTVStorage(ctx, &corev1.GetTVStorageRequest{})
+	if err != nil || storage.Storage.LimitBytes != library.DefaultTVStorageLimit || storage.Storage.PlannedBytes == 0 || len(storage.Artworks) != 1 {
+		t.Errorf("GetTVStorage = %v, %v", storage, err)
+	}
+	if _, err := c.SetTVStorageLimit(ctx, &corev1.SetTVStorageLimitRequest{LimitBytes: 10}); connectCode(err) != connect.CodeInvalidArgument {
+		t.Errorf("tiny limit: %v", err)
+	}
+	if _, err := c.SyncTV(ctx, &corev1.SyncTVRequest{}); err != nil {
+		t.Errorf("SyncTV: %v", err)
 	}
 	batch, err := c.DeleteArtworks(ctx, &corev1.DeleteArtworksRequest{Ids: []string{"tv:SAM-S2701", "sha256:nope"}})
 	if err != nil {

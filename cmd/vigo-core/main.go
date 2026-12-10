@@ -63,7 +63,9 @@ type options struct {
 	pollInterval     time.Duration
 	sources          []string
 	cacheDir         string
+	stagingDir       string
 	sourceSync       time.Duration
+	tvSync           time.Duration
 	trustedProxies   []string
 	publicOrigins    []string
 	fakeTV           bool
@@ -118,9 +120,11 @@ func newCommand() *cobra.Command {
 	f.StringVar(&o.clientName, "client-name", "vigo", "name shown on the TV's pairing prompt")
 	f.BoolVar(&o.leaderElect, "leader-elect", false, "elect a leader through a PostgreSQL advisory lock")
 	f.DurationVar(&o.pollInterval, "poll-interval", 10*time.Second, "TV power-state poll interval")
-	f.StringArrayVar(&o.sources, "source", nil, "art source URL, repeatable, e.g. file:///srv/art?id=nas (add readonly=true to never write)")
-	f.StringVar(&o.cacheDir, "cache-dir", filepath.Join(os.TempDir(), "vigo-core-cache"), "directory for generated thumbnails and previews; emptied at startup")
-	f.DurationVar(&o.sourceSync, "source-sync-interval", 10*time.Minute, "interval between reconciliation passes of each source")
+	f.StringArrayVar(&o.sources, "source", nil, "art source, <spec>[=true|false], repeatable: art-store (on unless art-store=false) or a URL such as file:///srv/art?id=nas")
+	f.StringVar(&o.cacheDir, "cache-dir", filepath.Join(os.TempDir(), "vigo-core-cache"), "directory for generated crop-editor previews; emptied at startup")
+	f.StringVar(&o.stagingDir, "staging-dir", filepath.Join(os.TempDir(), "vigo-core-staging"), "directory for browser uploads before they are imported, shared by every replica; emptied by the leader")
+	f.DurationVar(&o.sourceSync, "source-sync-interval", 10*time.Minute, "interval between import passes of each file source")
+	f.DurationVar(&o.tvSync, "tv-sync-interval", 10*time.Minute, "interval between background TV syncs")
 	f.StringArrayVar(&o.trustedProxies, "trusted-proxy", nil, "CIDR of a reverse proxy whose X-Forwarded-For is trusted for rate limiting, repeatable")
 	f.StringArrayVar(&o.publicOrigins, "public-origin", nil, "origin browsers use, e.g. https://vigo.example.com, when a proxy rewrites Host; repeatable")
 	f.BoolVar(&o.fakeTV, "fake-tv", false, "use an in-memory simulated TV instead of a real one")
@@ -274,22 +278,27 @@ func serve(ctx context.Context, o options, log *slog.Logger) error {
 		return err
 	}
 	lib, err := library.New(library.Options{
-		DB:           d,
-		TV:           svc,
-		Sources:      sources,
-		CacheDir:     o.cacheDir,
-		Metrics:      m,
-		Log:          log.With("component", "library"),
-		SyncInterval: o.sourceSync,
+		DB:             d,
+		TV:             svc,
+		Sources:        sources,
+		CacheDir:       o.cacheDir,
+		StagingDir:     o.stagingDir,
+		Metrics:        m,
+		Log:            log.With("component", "library"),
+		SyncInterval:   o.sourceSync,
+		TVSyncInterval: o.tvSync,
 	})
 	if err != nil {
 		return err
 	}
 	svc.SetLibraryHook(lib)
 	svc.SetPlaylist(lib)
+	log.Info("art source", "source", source.ArtStore, "enabled", sources.ArtStoreEnabled())
 	for _, s := range sources.All() {
-		log.Info("art source", "source", s.ID(), "kind", s.Kind(), "display", s.Display(),
-			"writable", source.CanWrite(s), "editable", source.CanEdit(s))
+		log.Info("art source", "source", s.ID(), "kind", s.Kind(), "display", s.Display(), "enabled", true)
+	}
+	for _, id := range sources.Disabled() {
+		log.Info("art source", "source", id, "enabled", false)
 	}
 
 	var trusted []netip.Prefix

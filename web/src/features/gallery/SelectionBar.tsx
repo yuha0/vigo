@@ -1,4 +1,4 @@
-import { Heart, ImageDown, LoaderCircle, Trash2, X } from "lucide-react";
+import { CloudOff, Heart, ImageDown, LoaderCircle, Trash2, Tv, X } from "lucide-react";
 
 import {
   AlertDialog,
@@ -12,16 +12,15 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import type { LibraryArtwork, Source } from "@/gen/vigo/core/v1/library_pb";
+import type { LibraryArtwork } from "@/gen/vigo/core/v1/library_pb";
 import { batchToast } from "@/features/gallery/batch";
 import { SlideshowIcon } from "@/features/gallery/ArtworkTile";
-import { useDeleteArtworks, useRefreshThumbnails, useSetFavourite, useSetVigoSlideshowMembership } from "@/features/gallery/library-queries";
-import { artworkName, canDelete, canFavourite, canJoinVigoSlideshow, canRefresh, FAVOURITE, hasTag, VIGO_SLIDESHOW } from "@/features/gallery/tags";
+import { useDeleteArtworks, useRefreshThumbnails, useSetFavourite, useSetVigoSlideshowMembership, useSetWantOnTV } from "@/features/gallery/library-queries";
+import { artworkName, canDelete, canFavourite, canJoinVigoSlideshow, canRefresh, canWant, FAVOURITE, hasTag, isManaged, VIGO_SLIDESHOW } from "@/features/gallery/tags";
 
 /** The action bar of select mode, pinned to the bottom of the screen. */
 export function SelectionBar({
   selected,
-  sources,
   selectableCount,
   onSelectAll,
   onClear,
@@ -29,7 +28,6 @@ export function SelectionBar({
   onDone,
 }: {
   selected: LibraryArtwork[];
-  sources: Source[];
   selectableCount: number;
   onSelectAll: () => void;
   onClear: () => void;
@@ -45,8 +43,12 @@ export function SelectionBar({
     const a = selected.find((x) => x.id === id);
     return a ? artworkName(a) : id;
   };
-  const display = (id: string) => sources.find((s) => s.id === id)?.display ?? id;
-  const multiCopy = deletable.filter((a) => a.sources.length > 1);
+  const managedDeletes = deletable.filter(isManaged).length;
+  const want = useSetWantOnTV();
+  // Like the other toggles: mark what isn't marked yet, or unmark all once all are.
+  const wantable = selected.filter(canWant);
+  const notWanted = wantable.filter((a) => !a.wantOnTv);
+  const wantTargets = notWanted.length ? notWanted : wantable;
   const membership = useSetVigoSlideshowMembership();
   const favourite = useSetFavourite();
   // Each button adds what isn't in yet, or removes everything once all are in.
@@ -83,6 +85,23 @@ export function SelectionBar({
         </Button>
       </div>
       <div className="mt-2 flex flex-wrap gap-2 border-t border-border/70 pt-3">
+        <Button
+          variant="outline"
+          className="flex-1"
+          disabled={!wantTargets.length || want.isPending}
+          title="Marks them for the TV, or takes them off. The next sync does it."
+          onClick={() => {
+            const on = notWanted.length > 0;
+            want.mutate(
+              { ids: wantTargets.map((a) => a.id), want: on },
+              { onSuccess: (results) => batchToast(on ? "Marked for the TV:" : "Taking off the TV:", "artwork", results, name) },
+            );
+          }}
+        >
+          {want.isPending ? <LoaderCircle className="animate-spin" /> : notWanted.length || !wantable.length ? <Tv /> : <CloudOff />}
+          {notWanted.length || !wantable.length ? "Keep on the TV" : "Take off the TV"}
+          {wantTargets.length > 0 && <span className="tabular-nums opacity-60">{wantTargets.length}</span>}
+        </Button>
         <Button
           variant="outline"
           className="flex-1"
@@ -149,25 +168,15 @@ export function SelectionBar({
               </AlertDialogTitle>
               <AlertDialogDescription asChild>
                 <div className="grid gap-2">
-                  <p>
-                    Files are deleted from their sources and removed from the TV. Uploads made elsewhere, which have no source file, are only
-                    removed from the TV. This can't be undone.
-                  </p>
-                  {skipped > 0 && <p>{skipped} selected item{skipped === 1 ? " is" : "s are"} skipped: Art Store art can't be deleted.</p>}
-                  {multiCopy.length > 0 && (
-                    <>
-                      <p>These are stored in more than one place; every copy will be deleted:</p>
-                      <ul className="grid max-h-40 gap-1.5 overflow-y-auto rounded-xl bg-muted/60 px-3.5 py-2.5" aria-label="Files to delete">
-                        {multiCopy.flatMap((a) =>
-                          a.sources.map((r) => (
-                            <li key={`${a.id}/${r.sourceId}/${r.path}`} className="font-mono text-[0.8125rem] break-all text-foreground">
-                              {display(r.sourceId)}/{r.path}
-                            </li>
-                          )),
-                        )}
-                      </ul>
-                    </>
+                  {managedDeletes > 0 && (
+                    <p>
+                      vigo deletes its copies, and removes them from the TV on the next sync. Files in your folders aren't touched and
+                      aren't imported again.
+                    </p>
                   )}
+                  {managedDeletes < deletable.length && <p>Uploads made elsewhere, which vigo has no copy of, are removed from the TV.</p>}
+                  <p>This can't be undone.</p>
+                  {skipped > 0 && <p>{skipped} selected item{skipped === 1 ? " is" : "s are"} skipped: Art Store art can't be deleted.</p>}
                 </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
