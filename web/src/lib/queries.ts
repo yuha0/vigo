@@ -75,3 +75,14 @@ export function useSetArtMode() {
     meta: { action: "Change Art Mode" },
   });
 }
+
+/** Sets the TV's slideshow; 0 minutes turns it off. */
+export function useUpdateSlideshow() {
+  const client = useClient(TVService);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (req: { intervalMinutes: number; shuffle: boolean }) => client.updateSlideshow(req),
+    onSuccess: (res) => setStatus(qc, res.status),
+    meta: { action: "Change the slideshow" },
+  });
+}

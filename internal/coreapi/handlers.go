@@ -128,6 +128,14 @@ func (h *handlers) SendKey(ctx context.Context, req *connect.Request[corev1.Send
 	return connect.NewResponse(&corev1.SendKeyResponse{}), nil
 }
 
+func (h *handlers) UpdateSlideshow(ctx context.Context, req *connect.Request[corev1.UpdateSlideshowRequest]) (*connect.Response[corev1.UpdateSlideshowResponse], error) {
+	st, err := h.tv.UpdateSlideshow(ctx, req.Msg.IntervalMinutes, req.Msg.Shuffle)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&corev1.UpdateSlideshowResponse{Status: st}), nil
+}
+
 func (h *handlers) ListArt(ctx context.Context, req *connect.Request[corev1.ListArtRequest]) (*connect.Response[corev1.ListArtResponse], error) {
 	arts, cats, err := h.tv.ListArt(ctx, req.Msg.CategoryId)
 	if err != nil {

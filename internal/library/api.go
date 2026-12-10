@@ -28,8 +28,8 @@ const (
 	maxPageSize     = 500
 )
 
-const artworkColumns = `a.id, a.tv_content_id, COALESCE(t.content_type, ''), a.width, a.height, a.size_bytes,
-	a.sync_state, a.sync_error, a.updated_at, a.added_at`
+const artworkColumns = `a.id, a.tv_content_id, COALESCE(t.content_type, ''),
+	a.width, a.height, a.size_bytes, a.sync_state, a.sync_error, a.updated_at, a.added_at`
 
 const artworkFrom = `FROM artworks a LEFT JOIN tv_items t ON t.content_id = a.tv_content_id AND t.gone_at IS NULL`
 

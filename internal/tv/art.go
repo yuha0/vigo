@@ -302,7 +302,7 @@ func (s *Service) DeleteArt(ctx context.Context, ids []string) ([]string, error)
 	}
 	var fresh []string
 	for _, id := range deleted {
-		s.forgetArtwork(ctx, id)
+		s.forgetArtwork(ctx, conn, id)
 		if s.announce("deleted:" + id) {
 			fresh = append(fresh, id)
 		}
@@ -313,8 +313,12 @@ func (s *Service) DeleteArt(ctx context.Context, ids []string) ([]string, error)
 	return deleted, nil
 }
 
-func (s *Service) forgetArtwork(ctx context.Context, id string) {
-	s.selectionDeleted(ctx, id)
+// forgetArtwork drops a deleted artwork. When it was the selected one the
+// TV has already moved on, so the selection is re-read.
+func (s *Service) forgetArtwork(ctx context.Context, conn samsung.ArtConn, id string) {
+	if s.selectedID() == id {
+		s.refreshSelected(ctx, conn)
+	}
 	if h := s.libraryHook(); h != nil {
 		h.TVContentDeleted(id)
 	}

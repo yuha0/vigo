@@ -23,11 +23,6 @@ type Store interface {
 	// TokenRejected records that the TV refused the token.
 	TokenRejected(ctx context.Context) error
 
-	// Selection returns the persisted selection record, or nil.
-	Selection(ctx context.Context) ([]byte, error)
-	// SetSelection replaces it; nil deletes it.
-	SetSelection(ctx context.Context, record []byte) error
-
 	// Uploads returns the upload tally, content id to bytes.
 	Uploads(ctx context.Context) (map[string]int64, error)
 	SetUpload(ctx context.Context, contentID string, bytes int64) error
@@ -53,7 +48,6 @@ type MemoryStore struct {
 	clientName    string
 	tokenVerified bool
 	tokenRejected bool
-	selection     []byte
 	uploads       map[string]int64
 	models        []string
 	acked         map[string]bool
@@ -109,19 +103,6 @@ func (m *MemoryStore) TokenState() (verified, rejected bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.tokenVerified, m.tokenRejected
-}
-
-func (m *MemoryStore) Selection(context.Context) ([]byte, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return slices.Clone(m.selection), nil
-}
-
-func (m *MemoryStore) SetSelection(_ context.Context, record []byte) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.selection = slices.Clone(record)
-	return nil
 }
 
 func (m *MemoryStore) Uploads(context.Context) (map[string]int64, error) {

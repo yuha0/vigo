@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vigo/core/v1/core.proto.
  */
 export const file_vigo_core_v1_core: GenFile = /*@__PURE__*/
-  fileDesc("Chd2aWdvL2NvcmUvdjEvY29yZS5wcm90bxIMdmlnby5jb3JlLnYxIvgCCgZTdGF0dXMSJwoFcG93ZXIYASABKA4yGC52aWdvLmNvcmUudjEuUG93ZXJTdGF0ZRIsCghhcnRfbW9kZRgCIAEoDjIaLnZpZ28uY29yZS52MS5BcnRNb2RlU3RhdGUSMQoKY29ubmVjdGlvbhgDIAEoDjIdLnZpZ28uY29yZS52MS5Db25uZWN0aW9uU3RhdGUSEwoLc2hvd2luZ19hcnQYBCABKAgSLwoMc2VsZWN0ZWRfYXJ0GAUgASgLMhkudmlnby5jb3JlLnYxLlNlbGVjdGVkQXJ0EiQKBmRldmljZRgGIAEoCzIULnZpZ28uY29yZS52MS5EZXZpY2USJwoId2FybmluZ3MYByADKAsyFS52aWdvLmNvcmUudjEuV2FybmluZxIOCgZsZWFkZXIYCCABKAgSDwoHcmVwbGljYRgJIAEoCRIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJhCgtTZWxlY3RlZEFydBISCgpjb250ZW50X2lkGAEgASgJEhAKCG1hdHRlX2lkGAIgASgJEhkKEXBvcnRyYWl0X21hdHRlX2lkGAMgASgJEhEKCWNvbmZpcm1lZBgEIAEoCCKqAQoGRGV2aWNlEg0KBW1vZGVsGAEgASgJEhIKCm1vZGVsX25hbWUYAiABKAkSDAoEbmFtZRgDIAEoCRIUCgxuZXR3b3JrX3R5cGUYBCABKAkSFQoNZmxhc2hfc2l6ZV9nYhgFIAEoBRIeChZzdXBwb3J0c19tb3Rpb25fc2Vuc29yGAYgASgIEiIKGnN1cHBvcnRzX2JyaWdodG5lc3Nfc2Vuc29yGAcgASgIIlMKB1dhcm5pbmcSDAoEY29kZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCISChBHZXRTdGF0dXNSZXF1ZXN0IjkKEUdldFN0YXR1c1Jlc3BvbnNlEiQKBnN0YXR1cxgBIAEoCzIULnZpZ28uY29yZS52MS5TdGF0dXMiEAoOUmVmcmVzaFJlcXVlc3QiNwoPUmVmcmVzaFJlc3BvbnNlEiQKBnN0YXR1cxgBIAEoCzIULnZpZ28uY29yZS52MS5TdGF0dXMiFAoSV2F0Y2hFdmVudHNSZXF1ZXN0IpUDChNXYXRjaEV2ZW50c1Jlc3BvbnNlEigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKBnN0YXR1cxgCIAEoCzIULnZpZ28uY29yZS52MS5TdGF0dXNIABIqCglhcnRfYWRkZWQYAyABKAsyFS52aWdvLmNvcmUudjEuQXJ0d29ya0gAEi8KC2FydF9kZWxldGVkGAQgASgLMhgudmlnby5jb3JlLnYxLkFydERlbGV0ZWRIABIxCgxhcnRfc2VsZWN0ZWQYBSABKAsyGS52aWdvLmNvcmUudjEuU2VsZWN0ZWRBcnRIABIwCg9zZXR0aW5nX2NoYW5nZWQYBiABKAsyFS52aWdvLmNvcmUudjEuU2V0dGluZ0gAEigKB3BhaXJpbmcYByABKAsyFS52aWdvLmNvcmUudjEuUGFpcmluZ0gAEjcKD2xpYnJhcnlfY2hhbmdlZBgIIAEoCzIcLnZpZ28uY29yZS52MS5MaWJyYXJ5Q2hhbmdlZEgAQgcKBWV2ZW50IjkKDkxpYnJhcnlDaGFuZ2VkEhMKC2FydHdvcmtfaWRzGAEgAygJEhIKCnNvdXJjZV9pZHMYAiADKAkiIQoKQXJ0RGVsZXRlZBITCgtjb250ZW50X2lkcxgBIAMoCSIkCg5TaG93QXJ0UmVxdWVzdBISCgpjb250ZW50X2lkGAEgASgJIjcKD1Nob3dBcnRSZXNwb25zZRIkCgZzdGF0dXMYASABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzIh8KEVNldEFydE1vZGVSZXF1ZXN0EgoKAm9uGAEgASgIIjoKElNldEFydE1vZGVSZXNwb25zZRIkCgZzdGF0dXMYASABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzIqUBCgdTZXR0aW5nEgsKA2tleRgBIAEoCRIrCgVyYW5nZRgCIAEoCzIaLnZpZ28uY29yZS52MS5SYW5nZVNldHRpbmdIABIpCgRlbnVtGAMgASgLMhkudmlnby5jb3JlLnYxLkVudW1TZXR0aW5nSAASLQoGdG9nZ2xlGAQgASgLMhsudmlnby5jb3JlLnYxLlRvZ2dsZVNldHRpbmdIAEIGCgRraW5kIjcKDFJhbmdlU2V0dGluZxINCgV2YWx1ZRgBIAEoBRILCgNtaW4YAiABKAUSCwoDbWF4GAMgASgFIi0KC0VudW1TZXR0aW5nEg0KBXZhbHVlGAEgASgJEg8KB29wdGlvbnMYAiADKAkiHgoNVG9nZ2xlU2V0dGluZxINCgV2YWx1ZRgBIAEoCCIVChNMaXN0U2V0dGluZ3NSZXF1ZXN0Ij8KFExpc3RTZXR0aW5nc1Jlc3BvbnNlEicKCHNldHRpbmdzGAEgAygLMhUudmlnby5jb3JlLnYxLlNldHRpbmcibQoUVXBkYXRlU2V0dGluZ1JlcXVlc3QSCwoDa2V5GAEgASgJEhMKCWludF92YWx1ZRgCIAEoBUgAEhQKCmVudW1fdmFsdWUYAyABKAlIABIUCgpib29sX3ZhbHVlGAQgASgISABCBwoFdmFsdWUiUgoVVXBkYXRlU2V0dGluZ1Jlc3BvbnNlEiYKB3NldHRpbmcYASABKAsyFS52aWdvLmNvcmUudjEuU2V0dGluZxIRCgljb25maXJtZWQYAiABKAgiRgoOU2VuZEtleVJlcXVlc3QSCwoDa2V5GAEgASgJEicKBmFjdGlvbhgCIAEoDjIXLnZpZ28uY29yZS52MS5LZXlBY3Rpb24iEQoPU2VuZEtleVJlc3BvbnNlIosCCgdBcnR3b3JrEhIKCmNvbnRlbnRfaWQYASABKAkSLwoMY29udGVudF90eXBlGAIgASgOMhkudmlnby5jb3JlLnYxLkNvbnRlbnRUeXBlEhQKDGNhdGVnb3J5X2lkcxgDIAMoCRIQCghtYXR0ZV9pZBgEIAEoCRIZChFwb3J0cmFpdF9tYXR0ZV9pZBgFIAEoCRINCgV3aWR0aBgGIAEoBRIOCgZoZWlnaHQYByABKAUSLgoKaW1hZ2VfZGF0ZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJc2xpZGVzaG93GAkgASgIEhYKDnVwbG9hZGVkX2J5dGVzGAogASgDIiUKDkxpc3RBcnRSZXF1ZXN0EhMKC2NhdGVnb3J5X2lkGAEgASgJIlAKD0xpc3RBcnRSZXNwb25zZRInCghhcnR3b3JrcxgBIAMoCzIVLnZpZ28uY29yZS52MS5BcnR3b3JrEhQKDGNhdGVnb3J5X2lkcxgCIAMoCSImChBTZWxlY3RBcnRSZXF1ZXN0EhIKCmNvbnRlbnRfaWQYASABKAkiOQoRU2VsZWN0QXJ0UmVzcG9uc2USJAoGc3RhdHVzGAEgASgLMhQudmlnby5jb3JlLnYxLlN0YXR1cyInChBEZWxldGVBcnRSZXF1ZXN0EhMKC2NvbnRlbnRfaWRzGAEgAygJIjAKEURlbGV0ZUFydFJlc3BvbnNlEhsKE2RlbGV0ZWRfY29udGVudF9pZHMYASADKAkiEwoRTGlzdE1hdHRlc1JlcXVlc3QiJwoKTWF0dGVDb2xvchIMCgRuYW1lGAEgASgJEgsKA2hleBgCIAEoCSJTChJMaXN0TWF0dGVzUmVzcG9uc2USEwoLbWF0dGVfdHlwZXMYASADKAkSKAoGY29sb3JzGAIgAygLMhgudmlnby5jb3JlLnYxLk1hdHRlQ29sb3IiVQoSQ2hhbmdlTWF0dGVSZXF1ZXN0EhIKCmNvbnRlbnRfaWQYASABKAkSEAoIbWF0dGVfaWQYAiABKAkSGQoRcG9ydHJhaXRfbWF0dGVfaWQYAyABKAkiPQoTQ2hhbmdlTWF0dGVSZXNwb25zZRImCgdhcnR3b3JrGAEgASgLMhUudmlnby5jb3JlLnYxLkFydHdvcmsicwoHUGFpcmluZxIpCgVzdGF0ZRgBIAEoDjIaLnZpZ28uY29yZS52MS5QYWlyaW5nU3RhdGUSDwoHbWVzc2FnZRgCIAEoCRIsCghkZWFkbGluZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEwoRR2V0UGFpcmluZ1JlcXVlc3QiPAoSR2V0UGFpcmluZ1Jlc3BvbnNlEiYKB3BhaXJpbmcYASABKAsyFS52aWdvLmNvcmUudjEuUGFpcmluZyIVChNTdGFydFBhaXJpbmdSZXF1ZXN0Ij4KFFN0YXJ0UGFpcmluZ1Jlc3BvbnNlEiYKB3BhaXJpbmcYASABKAsyFS52aWdvLmNvcmUudjEuUGFpcmluZyIWChRDYW5jZWxQYWlyaW5nUmVxdWVzdCI/ChVDYW5jZWxQYWlyaW5nUmVzcG9uc2USJgoHcGFpcmluZxgBIAEoCzIVLnZpZ28uY29yZS52MS5QYWlyaW5nIj8KBkNvbmZpZxIPCgd0dl9ob3N0GAEgASgJEg8KB3R2X3BvcnQYAiABKAUSEwoLY2xpZW50X25hbWUYAyABKAkiEgoQR2V0Q29uZmlnUmVxdWVzdCI5ChFHZXRDb25maWdSZXNwb25zZRIkCgZjb25maWcYASABKAsyFC52aWdvLmNvcmUudjEuQ29uZmlnIjsKE1VwZGF0ZUNvbmZpZ1JlcXVlc3QSJAoGY29uZmlnGAEgASgLMhQudmlnby5jb3JlLnYxLkNvbmZpZyI8ChRVcGRhdGVDb25maWdSZXNwb25zZRIkCgZjb25maWcYASABKAsyFC52aWdvLmNvcmUudjEuQ29uZmlnKnMKClBvd2VyU3RhdGUSGwoXUE9XRVJfU1RBVEVfVU5TUEVDSUZJRUQQABISCg5QT1dFUl9TVEFURV9PThABEhcKE1BPV0VSX1NUQVRFX1NUQU5EQlkQAhIbChdQT1dFUl9TVEFURV9VTlJFQUNIQUJMRRADKl0KDEFydE1vZGVTdGF0ZRIeChpBUlRfTU9ERV9TVEFURV9VTlNQRUNJRklFRBAAEhUKEUFSVF9NT0RFX1NUQVRFX09OEAESFgoSQVJUX01PREVfU1RBVEVfT0ZGEAIqgAIKD0Nvbm5lY3Rpb25TdGF0ZRIgChxDT05ORUNUSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASIQodQ09OTkVDVElPTl9TVEFURV9ESVNDT05ORUNURUQQARIfChtDT05ORUNUSU9OX1NUQVRFX0NPTk5FQ1RJTkcQAhIeChpDT05ORUNUSU9OX1NUQVRFX0NPTk5FQ1RFRBADEh8KG0NPTk5FQ1RJT05fU1RBVEVfTk9UX1BBSVJFRBAEEiAKHENPTk5FQ1RJT05fU1RBVEVfTk9fQVJUX0hPU1QQBRIkCiBDT05ORUNUSU9OX1NUQVRFX1NUQU5EQllfUkVQTElDQRAGKmsKCUtleUFjdGlvbhIaChZLRVlfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFAoQS0VZX0FDVElPTl9DTElDSxABEhQKEEtFWV9BQ1RJT05fUFJFU1MQAhIWChJLRVlfQUNUSU9OX1JFTEVBU0UQAyp6CgtDb250ZW50VHlwZRIcChhDT05URU5UX1RZUEVfVU5TUEVDSUZJRUQQABIXChNDT05URU5UX1RZUEVfTU9CSUxFEAESGwoXQ09OVEVOVF9UWVBFX1BSRUlOU1RBTEwQAhIXChNDT05URU5UX1RZUEVfU0VSVkVSEAMqogEKDFBhaXJpbmdTdGF0ZRIdChlQQUlSSU5HX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWUEFJUklOR19TVEFURV9VTlBBSVJFRBABEiMKH1BBSVJJTkdfU1RBVEVfV0FJVElOR19GT1JfQUxMT1cQAhIYChRQQUlSSU5HX1NUQVRFX1BBSVJFRBADEhgKFFBBSVJJTkdfU1RBVEVfRkFJTEVEEAQyiQUKCVRWU2VydmljZRJMCglHZXRTdGF0dXMSHi52aWdvLmNvcmUudjEuR2V0U3RhdHVzUmVxdWVzdBofLnZpZ28uY29yZS52MS5HZXRTdGF0dXNSZXNwb25zZRJUCgtXYXRjaEV2ZW50cxIgLnZpZ28uY29yZS52MS5XYXRjaEV2ZW50c1JlcXVlc3QaIS52aWdvLmNvcmUudjEuV2F0Y2hFdmVudHNSZXNwb25zZTABEkYKB1JlZnJlc2gSHC52aWdvLmNvcmUudjEuUmVmcmVzaFJlcXVlc3QaHS52aWdvLmNvcmUudjEuUmVmcmVzaFJlc3BvbnNlEkYKB1Nob3dBcnQSHC52aWdvLmNvcmUudjEuU2hvd0FydFJlcXVlc3QaHS52aWdvLmNvcmUudjEuU2hvd0FydFJlc3BvbnNlEk8KClNldEFydE1vZGUSHy52aWdvLmNvcmUudjEuU2V0QXJ0TW9kZVJlcXVlc3QaIC52aWdvLmNvcmUudjEuU2V0QXJ0TW9kZVJlc3BvbnNlElUKDExpc3RTZXR0aW5ncxIhLnZpZ28uY29yZS52MS5MaXN0U2V0dGluZ3NSZXF1ZXN0GiIudmlnby5jb3JlLnYxLkxpc3RTZXR0aW5nc1Jlc3BvbnNlElgKDVVwZGF0ZVNldHRpbmcSIi52aWdvLmNvcmUudjEuVXBkYXRlU2V0dGluZ1JlcXVlc3QaIy52aWdvLmNvcmUudjEuVXBkYXRlU2V0dGluZ1Jlc3BvbnNlEkYKB1NlbmRLZXkSHC52aWdvLmNvcmUudjEuU2VuZEtleVJlcXVlc3QaHS52aWdvLmNvcmUudjEuU2VuZEtleVJlc3BvbnNlMpUDCgpBcnRTZXJ2aWNlEkYKB0xpc3RBcnQSHC52aWdvLmNvcmUudjEuTGlzdEFydFJlcXVlc3QaHS52aWdvLmNvcmUudjEuTGlzdEFydFJlc3BvbnNlEkwKCVNlbGVjdEFydBIeLnZpZ28uY29yZS52MS5TZWxlY3RBcnRSZXF1ZXN0Gh8udmlnby5jb3JlLnYxLlNlbGVjdEFydFJlc3BvbnNlEkwKCURlbGV0ZUFydBIeLnZpZ28uY29yZS52MS5EZWxldGVBcnRSZXF1ZXN0Gh8udmlnby5jb3JlLnYxLkRlbGV0ZUFydFJlc3BvbnNlEk8KCkxpc3RNYXR0ZXMSHy52aWdvLmNvcmUudjEuTGlzdE1hdHRlc1JlcXVlc3QaIC52aWdvLmNvcmUudjEuTGlzdE1hdHRlc1Jlc3BvbnNlElIKC0NoYW5nZU1hdHRlEiAudmlnby5jb3JlLnYxLkNoYW5nZU1hdHRlUmVxdWVzdBohLnZpZ28uY29yZS52MS5DaGFuZ2VNYXR0ZVJlc3BvbnNlMpICCg5QYWlyaW5nU2VydmljZRJPCgpHZXRQYWlyaW5nEh8udmlnby5jb3JlLnYxLkdldFBhaXJpbmdSZXF1ZXN0GiAudmlnby5jb3JlLnYxLkdldFBhaXJpbmdSZXNwb25zZRJVCgxTdGFydFBhaXJpbmcSIS52aWdvLmNvcmUudjEuU3RhcnRQYWlyaW5nUmVxdWVzdBoiLnZpZ28uY29yZS52MS5TdGFydFBhaXJpbmdSZXNwb25zZRJYCg1DYW5jZWxQYWlyaW5nEiIudmlnby5jb3JlLnYxLkNhbmNlbFBhaXJpbmdSZXF1ZXN0GiMudmlnby5jb3JlLnYxLkNhbmNlbFBhaXJpbmdSZXNwb25zZTK0AQoNQ29uZmlnU2VydmljZRJMCglHZXRDb25maWcSHi52aWdvLmNvcmUudjEuR2V0Q29uZmlnUmVxdWVzdBofLnZpZ28uY29yZS52MS5HZXRDb25maWdSZXNwb25zZRJVCgxVcGRhdGVDb25maWcSIS52aWdvLmNvcmUudjEuVXBkYXRlQ29uZmlnUmVxdWVzdBoiLnZpZ28uY29yZS52MS5VcGRhdGVDb25maWdSZXNwb25zZUIyWjBnaXRodWIuY29tL3l1aGEwL3ZpZ28vZ2VuL2dvL3ZpZ28vY29yZS92MTtjb3JldjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chd2aWdvL2NvcmUvdjEvY29yZS5wcm90bxIMdmlnby5jb3JlLnYxIqQDCgZTdGF0dXMSJwoFcG93ZXIYASABKA4yGC52aWdvLmNvcmUudjEuUG93ZXJTdGF0ZRIsCghhcnRfbW9kZRgCIAEoDjIaLnZpZ28uY29yZS52MS5BcnRNb2RlU3RhdGUSMQoKY29ubmVjdGlvbhgDIAEoDjIdLnZpZ28uY29yZS52MS5Db25uZWN0aW9uU3RhdGUSEwoLc2hvd2luZ19hcnQYBCABKAgSLwoMc2VsZWN0ZWRfYXJ0GAUgASgLMhkudmlnby5jb3JlLnYxLlNlbGVjdGVkQXJ0EiQKBmRldmljZRgGIAEoCzIULnZpZ28uY29yZS52MS5EZXZpY2USJwoId2FybmluZ3MYByADKAsyFS52aWdvLmNvcmUudjEuV2FybmluZxIOCgZsZWFkZXIYCCABKAgSDwoHcmVwbGljYRgJIAEoCRIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIqCglzbGlkZXNob3cYCyABKAsyFy52aWdvLmNvcmUudjEuU2xpZGVzaG93Il8KC1NlbGVjdGVkQXJ0EhIKCmNvbnRlbnRfaWQYASABKAkSEAoIbWF0dGVfaWQYAiABKAkSGQoRcG9ydHJhaXRfbWF0dGVfaWQYAyABKAlKBAgEEAVSCWNvbmZpcm1lZCJQCglTbGlkZXNob3cSGAoQaW50ZXJ2YWxfbWludXRlcxgBIAEoBRIPCgdzaHVmZmxlGAIgASgIEhgKEGludGVydmFsX29wdGlvbnMYAyADKAUiqgEKBkRldmljZRINCgVtb2RlbBgBIAEoCRISCgptb2RlbF9uYW1lGAIgASgJEgwKBG5hbWUYAyABKAkSFAoMbmV0d29ya190eXBlGAQgASgJEhUKDWZsYXNoX3NpemVfZ2IYBSABKAUSHgoWc3VwcG9ydHNfbW90aW9uX3NlbnNvchgGIAEoCBIiChpzdXBwb3J0c19icmlnaHRuZXNzX3NlbnNvchgHIAEoCCJTCgdXYXJuaW5nEgwKBGNvZGUYASABKAkSDwoHbWVzc2FnZRgCIAEoCRIpCgVzaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEgoQR2V0U3RhdHVzUmVxdWVzdCI5ChFHZXRTdGF0dXNSZXNwb25zZRIkCgZzdGF0dXMYASABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzIhAKDlJlZnJlc2hSZXF1ZXN0IjcKD1JlZnJlc2hSZXNwb25zZRIkCgZzdGF0dXMYASABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzIhQKEldhdGNoRXZlbnRzUmVxdWVzdCKVAwoTV2F0Y2hFdmVudHNSZXNwb25zZRIoCgR0aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgZzdGF0dXMYAiABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzSAASKgoJYXJ0X2FkZGVkGAMgASgLMhUudmlnby5jb3JlLnYxLkFydHdvcmtIABIvCgthcnRfZGVsZXRlZBgEIAEoCzIYLnZpZ28uY29yZS52MS5BcnREZWxldGVkSAASMQoMYXJ0X3NlbGVjdGVkGAUgASgLMhkudmlnby5jb3JlLnYxLlNlbGVjdGVkQXJ0SAASMAoPc2V0dGluZ19jaGFuZ2VkGAYgASgLMhUudmlnby5jb3JlLnYxLlNldHRpbmdIABIoCgdwYWlyaW5nGAcgASgLMhUudmlnby5jb3JlLnYxLlBhaXJpbmdIABI3Cg9saWJyYXJ5X2NoYW5nZWQYCCABKAsyHC52aWdvLmNvcmUudjEuTGlicmFyeUNoYW5nZWRIAEIHCgVldmVudCJDChZVcGRhdGVTbGlkZXNob3dSZXF1ZXN0EhgKEGludGVydmFsX21pbnV0ZXMYASABKAUSDwoHc2h1ZmZsZRgCIAEoCCI/ChdVcGRhdGVTbGlkZXNob3dSZXNwb25zZRIkCgZzdGF0dXMYASABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzIjkKDkxpYnJhcnlDaGFuZ2VkEhMKC2FydHdvcmtfaWRzGAEgAygJEhIKCnNvdXJjZV9pZHMYAiADKAkiIQoKQXJ0RGVsZXRlZBITCgtjb250ZW50X2lkcxgBIAMoCSIkCg5TaG93QXJ0UmVxdWVzdBISCgpjb250ZW50X2lkGAEgASgJIjcKD1Nob3dBcnRSZXNwb25zZRIkCgZzdGF0dXMYASABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzIh8KEVNldEFydE1vZGVSZXF1ZXN0EgoKAm9uGAEgASgIIjoKElNldEFydE1vZGVSZXNwb25zZRIkCgZzdGF0dXMYASABKAsyFC52aWdvLmNvcmUudjEuU3RhdHVzIqUBCgdTZXR0aW5nEgsKA2tleRgBIAEoCRIrCgVyYW5nZRgCIAEoCzIaLnZpZ28uY29yZS52MS5SYW5nZVNldHRpbmdIABIpCgRlbnVtGAMgASgLMhkudmlnby5jb3JlLnYxLkVudW1TZXR0aW5nSAASLQoGdG9nZ2xlGAQgASgLMhsudmlnby5jb3JlLnYxLlRvZ2dsZVNldHRpbmdIAEIGCgRraW5kIjcKDFJhbmdlU2V0dGluZxINCgV2YWx1ZRgBIAEoBRILCgNtaW4YAiABKAUSCwoDbWF4GAMgASgFIi0KC0VudW1TZXR0aW5nEg0KBXZhbHVlGAEgASgJEg8KB29wdGlvbnMYAiADKAkiHgoNVG9nZ2xlU2V0dGluZxINCgV2YWx1ZRgBIAEoCCIVChNMaXN0U2V0dGluZ3NSZXF1ZXN0Ij8KFExpc3RTZXR0aW5nc1Jlc3BvbnNlEicKCHNldHRpbmdzGAEgAygLMhUudmlnby5jb3JlLnYxLlNldHRpbmcibQoUVXBkYXRlU2V0dGluZ1JlcXVlc3QSCwoDa2V5GAEgASgJEhMKCWludF92YWx1ZRgCIAEoBUgAEhQKCmVudW1fdmFsdWUYAyABKAlIABIUCgpib29sX3ZhbHVlGAQgASgISABCBwoFdmFsdWUiUgoVVXBkYXRlU2V0dGluZ1Jlc3BvbnNlEiYKB3NldHRpbmcYASABKAsyFS52aWdvLmNvcmUudjEuU2V0dGluZxIRCgljb25maXJtZWQYAiABKAgiRgoOU2VuZEtleVJlcXVlc3QSCwoDa2V5GAEgASgJEicKBmFjdGlvbhgCIAEoDjIXLnZpZ28uY29yZS52MS5LZXlBY3Rpb24iEQoPU2VuZEtleVJlc3BvbnNlIosCCgdBcnR3b3JrEhIKCmNvbnRlbnRfaWQYASABKAkSLwoMY29udGVudF90eXBlGAIgASgOMhkudmlnby5jb3JlLnYxLkNvbnRlbnRUeXBlEhQKDGNhdGVnb3J5X2lkcxgDIAMoCRIQCghtYXR0ZV9pZBgEIAEoCRIZChFwb3J0cmFpdF9tYXR0ZV9pZBgFIAEoCRINCgV3aWR0aBgGIAEoBRIOCgZoZWlnaHQYByABKAUSLgoKaW1hZ2VfZGF0ZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJc2xpZGVzaG93GAkgASgIEhYKDnVwbG9hZGVkX2J5dGVzGAogASgDIiUKDkxpc3RBcnRSZXF1ZXN0EhMKC2NhdGVnb3J5X2lkGAEgASgJIlAKD0xpc3RBcnRSZXNwb25zZRInCghhcnR3b3JrcxgBIAMoCzIVLnZpZ28uY29yZS52MS5BcnR3b3JrEhQKDGNhdGVnb3J5X2lkcxgCIAMoCSImChBTZWxlY3RBcnRSZXF1ZXN0EhIKCmNvbnRlbnRfaWQYASABKAkiOQoRU2VsZWN0QXJ0UmVzcG9uc2USJAoGc3RhdHVzGAEgASgLMhQudmlnby5jb3JlLnYxLlN0YXR1cyInChBEZWxldGVBcnRSZXF1ZXN0EhMKC2NvbnRlbnRfaWRzGAEgAygJIjAKEURlbGV0ZUFydFJlc3BvbnNlEhsKE2RlbGV0ZWRfY29udGVudF9pZHMYASADKAkiEwoRTGlzdE1hdHRlc1JlcXVlc3QiJwoKTWF0dGVDb2xvchIMCgRuYW1lGAEgASgJEgsKA2hleBgCIAEoCSJTChJMaXN0TWF0dGVzUmVzcG9uc2USEwoLbWF0dGVfdHlwZXMYASADKAkSKAoGY29sb3JzGAIgAygLMhgudmlnby5jb3JlLnYxLk1hdHRlQ29sb3IiVQoSQ2hhbmdlTWF0dGVSZXF1ZXN0EhIKCmNvbnRlbnRfaWQYASABKAkSEAoIbWF0dGVfaWQYAiABKAkSGQoRcG9ydHJhaXRfbWF0dGVfaWQYAyABKAkiPQoTQ2hhbmdlTWF0dGVSZXNwb25zZRImCgdhcnR3b3JrGAEgASgLMhUudmlnby5jb3JlLnYxLkFydHdvcmsicwoHUGFpcmluZxIpCgVzdGF0ZRgBIAEoDjIaLnZpZ28uY29yZS52MS5QYWlyaW5nU3RhdGUSDwoHbWVzc2FnZRgCIAEoCRIsCghkZWFkbGluZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEwoRR2V0UGFpcmluZ1JlcXVlc3QiPAoSR2V0UGFpcmluZ1Jlc3BvbnNlEiYKB3BhaXJpbmcYASABKAsyFS52aWdvLmNvcmUudjEuUGFpcmluZyIVChNTdGFydFBhaXJpbmdSZXF1ZXN0Ij4KFFN0YXJ0UGFpcmluZ1Jlc3BvbnNlEiYKB3BhaXJpbmcYASABKAsyFS52aWdvLmNvcmUudjEuUGFpcmluZyIWChRDYW5jZWxQYWlyaW5nUmVxdWVzdCI/ChVDYW5jZWxQYWlyaW5nUmVzcG9uc2USJgoHcGFpcmluZxgBIAEoCzIVLnZpZ28uY29yZS52MS5QYWlyaW5nIj8KBkNvbmZpZxIPCgd0dl9ob3N0GAEgASgJEg8KB3R2X3BvcnQYAiABKAUSEwoLY2xpZW50X25hbWUYAyABKAkiEgoQR2V0Q29uZmlnUmVxdWVzdCI5ChFHZXRDb25maWdSZXNwb25zZRIkCgZjb25maWcYASABKAsyFC52aWdvLmNvcmUudjEuQ29uZmlnIjsKE1VwZGF0ZUNvbmZpZ1JlcXVlc3QSJAoGY29uZmlnGAEgASgLMhQudmlnby5jb3JlLnYxLkNvbmZpZyI8ChRVcGRhdGVDb25maWdSZXNwb25zZRIkCgZjb25maWcYASABKAsyFC52aWdvLmNvcmUudjEuQ29uZmlnKnMKClBvd2VyU3RhdGUSGwoXUE9XRVJfU1RBVEVfVU5TUEVDSUZJRUQQABISCg5QT1dFUl9TVEFURV9PThABEhcKE1BPV0VSX1NUQVRFX1NUQU5EQlkQAhIbChdQT1dFUl9TVEFURV9VTlJFQUNIQUJMRRADKl0KDEFydE1vZGVTdGF0ZRIeChpBUlRfTU9ERV9TVEFURV9VTlNQRUNJRklFRBAAEhUKEUFSVF9NT0RFX1NUQVRFX09OEAESFgoSQVJUX01PREVfU1RBVEVfT0ZGEAIqgAIKD0Nvbm5lY3Rpb25TdGF0ZRIgChxDT05ORUNUSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASIQodQ09OTkVDVElPTl9TVEFURV9ESVNDT05ORUNURUQQARIfChtDT05ORUNUSU9OX1NUQVRFX0NPTk5FQ1RJTkcQAhIeChpDT05ORUNUSU9OX1NUQVRFX0NPTk5FQ1RFRBADEh8KG0NPTk5FQ1RJT05fU1RBVEVfTk9UX1BBSVJFRBAEEiAKHENPTk5FQ1RJT05fU1RBVEVfTk9fQVJUX0hPU1QQBRIkCiBDT05ORUNUSU9OX1NUQVRFX1NUQU5EQllfUkVQTElDQRAGKmsKCUtleUFjdGlvbhIaChZLRVlfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFAoQS0VZX0FDVElPTl9DTElDSxABEhQKEEtFWV9BQ1RJT05fUFJFU1MQAhIWChJLRVlfQUNUSU9OX1JFTEVBU0UQAyp6CgtDb250ZW50VHlwZRIcChhDT05URU5UX1RZUEVfVU5TUEVDSUZJRUQQABIXChNDT05URU5UX1RZUEVfTU9CSUxFEAESGwoXQ09OVEVOVF9UWVBFX1BSRUlOU1RBTEwQAhIXChNDT05URU5UX1RZUEVfU0VSVkVSEAMqogEKDFBhaXJpbmdTdGF0ZRIdChlQQUlSSU5HX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWUEFJUklOR19TVEFURV9VTlBBSVJFRBABEiMKH1BBSVJJTkdfU1RBVEVfV0FJVElOR19GT1JfQUxMT1cQAhIYChRQQUlSSU5HX1NUQVRFX1BBSVJFRBADEhgKFFBBSVJJTkdfU1RBVEVfRkFJTEVEEAQy6QUKCVRWU2VydmljZRJMCglHZXRTdGF0dXMSHi52aWdvLmNvcmUudjEuR2V0U3RhdHVzUmVxdWVzdBofLnZpZ28uY29yZS52MS5HZXRTdGF0dXNSZXNwb25zZRJUCgtXYXRjaEV2ZW50cxIgLnZpZ28uY29yZS52MS5XYXRjaEV2ZW50c1JlcXVlc3QaIS52aWdvLmNvcmUudjEuV2F0Y2hFdmVudHNSZXNwb25zZTABEkYKB1JlZnJlc2gSHC52aWdvLmNvcmUudjEuUmVmcmVzaFJlcXVlc3QaHS52aWdvLmNvcmUudjEuUmVmcmVzaFJlc3BvbnNlEkYKB1Nob3dBcnQSHC52aWdvLmNvcmUudjEuU2hvd0FydFJlcXVlc3QaHS52aWdvLmNvcmUudjEuU2hvd0FydFJlc3BvbnNlEk8KClNldEFydE1vZGUSHy52aWdvLmNvcmUudjEuU2V0QXJ0TW9kZVJlcXVlc3QaIC52aWdvLmNvcmUudjEuU2V0QXJ0TW9kZVJlc3BvbnNlElUKDExpc3RTZXR0aW5ncxIhLnZpZ28uY29yZS52MS5MaXN0U2V0dGluZ3NSZXF1ZXN0GiIudmlnby5jb3JlLnYxLkxpc3RTZXR0aW5nc1Jlc3BvbnNlElgKDVVwZGF0ZVNldHRpbmcSIi52aWdvLmNvcmUudjEuVXBkYXRlU2V0dGluZ1JlcXVlc3QaIy52aWdvLmNvcmUudjEuVXBkYXRlU2V0dGluZ1Jlc3BvbnNlEkYKB1NlbmRLZXkSHC52aWdvLmNvcmUudjEuU2VuZEtleVJlcXVlc3QaHS52aWdvLmNvcmUudjEuU2VuZEtleVJlc3BvbnNlEl4KD1VwZGF0ZVNsaWRlc2hvdxIkLnZpZ28uY29yZS52MS5VcGRhdGVTbGlkZXNob3dSZXF1ZXN0GiUudmlnby5jb3JlLnYxLlVwZGF0ZVNsaWRlc2hvd1Jlc3BvbnNlMpUDCgpBcnRTZXJ2aWNlEkYKB0xpc3RBcnQSHC52aWdvLmNvcmUudjEuTGlzdEFydFJlcXVlc3QaHS52aWdvLmNvcmUudjEuTGlzdEFydFJlc3BvbnNlEkwKCVNlbGVjdEFydBIeLnZpZ28uY29yZS52MS5TZWxlY3RBcnRSZXF1ZXN0Gh8udmlnby5jb3JlLnYxLlNlbGVjdEFydFJlc3BvbnNlEkwKCURlbGV0ZUFydBIeLnZpZ28uY29yZS52MS5EZWxldGVBcnRSZXF1ZXN0Gh8udmlnby5jb3JlLnYxLkRlbGV0ZUFydFJlc3BvbnNlEk8KCkxpc3RNYXR0ZXMSHy52aWdvLmNvcmUudjEuTGlzdE1hdHRlc1JlcXVlc3QaIC52aWdvLmNvcmUudjEuTGlzdE1hdHRlc1Jlc3BvbnNlElIKC0NoYW5nZU1hdHRlEiAudmlnby5jb3JlLnYxLkNoYW5nZU1hdHRlUmVxdWVzdBohLnZpZ28uY29yZS52MS5DaGFuZ2VNYXR0ZVJlc3BvbnNlMpICCg5QYWlyaW5nU2VydmljZRJPCgpHZXRQYWlyaW5nEh8udmlnby5jb3JlLnYxLkdldFBhaXJpbmdSZXF1ZXN0GiAudmlnby5jb3JlLnYxLkdldFBhaXJpbmdSZXNwb25zZRJVCgxTdGFydFBhaXJpbmcSIS52aWdvLmNvcmUudjEuU3RhcnRQYWlyaW5nUmVxdWVzdBoiLnZpZ28uY29yZS52MS5TdGFydFBhaXJpbmdSZXNwb25zZRJYCg1DYW5jZWxQYWlyaW5nEiIudmlnby5jb3JlLnYxLkNhbmNlbFBhaXJpbmdSZXF1ZXN0GiMudmlnby5jb3JlLnYxLkNhbmNlbFBhaXJpbmdSZXNwb25zZTK0AQoNQ29uZmlnU2VydmljZRJMCglHZXRDb25maWcSHi52aWdvLmNvcmUudjEuR2V0Q29uZmlnUmVxdWVzdBofLnZpZ28uY29yZS52MS5HZXRDb25maWdSZXNwb25zZRJVCgxVcGRhdGVDb25maWcSIS52aWdvLmNvcmUudjEuVXBkYXRlQ29uZmlnUmVxdWVzdBoiLnZpZ28uY29yZS52MS5VcGRhdGVDb25maWdSZXNwb25zZUIyWjBnaXRodWIuY29tL3l1aGEwL3ZpZ28vZ2VuL2dvL3ZpZ28vY29yZS92MTtjb3JldjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vigo.core.v1.Status
@@ -41,7 +41,7 @@ export type Status = Message<"vigo.core.v1.Status"> & {
   showingArt: boolean;
 
   /**
-   * What the TV has selected. The panel converges to it with a lag of minutes.
+   * The artwork the TV has selected. Shown whenever the panel shows art.
    *
    * @generated from field: vigo.core.v1.SelectedArt selected_art = 5;
    */
@@ -71,6 +71,13 @@ export type Status = Message<"vigo.core.v1.Status"> & {
    * @generated from field: google.protobuf.Timestamp updated_at = 10;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * Unset until the TV has been read.
+   *
+   * @generated from field: vigo.core.v1.Slideshow slideshow = 11;
+   */
+  slideshow?: Slideshow | undefined;
 };
 
 /**
@@ -98,15 +105,6 @@ export type SelectedArt = Message<"vigo.core.v1.SelectedArt"> & {
    * @generated from field: string portrait_matte_id = 3;
    */
   portraitMatteId: string;
-
-  /**
-   * True when the TV confirmed this selection (a select_image reply or an
-   * image_selected event). False when it only comes from get_current_artwork,
-   * which can report a stale artwork for hours.
-   *
-   * @generated from field: bool confirmed = 4;
-   */
-  confirmed: boolean;
 };
 
 /**
@@ -115,6 +113,41 @@ export type SelectedArt = Message<"vigo.core.v1.SelectedArt"> & {
  */
 export const SelectedArtSchema: GenMessage<SelectedArt> = /*@__PURE__*/
   messageDesc(file_vigo_core_v1_core, 1);
+
+/**
+ * The TV's own slideshow, which rotates through My Photos.
+ *
+ * @generated from message vigo.core.v1.Slideshow
+ */
+export type Slideshow = Message<"vigo.core.v1.Slideshow"> & {
+  /**
+   * Minutes between artworks; 0 means off.
+   *
+   * @generated from field: int32 interval_minutes = 1;
+   */
+  intervalMinutes: number;
+
+  /**
+   * Random order instead of the TV's order.
+   *
+   * @generated from field: bool shuffle = 2;
+   */
+  shuffle: boolean;
+
+  /**
+   * The intervals the TV accepts, ascending, without 0.
+   *
+   * @generated from field: repeated int32 interval_options = 3;
+   */
+  intervalOptions: number[];
+};
+
+/**
+ * Describes the message vigo.core.v1.Slideshow.
+ * Use `create(SlideshowSchema)` to create a new message.
+ */
+export const SlideshowSchema: GenMessage<Slideshow> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_core, 2);
 
 /**
  * @generated from message vigo.core.v1.Device
@@ -167,7 +200,7 @@ export type Device = Message<"vigo.core.v1.Device"> & {
  * Use `create(DeviceSchema)` to create a new message.
  */
 export const DeviceSchema: GenMessage<Device> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 2);
+  messageDesc(file_vigo_core_v1_core, 3);
 
 /**
  * @generated from message vigo.core.v1.Warning
@@ -196,7 +229,7 @@ export type Warning = Message<"vigo.core.v1.Warning"> & {
  * Use `create(WarningSchema)` to create a new message.
  */
 export const WarningSchema: GenMessage<Warning> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 3);
+  messageDesc(file_vigo_core_v1_core, 4);
 
 /**
  * @generated from message vigo.core.v1.GetStatusRequest
@@ -209,7 +242,7 @@ export type GetStatusRequest = Message<"vigo.core.v1.GetStatusRequest"> & {
  * Use `create(GetStatusRequestSchema)` to create a new message.
  */
 export const GetStatusRequestSchema: GenMessage<GetStatusRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 4);
+  messageDesc(file_vigo_core_v1_core, 5);
 
 /**
  * @generated from message vigo.core.v1.GetStatusResponse
@@ -226,7 +259,7 @@ export type GetStatusResponse = Message<"vigo.core.v1.GetStatusResponse"> & {
  * Use `create(GetStatusResponseSchema)` to create a new message.
  */
 export const GetStatusResponseSchema: GenMessage<GetStatusResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 5);
+  messageDesc(file_vigo_core_v1_core, 6);
 
 /**
  * @generated from message vigo.core.v1.RefreshRequest
@@ -239,7 +272,7 @@ export type RefreshRequest = Message<"vigo.core.v1.RefreshRequest"> & {
  * Use `create(RefreshRequestSchema)` to create a new message.
  */
 export const RefreshRequestSchema: GenMessage<RefreshRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 6);
+  messageDesc(file_vigo_core_v1_core, 7);
 
 /**
  * @generated from message vigo.core.v1.RefreshResponse
@@ -256,7 +289,7 @@ export type RefreshResponse = Message<"vigo.core.v1.RefreshResponse"> & {
  * Use `create(RefreshResponseSchema)` to create a new message.
  */
 export const RefreshResponseSchema: GenMessage<RefreshResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 7);
+  messageDesc(file_vigo_core_v1_core, 8);
 
 /**
  * @generated from message vigo.core.v1.WatchEventsRequest
@@ -269,7 +302,7 @@ export type WatchEventsRequest = Message<"vigo.core.v1.WatchEventsRequest"> & {
  * Use `create(WatchEventsRequestSchema)` to create a new message.
  */
 export const WatchEventsRequestSchema: GenMessage<WatchEventsRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 8);
+  messageDesc(file_vigo_core_v1_core, 9);
 
 /**
  * @generated from message vigo.core.v1.WatchEventsResponse
@@ -333,7 +366,48 @@ export type WatchEventsResponse = Message<"vigo.core.v1.WatchEventsResponse"> & 
  * Use `create(WatchEventsResponseSchema)` to create a new message.
  */
 export const WatchEventsResponseSchema: GenMessage<WatchEventsResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 9);
+  messageDesc(file_vigo_core_v1_core, 10);
+
+/**
+ * @generated from message vigo.core.v1.UpdateSlideshowRequest
+ */
+export type UpdateSlideshowRequest = Message<"vigo.core.v1.UpdateSlideshowRequest"> & {
+  /**
+   * 0 turns the slideshow off; otherwise one of Slideshow.interval_options.
+   *
+   * @generated from field: int32 interval_minutes = 1;
+   */
+  intervalMinutes: number;
+
+  /**
+   * @generated from field: bool shuffle = 2;
+   */
+  shuffle: boolean;
+};
+
+/**
+ * Describes the message vigo.core.v1.UpdateSlideshowRequest.
+ * Use `create(UpdateSlideshowRequestSchema)` to create a new message.
+ */
+export const UpdateSlideshowRequestSchema: GenMessage<UpdateSlideshowRequest> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_core, 11);
+
+/**
+ * @generated from message vigo.core.v1.UpdateSlideshowResponse
+ */
+export type UpdateSlideshowResponse = Message<"vigo.core.v1.UpdateSlideshowResponse"> & {
+  /**
+   * @generated from field: vigo.core.v1.Status status = 1;
+   */
+  status?: Status | undefined;
+};
+
+/**
+ * Describes the message vigo.core.v1.UpdateSlideshowResponse.
+ * Use `create(UpdateSlideshowResponseSchema)` to create a new message.
+ */
+export const UpdateSlideshowResponseSchema: GenMessage<UpdateSlideshowResponse> = /*@__PURE__*/
+  messageDesc(file_vigo_core_v1_core, 12);
 
 /**
  * Artworks or sources in LibraryService changed; clients refetch what they
@@ -358,7 +432,7 @@ export type LibraryChanged = Message<"vigo.core.v1.LibraryChanged"> & {
  * Use `create(LibraryChangedSchema)` to create a new message.
  */
 export const LibraryChangedSchema: GenMessage<LibraryChanged> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 10);
+  messageDesc(file_vigo_core_v1_core, 13);
 
 /**
  * @generated from message vigo.core.v1.ArtDeleted
@@ -375,7 +449,7 @@ export type ArtDeleted = Message<"vigo.core.v1.ArtDeleted"> & {
  * Use `create(ArtDeletedSchema)` to create a new message.
  */
 export const ArtDeletedSchema: GenMessage<ArtDeleted> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 11);
+  messageDesc(file_vigo_core_v1_core, 14);
 
 /**
  * @generated from message vigo.core.v1.ShowArtRequest
@@ -394,7 +468,7 @@ export type ShowArtRequest = Message<"vigo.core.v1.ShowArtRequest"> & {
  * Use `create(ShowArtRequestSchema)` to create a new message.
  */
 export const ShowArtRequestSchema: GenMessage<ShowArtRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 12);
+  messageDesc(file_vigo_core_v1_core, 15);
 
 /**
  * @generated from message vigo.core.v1.ShowArtResponse
@@ -411,7 +485,7 @@ export type ShowArtResponse = Message<"vigo.core.v1.ShowArtResponse"> & {
  * Use `create(ShowArtResponseSchema)` to create a new message.
  */
 export const ShowArtResponseSchema: GenMessage<ShowArtResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 13);
+  messageDesc(file_vigo_core_v1_core, 16);
 
 /**
  * @generated from message vigo.core.v1.SetArtModeRequest
@@ -428,7 +502,7 @@ export type SetArtModeRequest = Message<"vigo.core.v1.SetArtModeRequest"> & {
  * Use `create(SetArtModeRequestSchema)` to create a new message.
  */
 export const SetArtModeRequestSchema: GenMessage<SetArtModeRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 14);
+  messageDesc(file_vigo_core_v1_core, 17);
 
 /**
  * @generated from message vigo.core.v1.SetArtModeResponse
@@ -445,7 +519,7 @@ export type SetArtModeResponse = Message<"vigo.core.v1.SetArtModeResponse"> & {
  * Use `create(SetArtModeResponseSchema)` to create a new message.
  */
 export const SetArtModeResponseSchema: GenMessage<SetArtModeResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 15);
+  messageDesc(file_vigo_core_v1_core, 18);
 
 /**
  * @generated from message vigo.core.v1.Setting
@@ -487,7 +561,7 @@ export type Setting = Message<"vigo.core.v1.Setting"> & {
  * Use `create(SettingSchema)` to create a new message.
  */
 export const SettingSchema: GenMessage<Setting> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 16);
+  messageDesc(file_vigo_core_v1_core, 19);
 
 /**
  * @generated from message vigo.core.v1.RangeSetting
@@ -514,7 +588,7 @@ export type RangeSetting = Message<"vigo.core.v1.RangeSetting"> & {
  * Use `create(RangeSettingSchema)` to create a new message.
  */
 export const RangeSettingSchema: GenMessage<RangeSetting> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 17);
+  messageDesc(file_vigo_core_v1_core, 20);
 
 /**
  * @generated from message vigo.core.v1.EnumSetting
@@ -538,7 +612,7 @@ export type EnumSetting = Message<"vigo.core.v1.EnumSetting"> & {
  * Use `create(EnumSettingSchema)` to create a new message.
  */
 export const EnumSettingSchema: GenMessage<EnumSetting> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 18);
+  messageDesc(file_vigo_core_v1_core, 21);
 
 /**
  * @generated from message vigo.core.v1.ToggleSetting
@@ -555,7 +629,7 @@ export type ToggleSetting = Message<"vigo.core.v1.ToggleSetting"> & {
  * Use `create(ToggleSettingSchema)` to create a new message.
  */
 export const ToggleSettingSchema: GenMessage<ToggleSetting> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 19);
+  messageDesc(file_vigo_core_v1_core, 22);
 
 /**
  * @generated from message vigo.core.v1.ListSettingsRequest
@@ -568,7 +642,7 @@ export type ListSettingsRequest = Message<"vigo.core.v1.ListSettingsRequest"> & 
  * Use `create(ListSettingsRequestSchema)` to create a new message.
  */
 export const ListSettingsRequestSchema: GenMessage<ListSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 20);
+  messageDesc(file_vigo_core_v1_core, 23);
 
 /**
  * @generated from message vigo.core.v1.ListSettingsResponse
@@ -585,7 +659,7 @@ export type ListSettingsResponse = Message<"vigo.core.v1.ListSettingsResponse"> 
  * Use `create(ListSettingsResponseSchema)` to create a new message.
  */
 export const ListSettingsResponseSchema: GenMessage<ListSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 21);
+  messageDesc(file_vigo_core_v1_core, 24);
 
 /**
  * @generated from message vigo.core.v1.UpdateSettingRequest
@@ -625,7 +699,7 @@ export type UpdateSettingRequest = Message<"vigo.core.v1.UpdateSettingRequest"> 
  * Use `create(UpdateSettingRequestSchema)` to create a new message.
  */
 export const UpdateSettingRequestSchema: GenMessage<UpdateSettingRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 22);
+  messageDesc(file_vigo_core_v1_core, 25);
 
 /**
  * @generated from message vigo.core.v1.UpdateSettingResponse
@@ -651,7 +725,7 @@ export type UpdateSettingResponse = Message<"vigo.core.v1.UpdateSettingResponse"
  * Use `create(UpdateSettingResponseSchema)` to create a new message.
  */
 export const UpdateSettingResponseSchema: GenMessage<UpdateSettingResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 23);
+  messageDesc(file_vigo_core_v1_core, 26);
 
 /**
  * @generated from message vigo.core.v1.SendKeyRequest
@@ -677,7 +751,7 @@ export type SendKeyRequest = Message<"vigo.core.v1.SendKeyRequest"> & {
  * Use `create(SendKeyRequestSchema)` to create a new message.
  */
 export const SendKeyRequestSchema: GenMessage<SendKeyRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 24);
+  messageDesc(file_vigo_core_v1_core, 27);
 
 /**
  * @generated from message vigo.core.v1.SendKeyResponse
@@ -690,7 +764,7 @@ export type SendKeyResponse = Message<"vigo.core.v1.SendKeyResponse"> & {
  * Use `create(SendKeyResponseSchema)` to create a new message.
  */
 export const SendKeyResponseSchema: GenMessage<SendKeyResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 25);
+  messageDesc(file_vigo_core_v1_core, 28);
 
 /**
  * @generated from message vigo.core.v1.Artwork
@@ -760,7 +834,7 @@ export type Artwork = Message<"vigo.core.v1.Artwork"> & {
  * Use `create(ArtworkSchema)` to create a new message.
  */
 export const ArtworkSchema: GenMessage<Artwork> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 26);
+  messageDesc(file_vigo_core_v1_core, 29);
 
 /**
  * @generated from message vigo.core.v1.ListArtRequest
@@ -779,7 +853,7 @@ export type ListArtRequest = Message<"vigo.core.v1.ListArtRequest"> & {
  * Use `create(ListArtRequestSchema)` to create a new message.
  */
 export const ListArtRequestSchema: GenMessage<ListArtRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 27);
+  messageDesc(file_vigo_core_v1_core, 30);
 
 /**
  * @generated from message vigo.core.v1.ListArtResponse
@@ -801,7 +875,7 @@ export type ListArtResponse = Message<"vigo.core.v1.ListArtResponse"> & {
  * Use `create(ListArtResponseSchema)` to create a new message.
  */
 export const ListArtResponseSchema: GenMessage<ListArtResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 28);
+  messageDesc(file_vigo_core_v1_core, 31);
 
 /**
  * @generated from message vigo.core.v1.SelectArtRequest
@@ -818,7 +892,7 @@ export type SelectArtRequest = Message<"vigo.core.v1.SelectArtRequest"> & {
  * Use `create(SelectArtRequestSchema)` to create a new message.
  */
 export const SelectArtRequestSchema: GenMessage<SelectArtRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 29);
+  messageDesc(file_vigo_core_v1_core, 32);
 
 /**
  * @generated from message vigo.core.v1.SelectArtResponse
@@ -835,7 +909,7 @@ export type SelectArtResponse = Message<"vigo.core.v1.SelectArtResponse"> & {
  * Use `create(SelectArtResponseSchema)` to create a new message.
  */
 export const SelectArtResponseSchema: GenMessage<SelectArtResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 30);
+  messageDesc(file_vigo_core_v1_core, 33);
 
 /**
  * @generated from message vigo.core.v1.DeleteArtRequest
@@ -852,7 +926,7 @@ export type DeleteArtRequest = Message<"vigo.core.v1.DeleteArtRequest"> & {
  * Use `create(DeleteArtRequestSchema)` to create a new message.
  */
 export const DeleteArtRequestSchema: GenMessage<DeleteArtRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 31);
+  messageDesc(file_vigo_core_v1_core, 34);
 
 /**
  * @generated from message vigo.core.v1.DeleteArtResponse
@@ -869,7 +943,7 @@ export type DeleteArtResponse = Message<"vigo.core.v1.DeleteArtResponse"> & {
  * Use `create(DeleteArtResponseSchema)` to create a new message.
  */
 export const DeleteArtResponseSchema: GenMessage<DeleteArtResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 32);
+  messageDesc(file_vigo_core_v1_core, 35);
 
 /**
  * @generated from message vigo.core.v1.ListMattesRequest
@@ -882,7 +956,7 @@ export type ListMattesRequest = Message<"vigo.core.v1.ListMattesRequest"> & {
  * Use `create(ListMattesRequestSchema)` to create a new message.
  */
 export const ListMattesRequestSchema: GenMessage<ListMattesRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 33);
+  messageDesc(file_vigo_core_v1_core, 36);
 
 /**
  * @generated from message vigo.core.v1.MatteColor
@@ -906,7 +980,7 @@ export type MatteColor = Message<"vigo.core.v1.MatteColor"> & {
  * Use `create(MatteColorSchema)` to create a new message.
  */
 export const MatteColorSchema: GenMessage<MatteColor> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 34);
+  messageDesc(file_vigo_core_v1_core, 37);
 
 /**
  * @generated from message vigo.core.v1.ListMattesResponse
@@ -928,7 +1002,7 @@ export type ListMattesResponse = Message<"vigo.core.v1.ListMattesResponse"> & {
  * Use `create(ListMattesResponseSchema)` to create a new message.
  */
 export const ListMattesResponseSchema: GenMessage<ListMattesResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 35);
+  messageDesc(file_vigo_core_v1_core, 38);
 
 /**
  * @generated from message vigo.core.v1.ChangeMatteRequest
@@ -957,7 +1031,7 @@ export type ChangeMatteRequest = Message<"vigo.core.v1.ChangeMatteRequest"> & {
  * Use `create(ChangeMatteRequestSchema)` to create a new message.
  */
 export const ChangeMatteRequestSchema: GenMessage<ChangeMatteRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 36);
+  messageDesc(file_vigo_core_v1_core, 39);
 
 /**
  * @generated from message vigo.core.v1.ChangeMatteResponse
@@ -974,7 +1048,7 @@ export type ChangeMatteResponse = Message<"vigo.core.v1.ChangeMatteResponse"> & 
  * Use `create(ChangeMatteResponseSchema)` to create a new message.
  */
 export const ChangeMatteResponseSchema: GenMessage<ChangeMatteResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 37);
+  messageDesc(file_vigo_core_v1_core, 40);
 
 /**
  * @generated from message vigo.core.v1.Pairing
@@ -1003,7 +1077,7 @@ export type Pairing = Message<"vigo.core.v1.Pairing"> & {
  * Use `create(PairingSchema)` to create a new message.
  */
 export const PairingSchema: GenMessage<Pairing> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 38);
+  messageDesc(file_vigo_core_v1_core, 41);
 
 /**
  * @generated from message vigo.core.v1.GetPairingRequest
@@ -1016,7 +1090,7 @@ export type GetPairingRequest = Message<"vigo.core.v1.GetPairingRequest"> & {
  * Use `create(GetPairingRequestSchema)` to create a new message.
  */
 export const GetPairingRequestSchema: GenMessage<GetPairingRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 39);
+  messageDesc(file_vigo_core_v1_core, 42);
 
 /**
  * @generated from message vigo.core.v1.GetPairingResponse
@@ -1033,7 +1107,7 @@ export type GetPairingResponse = Message<"vigo.core.v1.GetPairingResponse"> & {
  * Use `create(GetPairingResponseSchema)` to create a new message.
  */
 export const GetPairingResponseSchema: GenMessage<GetPairingResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 40);
+  messageDesc(file_vigo_core_v1_core, 43);
 
 /**
  * @generated from message vigo.core.v1.StartPairingRequest
@@ -1046,7 +1120,7 @@ export type StartPairingRequest = Message<"vigo.core.v1.StartPairingRequest"> & 
  * Use `create(StartPairingRequestSchema)` to create a new message.
  */
 export const StartPairingRequestSchema: GenMessage<StartPairingRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 41);
+  messageDesc(file_vigo_core_v1_core, 44);
 
 /**
  * @generated from message vigo.core.v1.StartPairingResponse
@@ -1063,7 +1137,7 @@ export type StartPairingResponse = Message<"vigo.core.v1.StartPairingResponse"> 
  * Use `create(StartPairingResponseSchema)` to create a new message.
  */
 export const StartPairingResponseSchema: GenMessage<StartPairingResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 42);
+  messageDesc(file_vigo_core_v1_core, 45);
 
 /**
  * @generated from message vigo.core.v1.CancelPairingRequest
@@ -1076,7 +1150,7 @@ export type CancelPairingRequest = Message<"vigo.core.v1.CancelPairingRequest"> 
  * Use `create(CancelPairingRequestSchema)` to create a new message.
  */
 export const CancelPairingRequestSchema: GenMessage<CancelPairingRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 43);
+  messageDesc(file_vigo_core_v1_core, 46);
 
 /**
  * @generated from message vigo.core.v1.CancelPairingResponse
@@ -1093,7 +1167,7 @@ export type CancelPairingResponse = Message<"vigo.core.v1.CancelPairingResponse"
  * Use `create(CancelPairingResponseSchema)` to create a new message.
  */
 export const CancelPairingResponseSchema: GenMessage<CancelPairingResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 44);
+  messageDesc(file_vigo_core_v1_core, 47);
 
 /**
  * @generated from message vigo.core.v1.Config
@@ -1124,7 +1198,7 @@ export type Config = Message<"vigo.core.v1.Config"> & {
  * Use `create(ConfigSchema)` to create a new message.
  */
 export const ConfigSchema: GenMessage<Config> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 45);
+  messageDesc(file_vigo_core_v1_core, 48);
 
 /**
  * @generated from message vigo.core.v1.GetConfigRequest
@@ -1137,7 +1211,7 @@ export type GetConfigRequest = Message<"vigo.core.v1.GetConfigRequest"> & {
  * Use `create(GetConfigRequestSchema)` to create a new message.
  */
 export const GetConfigRequestSchema: GenMessage<GetConfigRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 46);
+  messageDesc(file_vigo_core_v1_core, 49);
 
 /**
  * @generated from message vigo.core.v1.GetConfigResponse
@@ -1154,7 +1228,7 @@ export type GetConfigResponse = Message<"vigo.core.v1.GetConfigResponse"> & {
  * Use `create(GetConfigResponseSchema)` to create a new message.
  */
 export const GetConfigResponseSchema: GenMessage<GetConfigResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 47);
+  messageDesc(file_vigo_core_v1_core, 50);
 
 /**
  * @generated from message vigo.core.v1.UpdateConfigRequest
@@ -1171,7 +1245,7 @@ export type UpdateConfigRequest = Message<"vigo.core.v1.UpdateConfigRequest"> & 
  * Use `create(UpdateConfigRequestSchema)` to create a new message.
  */
 export const UpdateConfigRequestSchema: GenMessage<UpdateConfigRequest> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 48);
+  messageDesc(file_vigo_core_v1_core, 51);
 
 /**
  * @generated from message vigo.core.v1.UpdateConfigResponse
@@ -1188,7 +1262,7 @@ export type UpdateConfigResponse = Message<"vigo.core.v1.UpdateConfigResponse"> 
  * Use `create(UpdateConfigResponseSchema)` to create a new message.
  */
 export const UpdateConfigResponseSchema: GenMessage<UpdateConfigResponse> = /*@__PURE__*/
-  messageDesc(file_vigo_core_v1_core, 49);
+  messageDesc(file_vigo_core_v1_core, 52);
 
 /**
  * @generated from enum vigo.core.v1.PowerState
@@ -1432,7 +1506,7 @@ export const TVService: GenService<{
     output: typeof WatchEventsResponseSchema;
   },
   /**
-   * Re-reads power, art mode and the selected artwork from the TV instead of
+   * Re-reads power, art mode, the selected artwork and the slideshow from the TV instead of
    * waiting for the next poll or event. Clients call it when a person starts
    * looking, e.g. on load or when the page becomes visible. Concurrent and
    * rapid calls are coalesced; changes are also broadcast on WatchEvents.
@@ -1496,6 +1570,17 @@ export const TVService: GenService<{
     methodKind: "unary";
     input: typeof SendKeyRequestSchema;
     output: typeof SendKeyResponseSchema;
+  },
+  /**
+   * Sets the TV's own slideshow over My Photos. The result is also in
+   * Status.slideshow.
+   *
+   * @generated from rpc vigo.core.v1.TVService.UpdateSlideshow
+   */
+  updateSlideshow: {
+    methodKind: "unary";
+    input: typeof UpdateSlideshowRequestSchema;
+    output: typeof UpdateSlideshowResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vigo_core_v1_core, 0);

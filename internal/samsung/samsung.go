@@ -60,6 +60,10 @@ type ArtConn interface {
 	CurrentArtwork(ctx context.Context) (CurrentArtwork, error)
 	// SelectImage sends select_image without category_id.
 	SelectImage(ctx context.Context, contentID string) error
+	SlideshowStatus(ctx context.Context) (Slideshow, error)
+	// SetSlideshowStatus sends set_slideshow_status; the TV refuses
+	// intervals it does not offer with error_code -7.
+	SetSlideshowStatus(ctx context.Context, s Slideshow) error
 	DeleteImages(ctx context.Context, contentIDs []string) (deleted []string, err error)
 	MatteList(ctx context.Context) (MatteList, error)
 	ChangeMatte(ctx context.Context, contentID, matteID, portraitMatteID string) error
@@ -140,6 +144,16 @@ type CurrentArtwork struct {
 	PortraitMatteID string
 	CategoryID      string
 	ContentType     string
+}
+
+// Slideshow is the TV's own slideshow, as get_slideshow_status reports it.
+type Slideshow struct {
+	// Minutes between artworks, or "off".
+	Value string
+	// The category it rotates through, e.g. MY-C0002; empty when off.
+	CategoryID string
+	// "slideshow" (in order) or "shuffleslideshow"; empty when off.
+	Type string
 }
 
 type MatteList struct {

@@ -79,6 +79,9 @@ export function settings(): Setting[] {
   ];
 }
 
+/** The intervals, in minutes, the TV's slideshow accepts. */
+export const slideshowIntervals: readonly number[] = [3, 15, 60, 720, 1440, 10080];
+
 export const matteTypes = ["shadowbox", "modern", "modernthin", "modernwide", "flexible", "panoramic", "triptych", "mix", "squares"];
 
 export const matteColors = [
@@ -126,8 +129,6 @@ export function scenarioStatus(s: Scenario): StatusShape {
       return { ...base, power: PowerState.ON, artMode: ArtModeState.OFF, connection: ConnectionState.NO_ART_HOST };
     case "standby-replica":
       return { leader: false, power: PowerState.UNSPECIFIED, artMode: ArtModeState.UNSPECIFIED, connection: ConnectionState.STANDBY_REPLICA };
-    case "unconfirmed":
-      return { ...base, power: PowerState.ON, artMode: ArtModeState.ON, connection: ConnectionState.CONNECTED };
     case "model-changed":
       return {
         ...base,

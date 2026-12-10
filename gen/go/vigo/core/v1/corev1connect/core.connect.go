@@ -55,6 +55,9 @@ const (
 	TVServiceUpdateSettingProcedure = "/vigo.core.v1.TVService/UpdateSetting"
 	// TVServiceSendKeyProcedure is the fully-qualified name of the TVService's SendKey RPC.
 	TVServiceSendKeyProcedure = "/vigo.core.v1.TVService/SendKey"
+	// TVServiceUpdateSlideshowProcedure is the fully-qualified name of the TVService's UpdateSlideshow
+	// RPC.
+	TVServiceUpdateSlideshowProcedure = "/vigo.core.v1.TVService/UpdateSlideshow"
 	// ArtServiceListArtProcedure is the fully-qualified name of the ArtService's ListArt RPC.
 	ArtServiceListArtProcedure = "/vigo.core.v1.ArtService/ListArt"
 	// ArtServiceSelectArtProcedure is the fully-qualified name of the ArtService's SelectArt RPC.
@@ -89,7 +92,7 @@ type TVServiceClient interface {
 	// A stream that has been silent for a minute gets the current Status again,
 	// so proxies do not close it as idle.
 	WatchEvents(context.Context, *connect.Request[v1.WatchEventsRequest]) (*connect.ServerStreamForClient[v1.WatchEventsResponse], error)
-	// Re-reads power, art mode and the selected artwork from the TV instead of
+	// Re-reads power, art mode, the selected artwork and the slideshow from the TV instead of
 	// waiting for the next poll or event. Clients call it when a person starts
 	// looking, e.g. on load or when the page becomes visible. Concurrent and
 	// rapid calls are coalesced; changes are also broadcast on WatchEvents.
@@ -108,6 +111,9 @@ type TVServiceClient interface {
 	// Sends a key on the remote channel. KEY_POWER is rejected with
 	// invalid_argument; use ShowArt.
 	SendKey(context.Context, *connect.Request[v1.SendKeyRequest]) (*connect.Response[v1.SendKeyResponse], error)
+	// Sets the TV's own slideshow over My Photos. The result is also in
+	// Status.slideshow.
+	UpdateSlideshow(context.Context, *connect.Request[v1.UpdateSlideshowRequest]) (*connect.Response[v1.UpdateSlideshowResponse], error)
 }
 
 // NewTVServiceClient constructs a client for the vigo.core.v1.TVService service. By default, it
@@ -169,19 +175,26 @@ func NewTVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(tVServiceMethods.ByName("SendKey")),
 			connect.WithClientOptions(opts...),
 		),
+		updateSlideshow: connect.NewClient[v1.UpdateSlideshowRequest, v1.UpdateSlideshowResponse](
+			httpClient,
+			baseURL+TVServiceUpdateSlideshowProcedure,
+			connect.WithSchema(tVServiceMethods.ByName("UpdateSlideshow")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // tVServiceClient implements TVServiceClient.
 type tVServiceClient struct {
-	getStatus     *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
-	watchEvents   *connect.Client[v1.WatchEventsRequest, v1.WatchEventsResponse]
-	refresh       *connect.Client[v1.RefreshRequest, v1.RefreshResponse]
-	showArt       *connect.Client[v1.ShowArtRequest, v1.ShowArtResponse]
-	setArtMode    *connect.Client[v1.SetArtModeRequest, v1.SetArtModeResponse]
-	listSettings  *connect.Client[v1.ListSettingsRequest, v1.ListSettingsResponse]
-	updateSetting *connect.Client[v1.UpdateSettingRequest, v1.UpdateSettingResponse]
-	sendKey       *connect.Client[v1.SendKeyRequest, v1.SendKeyResponse]
+	getStatus       *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
+	watchEvents     *connect.Client[v1.WatchEventsRequest, v1.WatchEventsResponse]
+	refresh         *connect.Client[v1.RefreshRequest, v1.RefreshResponse]
+	showArt         *connect.Client[v1.ShowArtRequest, v1.ShowArtResponse]
+	setArtMode      *connect.Client[v1.SetArtModeRequest, v1.SetArtModeResponse]
+	listSettings    *connect.Client[v1.ListSettingsRequest, v1.ListSettingsResponse]
+	updateSetting   *connect.Client[v1.UpdateSettingRequest, v1.UpdateSettingResponse]
+	sendKey         *connect.Client[v1.SendKeyRequest, v1.SendKeyResponse]
+	updateSlideshow *connect.Client[v1.UpdateSlideshowRequest, v1.UpdateSlideshowResponse]
 }
 
 // GetStatus calls vigo.core.v1.TVService.GetStatus.
@@ -224,6 +237,11 @@ func (c *tVServiceClient) SendKey(ctx context.Context, req *connect.Request[v1.S
 	return c.sendKey.CallUnary(ctx, req)
 }
 
+// UpdateSlideshow calls vigo.core.v1.TVService.UpdateSlideshow.
+func (c *tVServiceClient) UpdateSlideshow(ctx context.Context, req *connect.Request[v1.UpdateSlideshowRequest]) (*connect.Response[v1.UpdateSlideshowResponse], error) {
+	return c.updateSlideshow.CallUnary(ctx, req)
+}
+
 // TVServiceHandler is an implementation of the vigo.core.v1.TVService service.
 type TVServiceHandler interface {
 	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
@@ -232,7 +250,7 @@ type TVServiceHandler interface {
 	// A stream that has been silent for a minute gets the current Status again,
 	// so proxies do not close it as idle.
 	WatchEvents(context.Context, *connect.Request[v1.WatchEventsRequest], *connect.ServerStream[v1.WatchEventsResponse]) error
-	// Re-reads power, art mode and the selected artwork from the TV instead of
+	// Re-reads power, art mode, the selected artwork and the slideshow from the TV instead of
 	// waiting for the next poll or event. Clients call it when a person starts
 	// looking, e.g. on load or when the page becomes visible. Concurrent and
 	// rapid calls are coalesced; changes are also broadcast on WatchEvents.
@@ -251,6 +269,9 @@ type TVServiceHandler interface {
 	// Sends a key on the remote channel. KEY_POWER is rejected with
 	// invalid_argument; use ShowArt.
 	SendKey(context.Context, *connect.Request[v1.SendKeyRequest]) (*connect.Response[v1.SendKeyResponse], error)
+	// Sets the TV's own slideshow over My Photos. The result is also in
+	// Status.slideshow.
+	UpdateSlideshow(context.Context, *connect.Request[v1.UpdateSlideshowRequest]) (*connect.Response[v1.UpdateSlideshowResponse], error)
 }
 
 // NewTVServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -308,6 +329,12 @@ func NewTVServiceHandler(svc TVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(tVServiceMethods.ByName("SendKey")),
 		connect.WithHandlerOptions(opts...),
 	)
+	tVServiceUpdateSlideshowHandler := connect.NewUnaryHandler(
+		TVServiceUpdateSlideshowProcedure,
+		svc.UpdateSlideshow,
+		connect.WithSchema(tVServiceMethods.ByName("UpdateSlideshow")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vigo.core.v1.TVService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case TVServiceGetStatusProcedure:
@@ -326,6 +353,8 @@ func NewTVServiceHandler(svc TVServiceHandler, opts ...connect.HandlerOption) (s
 			tVServiceUpdateSettingHandler.ServeHTTP(w, r)
 		case TVServiceSendKeyProcedure:
 			tVServiceSendKeyHandler.ServeHTTP(w, r)
+		case TVServiceUpdateSlideshowProcedure:
+			tVServiceUpdateSlideshowHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -365,6 +394,10 @@ func (UnimplementedTVServiceHandler) UpdateSetting(context.Context, *connect.Req
 
 func (UnimplementedTVServiceHandler) SendKey(context.Context, *connect.Request[v1.SendKeyRequest]) (*connect.Response[v1.SendKeyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.TVService.SendKey is not implemented"))
+}
+
+func (UnimplementedTVServiceHandler) UpdateSlideshow(context.Context, *connect.Request[v1.UpdateSlideshowRequest]) (*connect.Response[v1.UpdateSlideshowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.TVService.UpdateSlideshow is not implemented"))
 }
 
 // ArtServiceClient is a client for the vigo.core.v1.ArtService service.

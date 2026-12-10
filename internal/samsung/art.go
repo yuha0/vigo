@@ -399,8 +399,34 @@ func (a *artConn) CurrentArtwork(ctx context.Context) (CurrentArtwork, error) {
 }
 
 func (a *artConn) SelectImage(ctx context.Context, contentID string) error {
-	// Including category_id makes this TV refuse with error_code -7.
+	// The TV needs no category_id, and refuses some (docs/tv-api.md §5
+	// "Selecting artwork").
 	_, err := a.request(ctx, map[string]any{"request": "select_image", "content_id": contentID, "show": true})
+	return err
+}
+
+func (a *artConn) SlideshowStatus(ctx context.Context) (Slideshow, error) {
+	var r struct {
+		Value      *string `json:"value"`
+		CategoryID string  `json:"category_id"`
+		Type       string  `json:"type"`
+	}
+	if err := a.requestInto(ctx, map[string]any{"request": "get_slideshow_status"}, &r); err != nil {
+		return Slideshow{}, err
+	}
+	if r.Value == nil {
+		return Slideshow{}, missing("get_slideshow_status", "value")
+	}
+	return Slideshow{Value: *r.Value, CategoryID: r.CategoryID, Type: r.Type}, nil
+}
+
+func (a *artConn) SetSlideshowStatus(ctx context.Context, s Slideshow) error {
+	_, err := a.request(ctx, map[string]any{
+		"request":     "set_slideshow_status",
+		"value":       s.Value,
+		"category_id": s.CategoryID,
+		"type":        s.Type,
+	})
 	return err
 }
 

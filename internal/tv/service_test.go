@@ -148,7 +148,7 @@ func TestShowArtStateMatrix(t *testing.T) {
 			want: []string{"set_artmode_status:on", "select_image:SAM-S2702"}, wantPower: fake.PowerOn, wantArtMode: true,
 		},
 		{
-			name: "motion-sleep without a confirmed selection selects the TV's report", power: fake.PowerStandby, artMode: true,
+			name: "motion-sleep reselects the TV's selection", power: fake.PowerStandby, artMode: true,
 			want: []string{"select_image:SAM-S2701"}, wantPower: fake.PowerOn, wantArtMode: true,
 		},
 		{
@@ -192,10 +192,8 @@ func TestShowArtStateMatrix(t *testing.T) {
 	}
 }
 
-func isSelected(id string, confirmed bool) func(*corev1.Status) bool {
-	return func(s *corev1.Status) bool {
-		return s.GetSelectedArt().GetContentId() == id && s.GetSelectedArt().GetConfirmed() == confirmed
-	}
+func isSelected(id string) func(*corev1.Status) bool {
+	return func(s *corev1.Status) bool { return s.GetSelectedArt().GetContentId() == id }
 }
 
 // refreshNow re-reads the TV, past Refresh's two-second debounce.
@@ -209,101 +207,47 @@ func (h *harness) refreshNow(t *testing.T) {
 	}
 }
 
-// No get_current_artwork value replaces a confirmed selection, never-seen
-// or not, across reconnects and restarts.
-func TestConfirmedSelectionIgnoresReports(t *testing.T) {
+// The selection is the TV's: read on connect, then followed through
+// select_image replies and image_selected events.
+func TestSelectionFollowsTheTV(t *testing.T) {
 	ctx := context.Background()
 	h := connected(t)
+	h.waitFor(t, "the TV's selection on connect", isSelected("SAM-S2701"))
+
 	if _, err := h.svc.SelectArt(ctx, "SAM-S2703"); err != nil {
 		t.Fatal(err)
 	}
-	h.waitFor(t, "a confirmed SAM-S2703", isSelected("SAM-S2703", true))
-	for _, report := range []string{"SAM-S2701", "SAM-S2705", "SAM-F0222"} {
-		h.tv.ReportCurrent(report)
-		h.refreshNow(t)
-		h.tv.DropConnections()
-		h.waitConn(t, corev1.ConnectionState_CONNECTION_STATE_CONNECTED)
-		if got := h.svc.Status().GetSelectedArt(); got.GetContentId() != "SAM-S2703" || !got.GetConfirmed() {
-			t.Fatalf("report %s replaced the confirmed selection: %v", report, got)
-		}
-	}
-	restarted, err := New(h.svc.opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := restarted.load(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := restarted.Status().GetSelectedArt(); got.GetContentId() != "SAM-S2703" || !got.GetConfirmed() {
-		t.Errorf("after restart: %v", got)
-	}
+	h.waitFor(t, "vigo's selection", isSelected("SAM-S2703"))
+
+	h.tv.SelectOutside("SAM-S2706")
+	h.waitFor(t, "a selection made on the TV", isSelected("SAM-S2706"))
+
+	h.tv.SetCurrentSilently("SAM-S2702")
+	h.tv.DropConnections()
+	h.waitConn(t, corev1.ConnectionState_CONNECTION_STATE_CONNECTED)
+	h.waitFor(t, "a change made while disconnected, read on reconnect", isSelected("SAM-S2702"))
 }
 
-// On a fresh database, a selection confirmed before the TV was ever read is
-// not overwritten by the first (stale) report.
-func TestConfirmedBeforeFirstReport(t *testing.T) {
-	ctx := context.Background()
-	h := newHarness(t, setup{token: fake.Token})
-	h.svc.selected(ctx, &corev1.SelectedArt{ContentId: "SAM-S2705"})
-	conn, err := h.tv.Client(samsung.Config{Token: fake.Token}).DialArt(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	h.tv.ReportCurrent("SAM-F0222")
-	h.tv.ResetCalls()
-	h.svc.refreshSelected(ctx, conn)
-	if got := h.svc.Status().GetSelectedArt(); got.GetContentId() != "SAM-S2705" || !got.GetConfirmed() {
-		t.Errorf("first report replaced the confirmed selection: %v", got)
-	}
-	if slices.Contains(h.tv.Calls(), "get_current_artwork") {
-		t.Error("get_current_artwork read while a confirmed selection exists")
-	}
-}
-
-// A change made from another client arrives as image_selected and replaces
-// the confirmed selection.
-func TestImageSelectedEventReplacesConfirmed(t *testing.T) {
-	ctx := context.Background()
-	h := connected(t)
-	if _, err := h.svc.SelectArt(ctx, "SAM-S2703"); err != nil {
-		t.Fatal(err)
-	}
-	other, err := h.tv.Client(samsung.Config{Token: fake.Token}).DialArt(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer other.Close()
-	if err := other.SelectImage(ctx, "SAM-S2706"); err != nil {
-		t.Fatal(err)
-	}
-	h.waitFor(t, "the outside selection, confirmed", isSelected("SAM-S2706", true))
-}
-
-// When the confirmed artwork is deleted the TV moves on by itself, so the
-// confirmation is dropped and the TV's report is used again.
-func TestDeletingTheConfirmedArtworkDropsIt(t *testing.T) {
+// Deleting the selected artwork moves the TV on; vigo re-reads it.
+func TestDeletingTheSelectedArtworkRereads(t *testing.T) {
 	ctx := context.Background()
 	h := connected(t)
 	if _, err := h.svc.SelectArt(ctx, "MY_F0001"); err != nil {
 		t.Fatal(err)
 	}
-	h.waitFor(t, "a confirmed MY_F0001", isSelected("MY_F0001", true))
+	h.waitFor(t, "MY_F0001", isSelected("MY_F0001"))
 	if _, err := h.svc.DeleteArt(ctx, []string{"MY_F0001"}); err != nil {
 		t.Fatal(err)
 	}
-	h.refreshNow(t)
-	h.waitFor(t, "the TV's report, unconfirmed", func(s *corev1.Status) bool {
-		return s.GetSelectedArt().GetContentId() != "MY_F0001" && !s.GetSelectedArt().GetConfirmed()
+	h.waitFor(t, "the TV's next artwork", func(s *corev1.Status) bool {
+		id := s.GetSelectedArt().GetContentId()
+		return id != "" && id != "MY_F0001"
 	})
-	if b, _ := h.store.Selection(ctx); b != nil {
-		t.Errorf("deleted selection still persisted: %s", b)
-	}
 }
 
 func TestRefreshReadsTheTV(t *testing.T) {
 	h := connected(t)
-	h.tv.ReportCurrent("SAM-S2705")
+	h.tv.SetCurrentSilently("SAM-S2705")
 	h.tv.ResetCalls()
 	var wg sync.WaitGroup
 	for range 4 {
@@ -1033,20 +977,9 @@ func TestChangeMatte(t *testing.T) {
 	}
 }
 
-// The production incident: on a fresh database the TV reported an artwork
-// from hours before. ShowArt in TV mode then re-selected it and changed what
-// was displayed. Now the stale report is unconfirmed and ShowArt only turns
-// Art Mode on.
+// ShowArt in TV mode only turns Art Mode on; it never changes the selection.
 func TestShowArtNeverReselectsWhileAwake(t *testing.T) {
 	h := connected(t)
-	h.tv.ReportCurrent("SAM-F0222")
-	if _, err := h.svc.Refresh(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	h.waitFor(t, "the stale report", func(s *corev1.Status) bool { return s.GetSelectedArt().GetContentId() == "SAM-F0222" })
-	if h.svc.Status().SelectedArt.Confirmed {
-		t.Error("a get_current_artwork value is confirmed")
-	}
 	h.tv.SetPower(fake.PowerOn, false)
 	h.tv.ResetCalls()
 	if _, err := h.svc.ShowArt(context.Background(), ""); err != nil {
@@ -1057,33 +990,19 @@ func TestShowArtNeverReselectsWhileAwake(t *testing.T) {
 	}
 }
 
-// As in production: the TV already reports a stale artwork, vigo selects
-// another, and the report never converges. The confirmed selection wins
-// and is what a wake selects.
-func TestConfirmedSelectionWakesTheTV(t *testing.T) {
+// A wake reselects whatever the TV has selected, including a selection
+// made on the TV itself.
+func TestWakeReselectsTheTVSelection(t *testing.T) {
 	h := connected(t)
-	h.tv.ReportCurrent("SAM-F0222")
-	h.svc.Refresh(context.Background())
-	h.waitFor(t, "the stale report", func(s *corev1.Status) bool { return s.GetSelectedArt().GetContentId() == "SAM-F0222" })
-	if _, err := h.svc.SelectArt(context.Background(), "SAM-S2705"); err != nil {
-		t.Fatal(err)
-	}
-	h.waitFor(t, "a confirmed selection", func(s *corev1.Status) bool {
-		return s.GetSelectedArt().GetContentId() == "SAM-S2705" && s.GetSelectedArt().GetConfirmed()
-	})
-	time.Sleep(2100 * time.Millisecond)
-	h.svc.Refresh(context.Background())
-	if sel := h.svc.Status().GetSelectedArt(); sel.GetContentId() != "SAM-S2705" || !sel.GetConfirmed() {
-		t.Fatalf("the stale report replaced a confirmed selection: %v", sel)
-	}
-
+	h.tv.SelectOutside("SAM-S2705")
+	h.waitFor(t, "the outside selection", isSelected("SAM-S2705"))
 	for _, tt := range []struct {
 		name    string
 		artMode bool
 		want    []string
 	}{
 		{"motion-sleep", true, []string{"select_image:SAM-S2705"}},
-		{"power-off standby", false, []string{"dial_remote", "key:KEY_POWER", "select_image:SAM-S2705"}},
+		{"power-off standby", false, []string{"key:KEY_POWER", "select_image:SAM-S2705"}},
 	} {
 		h.tv.SetPower(fake.PowerStandby, tt.artMode)
 		h.tv.ResetCalls()
@@ -1091,40 +1010,45 @@ func TestConfirmedSelectionWakesTheTV(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := slices.DeleteFunc(commands(h.tv.Calls()), func(c string) bool { return c == "dial_remote" })
-		want := slices.DeleteFunc(slices.Clone(tt.want), func(c string) bool { return c == "dial_remote" })
-		if !slices.Equal(got, want) {
-			t.Errorf("%s: commands = %q, want %q", tt.name, got, want)
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("%s: commands = %q, want %q", tt.name, got, tt.want)
 		}
-	}
-
-	restarted, err := New(h.svc.opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := restarted.load(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if sel := restarted.Status().GetSelectedArt(); sel.GetContentId() != "SAM-S2705" || !sel.GetConfirmed() {
-		t.Errorf("after restart: %v", sel)
 	}
 }
 
-func TestLegacySelectionRecordIsUnconfirmed(t *testing.T) {
-	h := newHarness(t, setup{token: fake.Token, before: func(ctx context.Context, st *MemoryStore) {
-		st.SetSelection(ctx, []byte(`{"content_id":"SAM-S2703","reported":"SAM-S2701","pending":["SAM-S2702"]}`))
-	}})
-	if err := h.svc.load(context.Background()); err != nil {
+func TestSlideshow(t *testing.T) {
+	ctx := context.Background()
+	h := connected(t)
+	h.waitFor(t, "the slideshow read on connect", func(s *corev1.Status) bool {
+		return s.GetSlideshow() != nil && s.GetSlideshow().GetIntervalMinutes() == 0
+	})
+	if got := h.svc.Status().GetSlideshow().GetIntervalOptions(); !slices.Equal(got, slideshowIntervals) {
+		t.Errorf("interval options = %v", got)
+	}
+
+	st, err := h.svc.UpdateSlideshow(ctx, 15, true)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if sel := h.svc.Status().GetSelectedArt(); sel.GetContentId() != "SAM-S2703" || sel.GetConfirmed() {
-		t.Errorf("legacy record = %v", sel)
+	if ss := st.GetSlideshow(); ss.GetIntervalMinutes() != 15 || !ss.GetShuffle() {
+		t.Errorf("after update: %v", ss)
 	}
-	h.tv.ReportCurrent("SAM-S2705")
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { h.svc.Run(ctx); close(done) }()
-	defer func() { cancel(); <-done }()
-	h.waitFor(t, "the report replacing the unconfirmed legacy record", isSelected("SAM-S2705", false))
+	if got := h.tv.SlideshowState(); got != (samsung.Slideshow{Value: "15", CategoryID: "MY-C0002", Type: "shuffleslideshow"}) {
+		t.Errorf("TV slideshow = %+v", got)
+	}
+
+	if _, err := h.svc.UpdateSlideshow(ctx, 30, false); !errors.Is(err, ErrInvalidArgument) {
+		t.Errorf("unsupported interval: err = %v", err)
+	}
+
+	h.tv.SetSlideshowOutside(samsung.Slideshow{Value: "60", CategoryID: "MY-C0002", Type: "slideshow"})
+	h.waitFor(t, "a change made on the TV", func(s *corev1.Status) bool {
+		return s.GetSlideshow().GetIntervalMinutes() == 60 && !s.GetSlideshow().GetShuffle()
+	})
+
+	if st, err = h.svc.UpdateSlideshow(ctx, 0, false); err != nil || st.GetSlideshow().GetIntervalMinutes() != 0 {
+		t.Errorf("off: %v, %v", st.GetSlideshow(), err)
+	}
 }
 
 func TestThumbnailFetch(t *testing.T) {

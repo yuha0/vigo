@@ -15,6 +15,7 @@ import {
   PowerState,
   SelectedArtSchema,
   SettingSchema,
+  SlideshowSchema,
   StatusSchema,
   WarningSchema,
   WatchEventsResponseSchema,
@@ -77,7 +78,8 @@ export class MockTv {
     this.config = create(ConfigSchema, { tvHost: "192.168.40.21", tvPort: 8002, clientName: "vigo" });
     this.status = create(StatusSchema, {
       device: fixtures.device(),
-      selectedArt: create(SelectedArtSchema, { contentId: "SAM-F0206", matteId: "none", portraitMatteId: "shadowbox_polar", confirmed: true }),
+      selectedArt: create(SelectedArtSchema, { contentId: "SAM-F0206", matteId: "none", portraitMatteId: "shadowbox_polar" }),
+      slideshow: create(SlideshowSchema, { intervalOptions: [...fixtures.slideshowIntervals] }),
       replica: "vigo-core-7c9f6d4b8-x2lqp",
     });
     this.pairing = create(PairingSchema, { state: PairingState.PAIRED });
@@ -90,17 +92,8 @@ export class MockTv {
     this.pairing = create(PairingSchema, {
       state: shape.connection === ConnectionState.NOT_PAIRED ? PairingState.UNPAIRED : PairingState.PAIRED,
     });
-    // "unconfirmed" mimics a fresh vigo that only has the TV's possibly stale get_current_artwork report.
-    const prev = this.status.selectedArt;
-    const selectedArt = create(SelectedArtSchema, {
-      contentId: prev?.contentId,
-      matteId: prev?.matteId,
-      portraitMatteId: prev?.portraitMatteId,
-      confirmed: s !== "unconfirmed",
-    });
     this.patch(
       {
-        selectedArt,
         power: shape.power,
         artMode: shape.artMode,
         connection: shape.connection,
@@ -271,6 +264,23 @@ export class MockTv {
     return { setting: clone(SettingSchema, next), confirmed: true };
   }
 
+  /** The TV's slideshow over My Photos; 0 minutes turns it off. */
+  async updateSlideshow(minutes: number, shuffle: boolean) {
+    if (minutes !== 0 && !fixtures.slideshowIntervals.includes(minutes)) {
+      fail(Code.InvalidArgument, `interval_minutes must be 0 or one of ${fixtures.slideshowIntervals.join(", ")}`);
+    }
+    this.requireArtHost();
+    await this.settle();
+    this.patch({
+      slideshow: create(SlideshowSchema, {
+        intervalMinutes: minutes,
+        shuffle: minutes > 0 && shuffle,
+        intervalOptions: [...fixtures.slideshowIntervals],
+      }),
+    });
+    return clone(StatusSchema, this.status);
+  }
+
   sendKey(key: string, action: KeyAction) {
     if (key === "KEY_POWER") fail(Code.InvalidArgument, "KEY_POWER is never sent; use Show art");
     if (!/^KEY_[A-Z0-9_]+$/.test(key)) fail(Code.InvalidArgument, `"${key}" is not a key code`);
@@ -292,6 +302,12 @@ export class MockTv {
     return { artworks: artworks.map((a) => clone(ArtworkSchema, a)), categoryIds };
   }
 
+  /** The artwork the TV falls back to when the selected one is deleted. */
+  private fallback() {
+    const a = this.artworks.find((x) => x.contentType === ContentType.SERVER);
+    if (a) this.select(a.contentId);
+  }
+
   private select(contentId: string) {
     if (!this.artworks.some((a) => a.contentId === contentId)) fail(Code.NotFound, `no artwork ${contentId}`);
     this.status = create(StatusSchema, {
@@ -300,7 +316,6 @@ export class MockTv {
         contentId,
         matteId: this.status.selectedArt?.matteId,
         portraitMatteId: this.status.selectedArt?.portraitMatteId,
-        confirmed: true,
       }),
     });
     this.emit({ case: "artSelected", value: clone(SelectedArtSchema, this.status.selectedArt!) });
@@ -334,10 +349,7 @@ export class MockTv {
     await this.settle();
     this.artworks = this.artworks.filter((a) => !ids.includes(a.contentId));
     this.emit({ case: "artDeleted", value: create(ArtDeletedSchema, { contentIds: ids }) });
-    if (ids.includes(this.status.selectedArt?.contentId ?? "")) {
-      const fallback = this.artworks.find((a) => a.contentType === ContentType.SERVER);
-      if (fallback) this.select(fallback.contentId);
-    }
+    if (ids.includes(this.status.selectedArt?.contentId ?? "")) this.fallback();
     return ids;
   }
 
@@ -372,10 +384,7 @@ export class MockTv {
   removeContent(contentId: string) {
     this.artworks = this.artworks.filter((a) => a.contentId !== contentId);
     this.emit({ case: "artDeleted", value: create(ArtDeletedSchema, { contentIds: [contentId] }) });
-    if (this.status.selectedArt?.contentId === contentId) {
-      const fallback = this.artworks.find((a) => a.contentType === ContentType.SERVER);
-      if (fallback) this.select(fallback.contentId);
-    }
+    if (this.status.selectedArt?.contentId === contentId) this.fallback();
   }
 
   // ---- PairingService ----------------------------------------------------------

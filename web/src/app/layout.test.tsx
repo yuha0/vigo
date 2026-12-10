@@ -122,44 +122,42 @@ describe("Integrations navigation", () => {
   });
 });
 
-describe("Unconfirmed selection", () => {
-  it("shows the TV's report as a best guess, never as the selection", async () => {
-    renderApp("/", { scenario: "unconfirmed" });
-    const card = await screen.findByTestId("tv-card");
-    await waitFor(() => expect(card).toHaveAttribute("data-state", "showing-art"));
-    const preview = within(card).getByTestId("tv-preview");
-    expect(within(preview).getByRole("img", { name: "Best guess artwork SAM-F0206" })).toBeInTheDocument();
-    expect(within(preview).getAllByText(/^Best guess/).length).toBeGreaterThan(0);
-    expect(within(preview).queryByText("Selected")).not.toBeInTheDocument();
-    expect(preview).toHaveTextContent("Best-effort guess from the TV. It may not match what's on screen until you choose an artwork in vigo.");
-    expect(document.body).not.toHaveTextContent(/doesn't know which artwork/);
-    expect(document.body).not.toHaveTextContent(/doesn't reliably report it/);
-    const choose = within(card).getByRole("link", { name: "Choose artwork" });
-    expect(choose).toHaveAttribute("href", "/gallery");
-    expect(choose).toHaveClass("border");
-  });
-
-  it("shows a muted best-guess badge in the Gallery, then Selected once chosen", async () => {
+describe("Selection", () => {
+  it("follows the TV from the Gallery to Home", async () => {
     localStorage.clear();
-    const { user, backend } = renderApp("/gallery", { scenario: "unconfirmed" });
+    const { user, backend } = renderApp("/gallery", { scenario: "art" });
     await screen.findByRole("list", { name: "Artworks" });
-    await user.type(screen.getByRole("searchbox", { name: "Search" }), "SAM-F0206");
-    const reported = await screen.findByRole("button", { name: "SAM-F0206, best guess" });
-    expect(reported).toHaveAttribute("aria-pressed", "false");
-    expect(within(reported).getByText("Best guess")).not.toHaveClass("bg-brass");
-    expect(within(reported).queryByText("Selected")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Details for SAM-F0206" }));
-    expect(await screen.findByText(/report can be out of date/)).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-
-    await user.click(reported);
-    expect(await screen.findByRole("button", { name: "SAM-F0206, selected" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByText("Best guess")).not.toBeInTheDocument();
-    expect(backend.tv.status.selectedArt?.confirmed).toBe(true);
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), "SAM-F0101");
+    await user.click(await screen.findByRole("button", { name: "SAM-F0101" }));
+    expect(await screen.findByRole("button", { name: "SAM-F0101, selected" })).toHaveAttribute("aria-pressed", "true");
+    expect(backend.tv.status.selectedArt?.contentId).toBe("SAM-F0101");
 
     await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Home" }));
     const preview = await screen.findByTestId("tv-preview");
-    expect(within(preview).getByRole("img", { name: "Selected artwork SAM-F0206" })).toBeInTheDocument();
+    expect(within(preview).getByRole("img", { name: "Selected artwork SAM-F0101" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/guess/i);
+  });
+});
+
+describe("Slideshow", () => {
+  it("sets the interval and order on the TV", async () => {
+    const { user, backend } = renderApp("/tv", { scenario: "art" });
+    const interval = await screen.findByRole("combobox", { name: "Change artwork every" });
+    expect(interval).toHaveTextContent("Off");
+    expect(screen.getByRole("radio", { name: "Shuffle" })).toBeDisabled();
+
+    await user.click(interval);
+    await user.click(await screen.findByRole("option", { name: "12 hours" }));
+    await waitFor(() => expect(interval).toHaveTextContent("12 hours"));
+    expect(backend.tv.status.slideshow).toMatchObject({ intervalMinutes: 720, shuffle: false });
+
+    await user.click(screen.getByRole("radio", { name: "Shuffle" }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Shuffle" })).toHaveAttribute("aria-checked", "true"));
+    expect(backend.tv.status.slideshow).toMatchObject({ intervalMinutes: 720, shuffle: true });
+
+    await user.click(interval);
+    await user.click(await screen.findByRole("option", { name: "Off" }));
+    await waitFor(() => expect(interval).toHaveTextContent("Off"));
+    expect(backend.tv.status.slideshow?.intervalMinutes).toBe(0);
   });
 });

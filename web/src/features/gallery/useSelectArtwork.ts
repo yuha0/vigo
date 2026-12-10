@@ -10,9 +10,8 @@ import { qk, setStatus, useShowArt } from "@/lib/queries";
 import { tvState } from "@/lib/tv-state";
 
 /**
- * SelectArt without touching the cached Status: "Selected" must only ever
- * reflect what the TV has confirmed, so the badge moves when the response or
- * WatchEvents says so.
+ * SelectArt without touching the cached Status up front: "Selected" follows
+ * the TV, so the badge moves when the response or WatchEvents says so.
  */
 function useSelectArt() {
   const client = useClient(ArtService);
@@ -26,7 +25,7 @@ function useSelectArt() {
 
 /**
  * Selecting artwork with an honest pending state: the tapped item is "pending"
- * until the TV answers, and the confirmed selection is left alone meanwhile.
+ * until the TV answers, and the current selection is left alone meanwhile.
  * When the TV is asleep or off, SelectArt fails with failed_precondition and the
  * error toast offers Show art for the same artwork, which wakes the TV.
  */
@@ -52,7 +51,7 @@ export function useSelectArtwork() {
       if (pendingId) return;
       setPendingId(contentId);
       select.mutate(contentId, {
-        onSuccess: () => toast.success("Selected", { description: "The panel catches up within a few minutes.", id: "selected" }),
+        onSuccess: () => toast.success("Selected", { id: "selected" }),
         onError: (err) => {
           const status = qc.getQueryData<Status | null>(qk.status);
           const e = ConnectError.from(err);

@@ -20,7 +20,7 @@ import (
 // TV mode it only turns Art Mode on, awake in Art Mode it does nothing.
 // select_image is sent only when the caller passes contentID, or when it is
 // needed to wake or light the panel: from motion-sleep, and after a
-// KEY_POWER wake. Those use contentID, else wakeTarget.
+// KEY_POWER wake. Those use contentID, else the TV's current selection.
 //
 // KEY_POWER is a toggle: from motion-sleep it powers the TV fully off, after
 // which only the physical remote may recover it. It is therefore sent only
@@ -86,7 +86,7 @@ func (s *Service) showArt(ctx context.Context, client samsung.Client, conn samsu
 	case corev1.PowerState_POWER_STATE_STANDBY:
 		target := contentID
 		if target == "" {
-			if target, err = s.wakeTarget(ctx, conn); err != nil {
+			if target, err = s.currentContentID(ctx, conn); err != nil {
 				return power, err
 			}
 		}
@@ -198,13 +198,12 @@ func (s *Service) requireNotPoweredOff(ctx context.Context, client samsung.Clien
 	return nil
 }
 
-// selectArt sends select_image and records the selection once the TV has
-// confirmed it.
+// selectArt sends select_image and records the selection the TV accepted.
 func (s *Service) selectArt(ctx context.Context, conn samsung.ArtConn, contentID string) error {
 	if err := s.selectImage(ctx, conn, contentID); err != nil {
 		return err
 	}
-	s.selected(ctx, &corev1.SelectedArt{ContentId: contentID})
+	s.selected(&corev1.SelectedArt{ContentId: contentID})
 	return nil
 }
 

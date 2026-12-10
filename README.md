@@ -1,10 +1,6 @@
 # vigo
 
-A self-hosted controller for the Samsung **The Frame** TV that works entirely on your local network, with no Samsung account and no cloud. It talks to the TV's local WebSocket API, serves a web app for it, and exposes it to Apple Home.
-
-## No account, no cloud
-
-On recent firmware Samsung gates the TV's own art settings and art selection behind a Samsung account: the on-screen Art menu demands a sign-in that cannot be dismissed. The TV's local API is not gated. vigo uses only that local API, so everything works without a Samsung account, without SmartThings and without internet access: you never need to sign in, not even once, and the TV can stay offline for good.
+A self-hosted controller for the Samsung **The Frame** TV that works on your local network, with no cloud service. It talks to the TV's local WebSocket API, serves a web app for it, and exposes it to Apple Home.
 
 ## Tested hardware
 
@@ -22,7 +18,9 @@ vigo is not affiliated with or endorsed by Samsung or Apple.
 
 ## Features
 
-- **Art Mode control without an account.** On recent firmware the TV's own Art menu demands a Samsung account sign-in; the local API does not. Turn Art Mode on and off, and show art on demand, waking the TV correctly from whichever standby state it is in.
+- **Art Mode control.** Turn Art Mode on and off, and show art on demand, waking the TV correctly from whichever standby state it is in.
+- **Art selection** that follows the TV: the web app and Apple Home show the artwork the TV has selected, whoever changed it.
+- **Slideshow.** The TV's own slideshow over My Photos, in order or shuffled, every 3 minutes to every week.
 - **Art settings** generated from what the TV reports: brightness, colour temperature, motion sensitivity, motion timer, brightness sensor. Every change is read back, and the UI says so when the TV acknowledges a change without applying it.
 - **Art library.** One index of everything on the TV and in your own folders, with thumbnails, tags, filters and search. Art Store items are clearly marked as not managed by vigo.
 - **Folder sync.** Point vigo at a directory of images and it keeps the TV in sync both ways: new files are uploaded, removed files are deleted from the TV, and art deleted on the TV is deleted from the folder. Images are oriented from EXIF and fitted to 3840×2160.
@@ -45,6 +43,7 @@ Images are published for `linux/amd64` and `linux/arm64`, tagged `main` and `sha
 ## Requirements
 
 - **The TV must see vigo-core's traffic as coming from its own subnet;** it refuses WebSocket clients from anywhere else. Run vigo-core on that subnet, or have your router masquerade traffic to the TV ([docs/tv-api.md](docs/tv-api.md) §1).
+- On the TV: a **one-time sign-in to a Samsung account**, from the TV's own settings, which needs internet access at the time. vigo itself uses no account and talks only to the TV.
 - On the TV: **IP Remote** on (otherwise it leaves the network in standby), and Device Connection Manager › Access Notification set to **First Time Only**. Pairing needs someone at the TV to press Allow once.
 - PostgreSQL 18.
 - An X.509 CA for mutual TLS between vigo-core and vigo-home, for example cert-manager.
