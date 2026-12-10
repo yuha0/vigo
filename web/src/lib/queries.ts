@@ -1,7 +1,8 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { TVService, type Status } from "@/gen/vigo/core/v1/core_pb";
+import { TVService, type Status, type UpdateSlideshowRequestSchema } from "@/gen/vigo/core/v1/core_pb";
 import { useClient } from "@/lib/backend";
 
 declare module "@tanstack/react-query" {
@@ -76,12 +77,14 @@ export function useSetArtMode() {
   });
 }
 
-/** Sets the TV's slideshow; 0 minutes turns it off. */
+export type SlideshowRequest = MessageInitShape<typeof UpdateSlideshowRequestSchema>;
+
+/** Starts the native or vigo slideshow, stopping the other, or stops both. */
 export function useUpdateSlideshow() {
   const client = useClient(TVService);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (req: { intervalMinutes: number; shuffle: boolean }) => client.updateSlideshow(req),
+    mutationFn: (req: SlideshowRequest) => client.updateSlideshow(req),
     onSuccess: (res) => setStatus(qc, res.status),
     meta: { action: "Change the slideshow" },
   });

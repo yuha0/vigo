@@ -18,7 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/yuha0/vigo/gen/go/vigo/core/v1/corev1connect"
 	"github.com/yuha0/vigo/gen/go/vigo/home/v1/homev1connect"
@@ -99,13 +100,17 @@ func New(opts Options) (*Server, error) {
 
 	h := &handlers{tv: opts.TV}
 	api := http.NewServeMux()
-	api.Handle(corev1connect.NewTVServiceHandler(h))
-	api.Handle(corev1connect.NewArtServiceHandler(h))
-	api.Handle(corev1connect.NewPairingServiceHandler(h))
-	api.Handle(corev1connect.NewConfigServiceHandler(h))
+	// Requests are small; uploads are plain HTTP below. Connect's default
+	// 4 MiB message limit applies.
+	server := connect.NewServer()
+	corev1connect.RegisterTVServiceHandler(server, h)
+	corev1connect.RegisterArtServiceHandler(server, h)
+	corev1connect.RegisterPairingServiceHandler(server, h)
+	corev1connect.RegisterConfigServiceHandler(server, h)
+	corev1connect.RegisterLibraryServiceHandler(server, &libraryHandlers{lib: opts.Library})
+	connecthttp.Mount(api, server)
+
 	api.HandleFunc("GET /art/{content_id}/thumbnail", thumbnailHandler(opts.TV, opts.Library))
-	lh := &libraryHandlers{lib: opts.Library}
-	api.Handle(corev1connect.NewLibraryServiceHandler(lh))
 	api.HandleFunc("GET /library/{artwork_id}/thumbnail", imageHandler(opts.Library, (*library.Library).Thumbnail))
 	api.HandleFunc("GET /library/{artwork_id}/image", imageHandler(opts.Library, (*library.Library).Preview))
 	api.HandleFunc("POST /sources/{source_id}/files", sourceFileHandler(opts.Library, opts.MaxUploadBytes, opts.Log))
@@ -132,8 +137,11 @@ func (s *Server) Public() http.Handler {
 		protect = a.Require
 		// Served locally on every replica: it needs only the database, and
 		// rate limiting must see the real client.
-		path, h := corev1connect.NewAuthServiceHandler(a)
-		mux.Handle(path, a.CheckOrigin(h))
+		auth := connect.NewServer()
+		corev1connect.RegisterAuthServiceHandler(auth, a)
+		authMux := http.NewServeMux()
+		connecthttp.Mount(authMux, auth)
+		mux.Handle("/"+corev1connect.AuthServiceName+"/", a.CheckOrigin(authMux))
 	}
 	api := protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Del(forwardedHeader)
@@ -163,7 +171,9 @@ func AllowInternal(id string) bool {
 func (s *Server) Internal() http.Handler {
 	mux := http.NewServeMux()
 	if s.opts.Integration != nil {
-		mux.Handle(integrationv1connect.NewIntegrationServiceHandler(s.opts.Integration))
+		server := connect.NewServer()
+		integrationv1connect.RegisterIntegrationServiceHandler(server, s.opts.Integration)
+		connecthttp.Mount(mux, server)
 	}
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isAPI(r.URL.Path) {

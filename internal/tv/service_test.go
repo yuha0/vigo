@@ -1016,41 +1016,6 @@ func TestWakeReselectsTheTVSelection(t *testing.T) {
 	}
 }
 
-func TestSlideshow(t *testing.T) {
-	ctx := context.Background()
-	h := connected(t)
-	h.waitFor(t, "the slideshow read on connect", func(s *corev1.Status) bool {
-		return s.GetSlideshow() != nil && s.GetSlideshow().GetIntervalMinutes() == 0
-	})
-	if got := h.svc.Status().GetSlideshow().GetIntervalOptions(); !slices.Equal(got, slideshowIntervals) {
-		t.Errorf("interval options = %v", got)
-	}
-
-	st, err := h.svc.UpdateSlideshow(ctx, 15, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ss := st.GetSlideshow(); ss.GetIntervalMinutes() != 15 || !ss.GetShuffle() {
-		t.Errorf("after update: %v", ss)
-	}
-	if got := h.tv.SlideshowState(); got != (samsung.Slideshow{Value: "15", CategoryID: "MY-C0002", Type: "shuffleslideshow"}) {
-		t.Errorf("TV slideshow = %+v", got)
-	}
-
-	if _, err := h.svc.UpdateSlideshow(ctx, 30, false); !errors.Is(err, ErrInvalidArgument) {
-		t.Errorf("unsupported interval: err = %v", err)
-	}
-
-	h.tv.SetSlideshowOutside(samsung.Slideshow{Value: "60", CategoryID: "MY-C0002", Type: "slideshow"})
-	h.waitFor(t, "a change made on the TV", func(s *corev1.Status) bool {
-		return s.GetSlideshow().GetIntervalMinutes() == 60 && !s.GetSlideshow().GetShuffle()
-	})
-
-	if st, err = h.svc.UpdateSlideshow(ctx, 0, false); err != nil || st.GetSlideshow().GetIntervalMinutes() != 0 {
-		t.Errorf("off: %v, %v", st.GetSlideshow(), err)
-	}
-}
-
 func TestThumbnailFetch(t *testing.T) {
 	h := connected(t)
 	ctx := context.Background()

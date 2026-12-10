@@ -314,10 +314,12 @@ type LibraryArtwork struct {
 	Tags      []*Tag       `protobuf:"bytes,8,rep,name=tags,proto3" json:"tags,omitempty"`
 	SyncState SyncState    `protobuf:"varint,9,opt,name=sync_state,json=syncState,proto3,enum=vigo.core.v1.SyncState" json:"sync_state,omitempty"`
 	// Set when sync_state is ERROR.
-	SyncError     string                 `protobuf:"bytes,10,opt,name=sync_error,json=syncError,proto3" json:"sync_error,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SyncError string                 `protobuf:"bytes,10,opt,name=sync_error,json=syncError,proto3" json:"sync_error,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Position in vigo slideshow, 1 first; 0 is not in it.
+	VigoSlideshowPosition int32 `protobuf:"varint,12,opt,name=vigo_slideshow_position,json=vigoSlideshowPosition,proto3" json:"vigo_slideshow_position,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *LibraryArtwork) Reset() {
@@ -425,6 +427,13 @@ func (x *LibraryArtwork) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *LibraryArtwork) GetVigoSlideshowPosition() int32 {
+	if x != nil {
+		return x.VigoSlideshowPosition
+	}
+	return 0
 }
 
 type ListArtworksRequest struct {
@@ -1583,6 +1592,375 @@ func (x *DeleteArtworksResponse) GetResults() []*ItemResult {
 	return nil
 }
 
+type SetVigoSlideshowMembershipRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Ids   []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	// True adds, false removes.
+	Included      bool `protobuf:"varint,2,opt,name=included,proto3" json:"included,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVigoSlideshowMembershipRequest) Reset() {
+	*x = SetVigoSlideshowMembershipRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVigoSlideshowMembershipRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVigoSlideshowMembershipRequest) ProtoMessage() {}
+
+func (x *SetVigoSlideshowMembershipRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVigoSlideshowMembershipRequest.ProtoReflect.Descriptor instead.
+func (*SetVigoSlideshowMembershipRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SetVigoSlideshowMembershipRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SetVigoSlideshowMembershipRequest) GetIncluded() bool {
+	if x != nil {
+		return x.Included
+	}
+	return false
+}
+
+type SetVigoSlideshowMembershipResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*ItemResult          `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVigoSlideshowMembershipResponse) Reset() {
+	*x = SetVigoSlideshowMembershipResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVigoSlideshowMembershipResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVigoSlideshowMembershipResponse) ProtoMessage() {}
+
+func (x *SetVigoSlideshowMembershipResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVigoSlideshowMembershipResponse.ProtoReflect.Descriptor instead.
+func (*SetVigoSlideshowMembershipResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SetVigoSlideshowMembershipResponse) GetResults() []*ItemResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+type ListVigoSlideshowRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVigoSlideshowRequest) Reset() {
+	*x = ListVigoSlideshowRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVigoSlideshowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVigoSlideshowRequest) ProtoMessage() {}
+
+func (x *ListVigoSlideshowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVigoSlideshowRequest.ProtoReflect.Descriptor instead.
+func (*ListVigoSlideshowRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{27}
+}
+
+type ListVigoSlideshowResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Artworks      []*LibraryArtwork      `protobuf:"bytes,1,rep,name=artworks,proto3" json:"artworks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVigoSlideshowResponse) Reset() {
+	*x = ListVigoSlideshowResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVigoSlideshowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVigoSlideshowResponse) ProtoMessage() {}
+
+func (x *ListVigoSlideshowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVigoSlideshowResponse.ProtoReflect.Descriptor instead.
+func (*ListVigoSlideshowResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ListVigoSlideshowResponse) GetArtworks() []*LibraryArtwork {
+	if x != nil {
+		return x.Artworks
+	}
+	return nil
+}
+
+type SaveVigoSlideshowRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	ExpectedIds   []string               `protobuf:"bytes,2,rep,name=expected_ids,json=expectedIds,proto3" json:"expected_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveVigoSlideshowRequest) Reset() {
+	*x = SaveVigoSlideshowRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveVigoSlideshowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveVigoSlideshowRequest) ProtoMessage() {}
+
+func (x *SaveVigoSlideshowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveVigoSlideshowRequest.ProtoReflect.Descriptor instead.
+func (*SaveVigoSlideshowRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *SaveVigoSlideshowRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SaveVigoSlideshowRequest) GetExpectedIds() []string {
+	if x != nil {
+		return x.ExpectedIds
+	}
+	return nil
+}
+
+type SaveVigoSlideshowResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Artworks      []*LibraryArtwork      `protobuf:"bytes,1,rep,name=artworks,proto3" json:"artworks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveVigoSlideshowResponse) Reset() {
+	*x = SaveVigoSlideshowResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveVigoSlideshowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveVigoSlideshowResponse) ProtoMessage() {}
+
+func (x *SaveVigoSlideshowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveVigoSlideshowResponse.ProtoReflect.Descriptor instead.
+func (*SaveVigoSlideshowResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SaveVigoSlideshowResponse) GetArtworks() []*LibraryArtwork {
+	if x != nil {
+		return x.Artworks
+	}
+	return nil
+}
+
+type SetFavouriteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Favourite     bool                   `protobuf:"varint,2,opt,name=favourite,proto3" json:"favourite,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetFavouriteRequest) Reset() {
+	*x = SetFavouriteRequest{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetFavouriteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetFavouriteRequest) ProtoMessage() {}
+
+func (x *SetFavouriteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetFavouriteRequest.ProtoReflect.Descriptor instead.
+func (*SetFavouriteRequest) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *SetFavouriteRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SetFavouriteRequest) GetFavourite() bool {
+	if x != nil {
+		return x.Favourite
+	}
+	return false
+}
+
+type SetFavouriteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*ItemResult          `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetFavouriteResponse) Reset() {
+	*x = SetFavouriteResponse{}
+	mi := &file_vigo_core_v1_library_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetFavouriteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetFavouriteResponse) ProtoMessage() {}
+
+func (x *SetFavouriteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vigo_core_v1_library_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetFavouriteResponse.ProtoReflect.Descriptor instead.
+func (*SetFavouriteResponse) Descriptor() ([]byte, []int) {
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *SetFavouriteResponse) GetResults() []*ItemResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
 type RefreshThumbnailsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
@@ -1592,7 +1970,7 @@ type RefreshThumbnailsRequest struct {
 
 func (x *RefreshThumbnailsRequest) Reset() {
 	*x = RefreshThumbnailsRequest{}
-	mi := &file_vigo_core_v1_library_proto_msgTypes[25]
+	mi := &file_vigo_core_v1_library_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +1982,7 @@ func (x *RefreshThumbnailsRequest) String() string {
 func (*RefreshThumbnailsRequest) ProtoMessage() {}
 
 func (x *RefreshThumbnailsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_library_proto_msgTypes[25]
+	mi := &file_vigo_core_v1_library_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +1995,7 @@ func (x *RefreshThumbnailsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshThumbnailsRequest.ProtoReflect.Descriptor instead.
 func (*RefreshThumbnailsRequest) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{25}
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RefreshThumbnailsRequest) GetIds() []string {
@@ -1636,7 +2014,7 @@ type RefreshThumbnailsResponse struct {
 
 func (x *RefreshThumbnailsResponse) Reset() {
 	*x = RefreshThumbnailsResponse{}
-	mi := &file_vigo_core_v1_library_proto_msgTypes[26]
+	mi := &file_vigo_core_v1_library_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +2026,7 @@ func (x *RefreshThumbnailsResponse) String() string {
 func (*RefreshThumbnailsResponse) ProtoMessage() {}
 
 func (x *RefreshThumbnailsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vigo_core_v1_library_proto_msgTypes[26]
+	mi := &file_vigo_core_v1_library_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +2039,7 @@ func (x *RefreshThumbnailsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshThumbnailsResponse.ProtoReflect.Descriptor instead.
 func (*RefreshThumbnailsResponse) Descriptor() ([]byte, []int) {
-	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{26}
+	return file_vigo_core_v1_library_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RefreshThumbnailsResponse) GetResults() []*ItemResult {
@@ -1681,7 +2059,7 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\x06origin\x18\x02 \x01(\x0e2\x17.vigo.core.v1.TagOriginR\x06origin\"<\n" +
 	"\tSourceRef\x12\x1b\n" +
 	"\tsource_id\x18\x01 \x01(\tR\bsourceId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xbb\x03\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xf3\x03\n" +
 	"\x0eLibraryArtwork\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
 	"\rtv_content_id\x18\x02 \x01(\tR\vtvContentId\x12<\n" +
@@ -1698,7 +2076,8 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"sync_error\x18\n" +
 	" \x01(\tR\tsyncError\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xdb\x01\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x126\n" +
+	"\x17vigo_slideshow_position\x18\f \x01(\x05R\x15vigoSlideshowPosition\"\xdb\x01\n" +
 	"\x13ListArtworksRequest\x12\x12\n" +
 	"\x04tags\x18\x01 \x03(\tR\x04tags\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12)\n" +
@@ -1770,6 +2149,24 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\x15DeleteArtworksRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"L\n" +
 	"\x16DeleteArtworksResponse\x122\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.vigo.core.v1.ItemResultR\aresults\"Q\n" +
+	"!SetVigoSlideshowMembershipRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x1a\n" +
+	"\bincluded\x18\x02 \x01(\bR\bincluded\"X\n" +
+	"\"SetVigoSlideshowMembershipResponse\x122\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.vigo.core.v1.ItemResultR\aresults\"\x1a\n" +
+	"\x18ListVigoSlideshowRequest\"U\n" +
+	"\x19ListVigoSlideshowResponse\x128\n" +
+	"\bartworks\x18\x01 \x03(\v2\x1c.vigo.core.v1.LibraryArtworkR\bartworks\"O\n" +
+	"\x18SaveVigoSlideshowRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12!\n" +
+	"\fexpected_ids\x18\x02 \x03(\tR\vexpectedIds\"U\n" +
+	"\x19SaveVigoSlideshowResponse\x128\n" +
+	"\bartworks\x18\x01 \x03(\v2\x1c.vigo.core.v1.LibraryArtworkR\bartworks\"E\n" +
+	"\x13SetFavouriteRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x1c\n" +
+	"\tfavourite\x18\x02 \x01(\bR\tfavourite\"J\n" +
+	"\x14SetFavouriteResponse\x122\n" +
 	"\aresults\x18\x01 \x03(\v2\x18.vigo.core.v1.ItemResultR\aresults\",\n" +
 	"\x18RefreshThumbnailsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"O\n" +
@@ -1791,7 +2188,8 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\rArtworkOrigin\x12\x1e\n" +
 	"\x1aARTWORK_ORIGIN_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ARTWORK_ORIGIN_SOURCES\x10\x01\x12\x1a\n" +
-	"\x16ARTWORK_ORIGIN_TV_ONLY\x10\x022\xea\x06\n" +
+	"\x16ARTWORK_ORIGIN_TV_ONLY\x10\x022\x8e\n" +
+	"\n" +
 	"\x0eLibraryService\x12U\n" +
 	"\fListArtworks\x12!.vigo.core.v1.ListArtworksRequest\x1a\".vigo.core.v1.ListArtworksResponse\x12O\n" +
 	"\n" +
@@ -1802,7 +2200,11 @@ const file_vigo_core_v1_library_proto_rawDesc = "" +
 	"\rDeleteArtwork\x12\".vigo.core.v1.DeleteArtworkRequest\x1a#.vigo.core.v1.DeleteArtworkResponse\x12[\n" +
 	"\x0eDeleteArtworks\x12#.vigo.core.v1.DeleteArtworksRequest\x1a$.vigo.core.v1.DeleteArtworksResponse\x12d\n" +
 	"\x11RefreshThumbnails\x12&.vigo.core.v1.RefreshThumbnailsRequest\x1a'.vigo.core.v1.RefreshThumbnailsResponse\x12R\n" +
-	"\vCropArtwork\x12 .vigo.core.v1.CropArtworkRequest\x1a!.vigo.core.v1.CropArtworkResponse\x12R\n" +
+	"\vCropArtwork\x12 .vigo.core.v1.CropArtworkRequest\x1a!.vigo.core.v1.CropArtworkResponse\x12\x7f\n" +
+	"\x1aSetVigoSlideshowMembership\x12/.vigo.core.v1.SetVigoSlideshowMembershipRequest\x1a0.vigo.core.v1.SetVigoSlideshowMembershipResponse\x12d\n" +
+	"\x11ListVigoSlideshow\x12&.vigo.core.v1.ListVigoSlideshowRequest\x1a'.vigo.core.v1.ListVigoSlideshowResponse\x12d\n" +
+	"\x11SaveVigoSlideshow\x12&.vigo.core.v1.SaveVigoSlideshowRequest\x1a'.vigo.core.v1.SaveVigoSlideshowResponse\x12U\n" +
+	"\fSetFavourite\x12!.vigo.core.v1.SetFavouriteRequest\x1a\".vigo.core.v1.SetFavouriteResponse\x12R\n" +
 	"\vListSources\x12 .vigo.core.v1.ListSourcesRequest\x1a!.vigo.core.v1.ListSourcesResponse\x12O\n" +
 	"\n" +
 	"SyncSource\x12\x1f.vigo.core.v1.SyncSourceRequest\x1a .vigo.core.v1.SyncSourceResponseB2Z0github.com/yuha0/vigo/gen/go/vigo/core/v1;corev1b\x06proto3"
@@ -1820,48 +2222,56 @@ func file_vigo_core_v1_library_proto_rawDescGZIP() []byte {
 }
 
 var file_vigo_core_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_vigo_core_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_vigo_core_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_vigo_core_v1_library_proto_goTypes = []any{
-	(SyncState)(0),                    // 0: vigo.core.v1.SyncState
-	(TagOrigin)(0),                    // 1: vigo.core.v1.TagOrigin
-	(ArtworkOrigin)(0),                // 2: vigo.core.v1.ArtworkOrigin
-	(*Tag)(nil),                       // 3: vigo.core.v1.Tag
-	(*SourceRef)(nil),                 // 4: vigo.core.v1.SourceRef
-	(*LibraryArtwork)(nil),            // 5: vigo.core.v1.LibraryArtwork
-	(*ListArtworksRequest)(nil),       // 6: vigo.core.v1.ListArtworksRequest
-	(*ListArtworksResponse)(nil),      // 7: vigo.core.v1.ListArtworksResponse
-	(*GetArtworkRequest)(nil),         // 8: vigo.core.v1.GetArtworkRequest
-	(*GetArtworkResponse)(nil),        // 9: vigo.core.v1.GetArtworkResponse
-	(*TagCount)(nil),                  // 10: vigo.core.v1.TagCount
-	(*ListTagsRequest)(nil),           // 11: vigo.core.v1.ListTagsRequest
-	(*ListTagsResponse)(nil),          // 12: vigo.core.v1.ListTagsResponse
-	(*UpdateTagsRequest)(nil),         // 13: vigo.core.v1.UpdateTagsRequest
-	(*UpdateTagsResponse)(nil),        // 14: vigo.core.v1.UpdateTagsResponse
-	(*DeleteArtworkRequest)(nil),      // 15: vigo.core.v1.DeleteArtworkRequest
-	(*DeleteArtworkResponse)(nil),     // 16: vigo.core.v1.DeleteArtworkResponse
-	(*Rect)(nil),                      // 17: vigo.core.v1.Rect
-	(*CropArtworkRequest)(nil),        // 18: vigo.core.v1.CropArtworkRequest
-	(*CropArtworkResponse)(nil),       // 19: vigo.core.v1.CropArtworkResponse
-	(*Source)(nil),                    // 20: vigo.core.v1.Source
-	(*ListSourcesRequest)(nil),        // 21: vigo.core.v1.ListSourcesRequest
-	(*ListSourcesResponse)(nil),       // 22: vigo.core.v1.ListSourcesResponse
-	(*SyncSourceRequest)(nil),         // 23: vigo.core.v1.SyncSourceRequest
-	(*SyncSourceResponse)(nil),        // 24: vigo.core.v1.SyncSourceResponse
-	(*ItemResult)(nil),                // 25: vigo.core.v1.ItemResult
-	(*DeleteArtworksRequest)(nil),     // 26: vigo.core.v1.DeleteArtworksRequest
-	(*DeleteArtworksResponse)(nil),    // 27: vigo.core.v1.DeleteArtworksResponse
-	(*RefreshThumbnailsRequest)(nil),  // 28: vigo.core.v1.RefreshThumbnailsRequest
-	(*RefreshThumbnailsResponse)(nil), // 29: vigo.core.v1.RefreshThumbnailsResponse
-	(ContentType)(0),                  // 30: vigo.core.v1.ContentType
-	(*timestamppb.Timestamp)(nil),     // 31: google.protobuf.Timestamp
+	(SyncState)(0),                             // 0: vigo.core.v1.SyncState
+	(TagOrigin)(0),                             // 1: vigo.core.v1.TagOrigin
+	(ArtworkOrigin)(0),                         // 2: vigo.core.v1.ArtworkOrigin
+	(*Tag)(nil),                                // 3: vigo.core.v1.Tag
+	(*SourceRef)(nil),                          // 4: vigo.core.v1.SourceRef
+	(*LibraryArtwork)(nil),                     // 5: vigo.core.v1.LibraryArtwork
+	(*ListArtworksRequest)(nil),                // 6: vigo.core.v1.ListArtworksRequest
+	(*ListArtworksResponse)(nil),               // 7: vigo.core.v1.ListArtworksResponse
+	(*GetArtworkRequest)(nil),                  // 8: vigo.core.v1.GetArtworkRequest
+	(*GetArtworkResponse)(nil),                 // 9: vigo.core.v1.GetArtworkResponse
+	(*TagCount)(nil),                           // 10: vigo.core.v1.TagCount
+	(*ListTagsRequest)(nil),                    // 11: vigo.core.v1.ListTagsRequest
+	(*ListTagsResponse)(nil),                   // 12: vigo.core.v1.ListTagsResponse
+	(*UpdateTagsRequest)(nil),                  // 13: vigo.core.v1.UpdateTagsRequest
+	(*UpdateTagsResponse)(nil),                 // 14: vigo.core.v1.UpdateTagsResponse
+	(*DeleteArtworkRequest)(nil),               // 15: vigo.core.v1.DeleteArtworkRequest
+	(*DeleteArtworkResponse)(nil),              // 16: vigo.core.v1.DeleteArtworkResponse
+	(*Rect)(nil),                               // 17: vigo.core.v1.Rect
+	(*CropArtworkRequest)(nil),                 // 18: vigo.core.v1.CropArtworkRequest
+	(*CropArtworkResponse)(nil),                // 19: vigo.core.v1.CropArtworkResponse
+	(*Source)(nil),                             // 20: vigo.core.v1.Source
+	(*ListSourcesRequest)(nil),                 // 21: vigo.core.v1.ListSourcesRequest
+	(*ListSourcesResponse)(nil),                // 22: vigo.core.v1.ListSourcesResponse
+	(*SyncSourceRequest)(nil),                  // 23: vigo.core.v1.SyncSourceRequest
+	(*SyncSourceResponse)(nil),                 // 24: vigo.core.v1.SyncSourceResponse
+	(*ItemResult)(nil),                         // 25: vigo.core.v1.ItemResult
+	(*DeleteArtworksRequest)(nil),              // 26: vigo.core.v1.DeleteArtworksRequest
+	(*DeleteArtworksResponse)(nil),             // 27: vigo.core.v1.DeleteArtworksResponse
+	(*SetVigoSlideshowMembershipRequest)(nil),  // 28: vigo.core.v1.SetVigoSlideshowMembershipRequest
+	(*SetVigoSlideshowMembershipResponse)(nil), // 29: vigo.core.v1.SetVigoSlideshowMembershipResponse
+	(*ListVigoSlideshowRequest)(nil),           // 30: vigo.core.v1.ListVigoSlideshowRequest
+	(*ListVigoSlideshowResponse)(nil),          // 31: vigo.core.v1.ListVigoSlideshowResponse
+	(*SaveVigoSlideshowRequest)(nil),           // 32: vigo.core.v1.SaveVigoSlideshowRequest
+	(*SaveVigoSlideshowResponse)(nil),          // 33: vigo.core.v1.SaveVigoSlideshowResponse
+	(*SetFavouriteRequest)(nil),                // 34: vigo.core.v1.SetFavouriteRequest
+	(*SetFavouriteResponse)(nil),               // 35: vigo.core.v1.SetFavouriteResponse
+	(*RefreshThumbnailsRequest)(nil),           // 36: vigo.core.v1.RefreshThumbnailsRequest
+	(*RefreshThumbnailsResponse)(nil),          // 37: vigo.core.v1.RefreshThumbnailsResponse
+	(ContentType)(0),                           // 38: vigo.core.v1.ContentType
+	(*timestamppb.Timestamp)(nil),              // 39: google.protobuf.Timestamp
 }
 var file_vigo_core_v1_library_proto_depIdxs = []int32{
 	1,  // 0: vigo.core.v1.Tag.origin:type_name -> vigo.core.v1.TagOrigin
-	30, // 1: vigo.core.v1.LibraryArtwork.content_type:type_name -> vigo.core.v1.ContentType
+	38, // 1: vigo.core.v1.LibraryArtwork.content_type:type_name -> vigo.core.v1.ContentType
 	4,  // 2: vigo.core.v1.LibraryArtwork.sources:type_name -> vigo.core.v1.SourceRef
 	3,  // 3: vigo.core.v1.LibraryArtwork.tags:type_name -> vigo.core.v1.Tag
 	0,  // 4: vigo.core.v1.LibraryArtwork.sync_state:type_name -> vigo.core.v1.SyncState
-	31, // 5: vigo.core.v1.LibraryArtwork.updated_at:type_name -> google.protobuf.Timestamp
+	39, // 5: vigo.core.v1.LibraryArtwork.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: vigo.core.v1.ListArtworksRequest.origin:type_name -> vigo.core.v1.ArtworkOrigin
 	5,  // 7: vigo.core.v1.ListArtworksResponse.artworks:type_name -> vigo.core.v1.LibraryArtwork
 	5,  // 8: vigo.core.v1.GetArtworkResponse.artwork:type_name -> vigo.core.v1.LibraryArtwork
@@ -1871,35 +2281,47 @@ var file_vigo_core_v1_library_proto_depIdxs = []int32{
 	5,  // 12: vigo.core.v1.DeleteArtworkResponse.artwork:type_name -> vigo.core.v1.LibraryArtwork
 	17, // 13: vigo.core.v1.CropArtworkRequest.rect:type_name -> vigo.core.v1.Rect
 	5,  // 14: vigo.core.v1.CropArtworkResponse.artwork:type_name -> vigo.core.v1.LibraryArtwork
-	31, // 15: vigo.core.v1.Source.last_synced_at:type_name -> google.protobuf.Timestamp
+	39, // 15: vigo.core.v1.Source.last_synced_at:type_name -> google.protobuf.Timestamp
 	20, // 16: vigo.core.v1.ListSourcesResponse.sources:type_name -> vigo.core.v1.Source
 	25, // 17: vigo.core.v1.DeleteArtworksResponse.results:type_name -> vigo.core.v1.ItemResult
-	25, // 18: vigo.core.v1.RefreshThumbnailsResponse.results:type_name -> vigo.core.v1.ItemResult
-	6,  // 19: vigo.core.v1.LibraryService.ListArtworks:input_type -> vigo.core.v1.ListArtworksRequest
-	8,  // 20: vigo.core.v1.LibraryService.GetArtwork:input_type -> vigo.core.v1.GetArtworkRequest
-	11, // 21: vigo.core.v1.LibraryService.ListTags:input_type -> vigo.core.v1.ListTagsRequest
-	13, // 22: vigo.core.v1.LibraryService.UpdateTags:input_type -> vigo.core.v1.UpdateTagsRequest
-	15, // 23: vigo.core.v1.LibraryService.DeleteArtwork:input_type -> vigo.core.v1.DeleteArtworkRequest
-	26, // 24: vigo.core.v1.LibraryService.DeleteArtworks:input_type -> vigo.core.v1.DeleteArtworksRequest
-	28, // 25: vigo.core.v1.LibraryService.RefreshThumbnails:input_type -> vigo.core.v1.RefreshThumbnailsRequest
-	18, // 26: vigo.core.v1.LibraryService.CropArtwork:input_type -> vigo.core.v1.CropArtworkRequest
-	21, // 27: vigo.core.v1.LibraryService.ListSources:input_type -> vigo.core.v1.ListSourcesRequest
-	23, // 28: vigo.core.v1.LibraryService.SyncSource:input_type -> vigo.core.v1.SyncSourceRequest
-	7,  // 29: vigo.core.v1.LibraryService.ListArtworks:output_type -> vigo.core.v1.ListArtworksResponse
-	9,  // 30: vigo.core.v1.LibraryService.GetArtwork:output_type -> vigo.core.v1.GetArtworkResponse
-	12, // 31: vigo.core.v1.LibraryService.ListTags:output_type -> vigo.core.v1.ListTagsResponse
-	14, // 32: vigo.core.v1.LibraryService.UpdateTags:output_type -> vigo.core.v1.UpdateTagsResponse
-	16, // 33: vigo.core.v1.LibraryService.DeleteArtwork:output_type -> vigo.core.v1.DeleteArtworkResponse
-	27, // 34: vigo.core.v1.LibraryService.DeleteArtworks:output_type -> vigo.core.v1.DeleteArtworksResponse
-	29, // 35: vigo.core.v1.LibraryService.RefreshThumbnails:output_type -> vigo.core.v1.RefreshThumbnailsResponse
-	19, // 36: vigo.core.v1.LibraryService.CropArtwork:output_type -> vigo.core.v1.CropArtworkResponse
-	22, // 37: vigo.core.v1.LibraryService.ListSources:output_type -> vigo.core.v1.ListSourcesResponse
-	24, // 38: vigo.core.v1.LibraryService.SyncSource:output_type -> vigo.core.v1.SyncSourceResponse
-	29, // [29:39] is the sub-list for method output_type
-	19, // [19:29] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	25, // 18: vigo.core.v1.SetVigoSlideshowMembershipResponse.results:type_name -> vigo.core.v1.ItemResult
+	5,  // 19: vigo.core.v1.ListVigoSlideshowResponse.artworks:type_name -> vigo.core.v1.LibraryArtwork
+	5,  // 20: vigo.core.v1.SaveVigoSlideshowResponse.artworks:type_name -> vigo.core.v1.LibraryArtwork
+	25, // 21: vigo.core.v1.SetFavouriteResponse.results:type_name -> vigo.core.v1.ItemResult
+	25, // 22: vigo.core.v1.RefreshThumbnailsResponse.results:type_name -> vigo.core.v1.ItemResult
+	6,  // 23: vigo.core.v1.LibraryService.ListArtworks:input_type -> vigo.core.v1.ListArtworksRequest
+	8,  // 24: vigo.core.v1.LibraryService.GetArtwork:input_type -> vigo.core.v1.GetArtworkRequest
+	11, // 25: vigo.core.v1.LibraryService.ListTags:input_type -> vigo.core.v1.ListTagsRequest
+	13, // 26: vigo.core.v1.LibraryService.UpdateTags:input_type -> vigo.core.v1.UpdateTagsRequest
+	15, // 27: vigo.core.v1.LibraryService.DeleteArtwork:input_type -> vigo.core.v1.DeleteArtworkRequest
+	26, // 28: vigo.core.v1.LibraryService.DeleteArtworks:input_type -> vigo.core.v1.DeleteArtworksRequest
+	36, // 29: vigo.core.v1.LibraryService.RefreshThumbnails:input_type -> vigo.core.v1.RefreshThumbnailsRequest
+	18, // 30: vigo.core.v1.LibraryService.CropArtwork:input_type -> vigo.core.v1.CropArtworkRequest
+	28, // 31: vigo.core.v1.LibraryService.SetVigoSlideshowMembership:input_type -> vigo.core.v1.SetVigoSlideshowMembershipRequest
+	30, // 32: vigo.core.v1.LibraryService.ListVigoSlideshow:input_type -> vigo.core.v1.ListVigoSlideshowRequest
+	32, // 33: vigo.core.v1.LibraryService.SaveVigoSlideshow:input_type -> vigo.core.v1.SaveVigoSlideshowRequest
+	34, // 34: vigo.core.v1.LibraryService.SetFavourite:input_type -> vigo.core.v1.SetFavouriteRequest
+	21, // 35: vigo.core.v1.LibraryService.ListSources:input_type -> vigo.core.v1.ListSourcesRequest
+	23, // 36: vigo.core.v1.LibraryService.SyncSource:input_type -> vigo.core.v1.SyncSourceRequest
+	7,  // 37: vigo.core.v1.LibraryService.ListArtworks:output_type -> vigo.core.v1.ListArtworksResponse
+	9,  // 38: vigo.core.v1.LibraryService.GetArtwork:output_type -> vigo.core.v1.GetArtworkResponse
+	12, // 39: vigo.core.v1.LibraryService.ListTags:output_type -> vigo.core.v1.ListTagsResponse
+	14, // 40: vigo.core.v1.LibraryService.UpdateTags:output_type -> vigo.core.v1.UpdateTagsResponse
+	16, // 41: vigo.core.v1.LibraryService.DeleteArtwork:output_type -> vigo.core.v1.DeleteArtworkResponse
+	27, // 42: vigo.core.v1.LibraryService.DeleteArtworks:output_type -> vigo.core.v1.DeleteArtworksResponse
+	37, // 43: vigo.core.v1.LibraryService.RefreshThumbnails:output_type -> vigo.core.v1.RefreshThumbnailsResponse
+	19, // 44: vigo.core.v1.LibraryService.CropArtwork:output_type -> vigo.core.v1.CropArtworkResponse
+	29, // 45: vigo.core.v1.LibraryService.SetVigoSlideshowMembership:output_type -> vigo.core.v1.SetVigoSlideshowMembershipResponse
+	31, // 46: vigo.core.v1.LibraryService.ListVigoSlideshow:output_type -> vigo.core.v1.ListVigoSlideshowResponse
+	33, // 47: vigo.core.v1.LibraryService.SaveVigoSlideshow:output_type -> vigo.core.v1.SaveVigoSlideshowResponse
+	35, // 48: vigo.core.v1.LibraryService.SetFavourite:output_type -> vigo.core.v1.SetFavouriteResponse
+	22, // 49: vigo.core.v1.LibraryService.ListSources:output_type -> vigo.core.v1.ListSourcesResponse
+	24, // 50: vigo.core.v1.LibraryService.SyncSource:output_type -> vigo.core.v1.SyncSourceResponse
+	37, // [37:51] is the sub-list for method output_type
+	23, // [23:37] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_vigo_core_v1_library_proto_init() }
@@ -1914,7 +2336,7 @@ func file_vigo_core_v1_library_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vigo_core_v1_library_proto_rawDesc), len(file_vigo_core_v1_library_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   27,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

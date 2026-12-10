@@ -1,4 +1,4 @@
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { GalleryHorizontalEnd, LoaderCircle, Sparkles } from "lucide-react";
 import { Link } from "react-router";
 
 import { LiveIndicator } from "@/components/LiveIndicator";
@@ -9,6 +9,7 @@ import { WarningsBanner } from "@/components/WarningsBanner";
 import { TvPreview } from "@/features/home/TvPreview";
 import { describeError } from "@/lib/errors";
 import { useShowArt, useStatus } from "@/lib/queries";
+import { slideshowSummary } from "@/lib/slideshow";
 import { selectedContentId, tvState, type TvStateKind } from "@/lib/tv-state";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ export function HomeScreen() {
   const state = tvState(status);
   const showArt = useShowArt();
   const loadError = !status && error ? describeError(error) : null;
+  const slideshow = slideshowSummary(status?.slideshow);
 
   return (
     <Page>
@@ -49,6 +51,15 @@ export function HomeScreen() {
               <p className="mt-2.5 max-w-prose text-[0.9375rem] leading-relaxed text-muted-foreground">
                 {loadError ? (loadError.description ?? "vigo isn't answering. Check your connection.") : state.body}
               </p>
+              {!loadError && slideshow && (
+                <p className="mt-3 flex items-center gap-2 text-sm" data-testid="slideshow-summary">
+                  <GalleryHorizontalEnd className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span>
+                    <span className="font-medium">{slideshow.title}</span>
+                    <span className="text-muted-foreground"> · {slideshow.detail}</span>
+                  </span>
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2">

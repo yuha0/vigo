@@ -117,6 +117,27 @@ func (s *Service) ListArt(ctx context.Context, category string) ([]*corev1.Artwo
 	return arts, cats, nil
 }
 
+// SetFavourite adds content to the TV's Favourites or removes it. The TV
+// refuses uploads with error_code -7 (docs/tv-api.md §5 "Slideshow").
+func (s *Service) SetFavourite(ctx context.Context, contentID string, on bool) error {
+	if contentID == "" {
+		return errs.New(ErrInvalidArgument, "content_id is required")
+	}
+	conn, err := s.artConn()
+	if err != nil {
+		return err
+	}
+	if err := do(s, ctx, "change_favorite", s.opts.RequestTimeout, func(ctx context.Context) error {
+		return conn.ChangeFavorite(ctx, contentID, on)
+	}); err != nil {
+		return err
+	}
+	if h := s.libraryHook(); h != nil {
+		h.TVContentChanged()
+	}
+	return nil
+}
+
 func (s *Service) findArtwork(ctx context.Context, conn samsung.ArtConn, id string) (*corev1.Artwork, error) {
 	arts, _, err := s.contentList(ctx, conn)
 	if err != nil {

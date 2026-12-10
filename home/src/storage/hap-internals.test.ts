@@ -24,7 +24,7 @@ function jsFiles(dir: string): string[] {
 describe("HAP-NodeJS storage internals", () => {
   it("is the pinned version", () => {
     const pkg = JSON.parse(readFileSync(join(hapRoot, "package.json"), "utf8")) as { version: string };
-    expect(pkg.version, "hap-nodejs upgraded: re-verify storage/hap.ts against the new HAPStorage").toBe("2.2.3");
+    expect(pkg.version, "hap-nodejs upgraded: re-verify storage/hap.ts against the new HAPStorage").toBe("2.3.1");
   });
 
   it("keeps the store in HAPStorage.INSTANCE.localStore and returns it from storage()", () => {

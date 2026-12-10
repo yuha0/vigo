@@ -41,7 +41,8 @@ service TVService {
   // invalid_argument; use ShowArt.
   rpc SendKey(SendKeyRequest) returns (SendKeyResponse);
 
-  // Sets the TV's own slideshow over My Photos. The result is also in
+  // Chooses which slideshow runs, if any, with its settings: the TV's own
+  // (native) or vigo's. Starting one stops the other. The result is also in
   // Status.slideshow.
   rpc UpdateSlideshow(UpdateSlideshowRequest) returns (UpdateSlideshowResponse);
 }
@@ -143,13 +144,57 @@ message SelectedArt {
 }
 
 // The TV's own slideshow, which rotates through My Photos.
+enum SlideshowKind {
+  SLIDESHOW_KIND_UNSPECIFIED = 0;
+  SLIDESHOW_KIND_OFF = 1;
+  // The TV's own slideshow.
+  SLIDESHOW_KIND_NATIVE = 2;
+  // vigo selects the next artwork on a timer.
+  SLIDESHOW_KIND_VIGO = 3;
+}
+
+// What the native slideshow plays.
+enum NativeSlideshowSource {
+  NATIVE_SLIDESHOW_SOURCE_UNSPECIFIED = 0;
+  // Every upload (MY-C0002).
+  NATIVE_SLIDESHOW_SOURCE_MY_PHOTOS = 1;
+  // The TV's Favourites (MY-C0004), which take Art Store artworks only.
+  NATIVE_SLIDESHOW_SOURCE_FAVOURITES = 2;
+}
+
+// At most one slideshow runs at a time.
 message Slideshow {
+  SlideshowKind kind = 1;
+  // As the TV reports it; unset until the TV has been read.
+  NativeSlideshow native = 2;
+  // As stored in vigo's database.
+  VigoSlideshow vigo = 3;
+}
+
+message NativeSlideshow {
   // Minutes between artworks; 0 means off.
   int32 interval_minutes = 1;
   // Random order instead of the TV's order.
   bool shuffle = 2;
-  // The intervals the TV accepts, ascending, without 0.
-  repeated int32 interval_options = 3;
+  NativeSlideshowSource source = 3;
+  // The intervals the TV accepts, ascending.
+  repeated int32 interval_options = 4;
+}
+
+// vigo's slideshow selects the next of its artworks (LibraryService
+// SetVigoSlideshowMembership) on a timer, only while the TV shows art.
+message VigoSlideshow {
+  bool running = 1;
+  // Kept while stopped, for the next start.
+  int32 interval_minutes = 2;
+  bool shuffle = 3;
+  // Artworks in the slideshow that are on the TV.
+  int32 artwork_count = 4;
+  // When the next artwork is due while running: unset when it is due at
+  // once, in the past when it is waiting for the TV to show art.
+  google.protobuf.Timestamp next_change_at = 5;
+  // The intervals vigo offers, ascending.
+  repeated int32 interval_options = 6;
 }
 
 message Device {
@@ -200,9 +245,12 @@ message WatchEventsResponse {
 }
 
 message UpdateSlideshowRequest {
-  // 0 turns the slideshow off; otherwise one of Slideshow.interval_options.
-  int32 interval_minutes = 1;
-  bool shuffle = 2;
+  SlideshowKind kind = 1;
+  // For NATIVE and VIGO: one of that slideshow's interval_options.
+  int32 interval_minutes = 2;
+  bool shuffle = 3;
+  // For NATIVE; unspecified means MY_PHOTOS.
+  NativeSlideshowSource source = 4;
 }
 
 message UpdateSlideshowResponse {

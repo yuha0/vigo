@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/yuha0/vigo/gen/go/vigo/core/v1/corev1connect"
@@ -190,8 +192,11 @@ func newEnv(t *testing.T) *env {
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
 	})
 	mux := http.NewServeMux()
-	path, h := corev1connect.NewAuthServiceHandler(s)
-	mux.Handle(path, s.CheckOrigin(h))
+	server := connect.NewServer()
+	corev1connect.RegisterAuthServiceHandler(server, s)
+	authMux := http.NewServeMux()
+	connecthttp.Mount(authMux, server)
+	mux.Handle("/"+corev1connect.AuthServiceName+"/", s.CheckOrigin(authMux))
 	mux.Handle("/protected", s.Require(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "secret")
 	})))
@@ -338,6 +343,11 @@ func TestLoginLogoutAndCookie(t *testing.T) {
 	}
 	if e.protected(c.Value) != 401 {
 		t.Error("session valid after logout")
+	}
+	// Logging out with a stale session fails, and still clears the cookie.
+	stale := e.rpc("Logout", c.Value, "", map[string]any{})
+	if stale.status != 401 || stale.body["code"] != "unauthenticated" || stale.cookie == nil || stale.cookie.MaxAge >= 0 {
+		t.Errorf("stale logout: %d %v %+v", stale.status, stale.body, stale.cookie)
 	}
 	if e.protected(setupToken) != 200 {
 		t.Error("logout ended another session")

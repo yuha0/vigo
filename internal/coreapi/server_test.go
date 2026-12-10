@@ -21,7 +21,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	corev1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
@@ -155,16 +156,16 @@ func connectCode(err error) connect.Code {
 func TestUnaryRPCs(t *testing.T) {
 	e := newEnv(t, envOpts{})
 	ctx := context.Background()
-	tvc := corev1connect.NewTVServiceClient(http.DefaultClient, e.url)
-	art := corev1connect.NewArtServiceClient(http.DefaultClient, e.url)
-	pairing := corev1connect.NewPairingServiceClient(http.DefaultClient, e.url)
-	config := corev1connect.NewConfigServiceClient(http.DefaultClient, e.url)
+	tvc := corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
+	art := corev1connect.NewArtServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
+	pairing := corev1connect.NewPairingServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
+	config := corev1connect.NewConfigServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
 
-	st, err := tvc.GetStatus(ctx, connect.NewRequest(&corev1.GetStatusRequest{}))
+	st, err := tvc.GetStatus(ctx, &corev1.GetStatusRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := st.Msg.Status; !s.ShowingArt || !s.Leader || s.Replica != "core-0" || s.Device.GetModel() != "24_PTM_FTV_T09" {
+	if s := st.Status; !s.ShowingArt || !s.Leader || s.Replica != "core-0" || s.Device.GetModel() != "24_PTM_FTV_T09" {
 		t.Errorf("status = %v", s)
 	}
 
@@ -174,31 +175,31 @@ func TestUnaryRPCs(t *testing.T) {
 		want connect.Code
 	}{
 		{"send KEY_POWER", func() error {
-			_, err := tvc.SendKey(ctx, connect.NewRequest(&corev1.SendKeyRequest{Key: "KEY_POWER"}))
+			_, err := tvc.SendKey(ctx, &corev1.SendKeyRequest{Key: "KEY_POWER"})
 			return err
 		}, connect.CodeInvalidArgument},
 		{"send KEY_UP", func() error {
-			_, err := tvc.SendKey(ctx, connect.NewRequest(&corev1.SendKeyRequest{Key: "KEY_UP", Action: corev1.KeyAction_KEY_ACTION_CLICK}))
+			_, err := tvc.SendKey(ctx, &corev1.SendKeyRequest{Key: "KEY_UP", Action: corev1.KeyAction_KEY_ACTION_CLICK})
 			return err
 		}, 0},
 		{"delete samsung art", func() error {
-			_, err := art.DeleteArt(ctx, connect.NewRequest(&corev1.DeleteArtRequest{ContentIds: []string{"SAM-S2701"}}))
+			_, err := art.DeleteArt(ctx, &corev1.DeleteArtRequest{ContentIds: []string{"SAM-S2701"}})
 			return err
 		}, connect.CodeInvalidArgument},
 		{"delete unknown", func() error {
-			_, err := art.DeleteArt(ctx, connect.NewRequest(&corev1.DeleteArtRequest{ContentIds: []string{"MY_F0999"}}))
+			_, err := art.DeleteArt(ctx, &corev1.DeleteArtRequest{ContentIds: []string{"MY_F0999"}})
 			return err
 		}, connect.CodeNotFound},
 		{"unknown setting", func() error {
-			_, err := tvc.UpdateSetting(ctx, connect.NewRequest(&corev1.UpdateSettingRequest{Key: "volume", Value: &corev1.UpdateSettingRequest_IntValue{IntValue: 3}}))
+			_, err := tvc.UpdateSetting(ctx, &corev1.UpdateSettingRequest{Key: "volume", Value: &corev1.UpdateSettingRequest_IntValue{IntValue: 3}})
 			return err
 		}, connect.CodeNotFound},
 		{"select empty", func() error {
-			_, err := art.SelectArt(ctx, connect.NewRequest(&corev1.SelectArtRequest{}))
+			_, err := art.SelectArt(ctx, &corev1.SelectArtRequest{})
 			return err
 		}, connect.CodeInvalidArgument},
 		{"update config without config", func() error {
-			_, err := config.UpdateConfig(ctx, connect.NewRequest(&corev1.UpdateConfigRequest{}))
+			_, err := config.UpdateConfig(ctx, &corev1.UpdateConfigRequest{})
 			return err
 		}, connect.CodeInvalidArgument},
 	}
@@ -215,34 +216,34 @@ func TestUnaryRPCs(t *testing.T) {
 		}
 	}
 
-	upd, err := tvc.UpdateSetting(ctx, connect.NewRequest(&corev1.UpdateSettingRequest{Key: "motion_timer", Value: &corev1.UpdateSettingRequest_EnumValue{EnumValue: "off"}}))
+	upd, err := tvc.UpdateSetting(ctx, &corev1.UpdateSettingRequest{Key: "motion_timer", Value: &corev1.UpdateSettingRequest_EnumValue{EnumValue: "off"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !upd.Msg.Confirmed || upd.Msg.Setting.GetEnum().GetValue() != "off" {
-		t.Errorf("update = %v", upd.Msg)
+	if !upd.Confirmed || upd.Setting.GetEnum().GetValue() != "off" {
+		t.Errorf("update = %v", upd)
 	}
 
-	list, err := art.ListArt(ctx, connect.NewRequest(&corev1.ListArtRequest{}))
+	list, err := art.ListArt(ctx, &corev1.ListArtRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Msg.Artworks) != 10 || len(list.Msg.CategoryIds) != 3 {
-		t.Errorf("list = %d artworks, categories %v", len(list.Msg.Artworks), list.Msg.CategoryIds)
+	if len(list.Artworks) != 10 || len(list.CategoryIds) != 3 {
+		t.Errorf("list = %d artworks, categories %v", len(list.Artworks), list.CategoryIds)
 	}
 
-	p, err := pairing.GetPairing(ctx, connect.NewRequest(&corev1.GetPairingRequest{}))
-	if err != nil || p.Msg.Pairing.State != corev1.PairingState_PAIRING_STATE_PAIRED {
+	p, err := pairing.GetPairing(ctx, &corev1.GetPairingRequest{})
+	if err != nil || p.Pairing.State != corev1.PairingState_PAIRING_STATE_PAIRED {
 		t.Errorf("pairing = %v, %v", p, err)
 	}
 
-	cfg, err := config.GetConfig(ctx, connect.NewRequest(&corev1.GetConfigRequest{}))
-	if err != nil || cfg.Msg.Config.TvHost != "tv.test" || cfg.Msg.Config.TvPort != 8002 {
+	cfg, err := config.GetConfig(ctx, &corev1.GetConfigRequest{})
+	if err != nil || cfg.Config.TvHost != "tv.test" || cfg.Config.TvPort != 8002 {
 		t.Errorf("config = %v, %v", cfg, err)
 	}
 
 	e.tv.SetReachable(false)
-	_, err = tvc.ShowArt(ctx, connect.NewRequest(&corev1.ShowArtRequest{}))
+	_, err = tvc.ShowArt(ctx, &corev1.ShowArtRequest{})
 	if got := connectCode(err); got != connect.CodeFailedPrecondition {
 		t.Errorf("ShowArt unreachable: code = %v (%v)", got, err)
 	}
@@ -250,13 +251,13 @@ func TestUnaryRPCs(t *testing.T) {
 
 func TestStandbyReplicaIsUnavailable(t *testing.T) {
 	e := newEnv(t, envOpts{standby: true})
-	tvc := corev1connect.NewTVServiceClient(http.DefaultClient, e.url)
-	_, err := tvc.ShowArt(context.Background(), connect.NewRequest(&corev1.ShowArtRequest{}))
+	tvc := corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
+	_, err := tvc.ShowArt(context.Background(), &corev1.ShowArtRequest{})
 	if got := connectCode(err); got != connect.CodeUnavailable {
 		t.Errorf("code = %v", got)
 	}
-	st, err := tvc.GetStatus(context.Background(), connect.NewRequest(&corev1.GetStatusRequest{}))
-	if err != nil || st.Msg.Status.Connection != corev1.ConnectionState_CONNECTION_STATE_STANDBY_REPLICA {
+	st, err := tvc.GetStatus(context.Background(), &corev1.GetStatusRequest{})
+	if err != nil || st.Status.Connection != corev1.ConnectionState_CONNECTION_STATE_STANDBY_REPLICA {
 		t.Errorf("status = %v, %v", st, err)
 	}
 }
@@ -265,20 +266,21 @@ func TestWatchEventsHeartbeat(t *testing.T) {
 	defer func(d time.Duration) { watchHeartbeat = d }(watchHeartbeat)
 	watchHeartbeat = 50 * time.Millisecond
 	e := newEnv(t, envOpts{})
-	client := corev1connect.NewTVServiceClient(http.DefaultClient, e.url)
+	client := corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	stream, err := client.WatchEvents(ctx, connect.NewRequest(&corev1.WatchEventsRequest{}))
+	stream, err := client.WatchEvents(ctx, &corev1.WatchEventsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stream.Close()
 	for i := range 3 {
-		if !stream.Receive() {
-			t.Fatalf("message %d: stream ended: %v", i, stream.Err())
+		msg, err := stream.Receive()
+		if err != nil {
+			t.Fatalf("message %d: stream ended: %v", i, err)
 		}
-		if stream.Msg().GetStatus() == nil {
-			t.Fatalf("message %d = %v, want a Status", i, stream.Msg())
+		if msg.GetStatus() == nil {
+			t.Fatalf("message %d = %v, want a Status", i, msg)
 		}
 	}
 }
@@ -286,38 +288,48 @@ func TestWatchEventsHeartbeat(t *testing.T) {
 func TestWatchEvents(t *testing.T) {
 	e := newEnv(t, envOpts{})
 	clients := map[string]corev1connect.TVServiceClient{
-		"connect over HTTP/1.1": corev1connect.NewTVServiceClient(http.DefaultClient, e.url),
-		"gRPC over h2c":         corev1connect.NewTVServiceClient(h2cClient(), e.url, connect.WithGRPC()),
+		"connect over HTTP/1.1": corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url))),
+		"gRPC over h2c":         corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(h2cClient(), e.url, connecthttp.WithGRPC()))),
 	}
 	for name, client := range clients {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			stream, err := client.WatchEvents(ctx, connect.NewRequest(&corev1.WatchEventsRequest{}))
+			stream, err := client.WatchEvents(ctx, &corev1.WatchEventsRequest{})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer stream.Close()
-			if !stream.Receive() {
-				t.Fatalf("no first message: %v", stream.Err())
+			msg, err := stream.Receive()
+			if err != nil {
+				t.Fatalf("no first message: %v", err)
 			}
-			first := stream.Msg().GetStatus()
+			first := msg.GetStatus()
 			if first == nil || first.Connection != corev1.ConnectionState_CONNECTION_STATE_CONNECTED {
-				t.Fatalf("first message = %v", stream.Msg())
+				t.Fatalf("first message = %v", msg)
 			}
 
 			want := first.ArtMode != corev1.ArtModeState_ART_MODE_STATE_ON
-			go client.SetArtMode(ctx, connect.NewRequest(&corev1.SetArtModeRequest{On: want}))
+			go client.SetArtMode(ctx, &corev1.SetArtModeRequest{On: want})
 			wantState := corev1.ArtModeState_ART_MODE_STATE_OFF
 			if want {
 				wantState = corev1.ArtModeState_ART_MODE_STATE_ON
 			}
-			for stream.Receive() {
-				if s := stream.Msg().GetStatus(); s != nil && s.ArtMode == wantState {
+			var streamErr error
+			for {
+				msg, err := stream.Receive()
+				if err != nil {
+					streamErr = err
+					break
+				}
+				if s := msg.GetStatus(); s != nil && s.ArtMode == wantState {
 					return
 				}
 			}
-			t.Fatalf("stream ended before the art mode change: %v", stream.Err())
+			if errors.Is(streamErr, io.EOF) {
+				streamErr = nil
+			}
+			t.Fatalf("stream ended before the art mode change: %v", streamErr)
 		})
 	}
 }
@@ -332,8 +344,8 @@ func TestUnaryOverH2C(t *testing.T) {
 	if resp.ProtoMajor != 2 {
 		t.Errorf("protocol = %s, want HTTP/2", resp.Proto)
 	}
-	client := corev1connect.NewArtServiceClient(h2cClient(), e.url, connect.WithGRPC())
-	if _, err := client.ListMattes(context.Background(), connect.NewRequest(&corev1.ListMattesRequest{})); err != nil {
+	client := corev1connect.NewArtServiceClient(connect.NewClient(connecthttp.NewTransport(h2cClient(), e.url, connecthttp.WithGRPC())))
+	if _, err := client.ListMattes(context.Background(), &corev1.ListMattesRequest{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -397,7 +409,7 @@ func multipartBody(t *testing.T, fields map[string]string, file []byte) (string,
 
 func TestLibraryWithoutDatabase(t *testing.T) {
 	e := newEnv(t, envOpts{})
-	_, err := corev1connect.NewLibraryServiceClient(http.DefaultClient, e.url).ListArtworks(context.Background(), connect.NewRequest(&corev1.ListArtworksRequest{}))
+	_, err := corev1connect.NewLibraryServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url))).ListArtworks(context.Background(), &corev1.ListArtworksRequest{})
 	if connectCode(err) != connect.CodeUnavailable {
 		t.Errorf("ListArtworks: %v", err)
 	}
@@ -555,30 +567,30 @@ func TestLibraryHTTP(t *testing.T) {
 		}
 	}
 
-	c := corev1connect.NewLibraryServiceClient(http.DefaultClient, e.url)
-	list, err := c.ListArtworks(ctx, connect.NewRequest(&corev1.ListArtworksRequest{Tags: []string{"source/art"}}))
-	if err != nil || list.Msg.Total != 2 {
+	c := corev1connect.NewLibraryServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
+	list, err := c.ListArtworks(ctx, &corev1.ListArtworksRequest{Tags: []string{"source/art"}})
+	if err != nil || list.Total != 2 {
 		t.Errorf("list = %v, %v", list, err)
 	}
-	srcs, err := c.ListSources(ctx, connect.NewRequest(&corev1.ListSourcesRequest{}))
-	if err != nil || len(srcs.Msg.Sources) != 1 || !srcs.Msg.Sources[0].Writable || srcs.Msg.Sources[0].Display != root {
+	srcs, err := c.ListSources(ctx, &corev1.ListSourcesRequest{})
+	if err != nil || len(srcs.Sources) != 1 || !srcs.Sources[0].Writable || srcs.Sources[0].Display != root {
 		t.Errorf("sources = %v, %v", srcs, err)
 	}
-	batch, err := c.DeleteArtworks(ctx, connect.NewRequest(&corev1.DeleteArtworksRequest{Ids: []string{"tv:SAM-S2701", "sha256:nope"}}))
+	batch, err := c.DeleteArtworks(ctx, &corev1.DeleteArtworksRequest{Ids: []string{"tv:SAM-S2701", "sha256:nope"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := batch.Msg.Results; len(r) != 2 || r[0].ErrorCode != "invalid_argument" || r[1].ErrorCode != "not_found" || r[1].ErrorMessage == "" {
+	if r := batch.Results; len(r) != 2 || r[0].ErrorCode != "invalid_argument" || r[1].ErrorCode != "not_found" || r[1].ErrorMessage == "" {
 		t.Errorf("DeleteArtworks results = %v", r)
 	}
-	refresh, err := c.RefreshThumbnails(ctx, connect.NewRequest(&corev1.RefreshThumbnailsRequest{Ids: []string{uploaded.Id, "tv:SAM-S2702"}}))
+	refresh, err := c.RefreshThumbnails(ctx, &corev1.RefreshThumbnailsRequest{Ids: []string{uploaded.Id, "tv:SAM-S2702"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := refresh.Msg.Results; len(r) != 2 || r[0].ErrorCode != "invalid_argument" || r[1].ErrorCode != "" {
+	if r := refresh.Results; len(r) != 2 || r[0].ErrorCode != "invalid_argument" || r[1].ErrorCode != "" {
 		t.Errorf("RefreshThumbnails results = %v", r)
 	}
-	if _, err := c.DeleteArtworks(ctx, connect.NewRequest(&corev1.DeleteArtworksRequest{})); connectCode(err) != connect.CodeInvalidArgument {
+	if _, err := c.DeleteArtworks(ctx, &corev1.DeleteArtworksRequest{}); connectCode(err) != connect.CodeInvalidArgument {
 		t.Errorf("empty batch: %v", err)
 	}
 
@@ -616,15 +628,15 @@ func TestLibraryHTTP(t *testing.T) {
 		want connect.Code
 	}
 	var codes []codeCase
-	_, err = c.UpdateTags(ctx, connect.NewRequest(&corev1.UpdateTagsRequest{ArtworkId: uploaded.Id, Remove: []string{"status/on-tv"}}))
+	_, err = c.UpdateTags(ctx, &corev1.UpdateTagsRequest{ArtworkId: uploaded.Id, Remove: []string{"status/on-tv"}})
 	codes = append(codes, codeCase{"remove a system tag", err, connect.CodeInvalidArgument})
-	_, err = c.DeleteArtwork(ctx, connect.NewRequest(&corev1.DeleteArtworkRequest{Id: "tv:SAM-S2701"}))
+	_, err = c.DeleteArtwork(ctx, &corev1.DeleteArtworkRequest{Id: "tv:SAM-S2701"})
 	codes = append(codes, codeCase{"delete Art Store content", err, connect.CodeInvalidArgument})
-	_, err = c.CropArtwork(ctx, connect.NewRequest(&corev1.CropArtworkRequest{Id: "tv:SAM-S2701", Rect: &corev1.Rect{Width: 1, Height: 1}}))
+	_, err = c.CropArtwork(ctx, &corev1.CropArtworkRequest{Id: "tv:SAM-S2701", Rect: &corev1.Rect{Width: 1, Height: 1}})
 	codes = append(codes, codeCase{"crop TV-only", err, connect.CodeFailedPrecondition})
-	_, err = c.GetArtwork(ctx, connect.NewRequest(&corev1.GetArtworkRequest{Id: "sha256:nope"}))
+	_, err = c.GetArtwork(ctx, &corev1.GetArtworkRequest{Id: "sha256:nope"})
 	codes = append(codes, codeCase{"unknown artwork", err, connect.CodeNotFound})
-	_, err = c.SyncSource(ctx, connect.NewRequest(&corev1.SyncSourceRequest{SourceId: "nas"}))
+	_, err = c.SyncSource(ctx, &corev1.SyncSourceRequest{SourceId: "nas"})
 	codes = append(codes, codeCase{"unknown source", err, connect.CodeNotFound})
 	for _, cc := range codes {
 		if got := connectCode(cc.err); got != cc.want {
@@ -637,8 +649,8 @@ type homeStub struct {
 	homev1connect.UnimplementedHomeServiceHandler
 }
 
-func (homeStub) GetProvider(context.Context, *connect.Request[homev1.GetProviderRequest]) (*connect.Response[homev1.GetProviderResponse], error) {
-	return connect.NewResponse(&homev1.GetProviderResponse{Provider: &homev1.Provider{Protocol: homev1.Protocol_PROTOCOL_HOMEKIT, Implemented: true}}), nil
+func (homeStub) GetProvider(context.Context, *homev1.GetProviderRequest) (*homev1.GetProviderResponse, error) {
+	return &homev1.GetProviderResponse{Provider: &homev1.Provider{Protocol: homev1.Protocol_PROTOCOL_HOMEKIT, Implemented: true}}, nil
 }
 
 // serveHome serves the HomeService over mTLS with HTTP/1.1 only, as
@@ -646,7 +658,9 @@ func (homeStub) GetProvider(context.Context, *connect.Request[homev1.GetProvider
 func serveHome(t *testing.T, src *pki.Source) string {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(homev1connect.NewHomeServiceHandler(homeStub{}))
+	server := connect.NewServer()
+	homev1connect.RegisterHomeServiceHandler(server, homeStub{})
+	connecthttp.Mount(mux, server)
 	srv := httptest.NewUnstartedServer(pki.Authenticate(mux))
 	cfg := src.ServerTLS(func(id string) bool { return id == pki.Core })
 	cfg.NextProtos = []string{"http/1.1"}
@@ -689,8 +703,8 @@ func TestHomeProxy(t *testing.T) {
 					o.HomeTLS = src[pki.Core].ClientTLS(homekit)
 				}
 			}})
-			client := homev1connect.NewHomeServiceClient(http.DefaultClient, e.url)
-			resp, err := client.GetProvider(context.Background(), connect.NewRequest(&homev1.GetProviderRequest{}))
+			client := homev1connect.NewHomeServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url)))
+			resp, err := client.GetProvider(context.Background(), &homev1.GetProviderRequest{})
 			if tt.want != 0 {
 				if got := connectCode(err); got != tt.want {
 					t.Errorf("code = %v (%v), want %v", got, err, tt.want)
@@ -700,8 +714,8 @@ func TestHomeProxy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !resp.Msg.Provider.Implemented {
-				t.Errorf("provider = %v", resp.Msg.Provider)
+			if !resp.Provider.Implemented {
+				t.Errorf("provider = %v", resp.Provider)
 			}
 		})
 	}
@@ -739,38 +753,47 @@ func TestForwardToLeader(t *testing.T) {
 	ctx := context.Background()
 
 	clients := map[string]corev1connect.TVServiceClient{
-		"browser via the standby":     corev1connect.NewTVServiceClient(http.DefaultClient, standbyPublic),
-		"integration via the standby": corev1connect.NewTVServiceClient(pkitest.Client(src[homekit], pki.Core), standbyInternal, connect.WithGRPC()),
+		"browser via the standby":     corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, standbyPublic))),
+		"integration via the standby": corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(pkitest.Client(src[homekit], pki.Core), standbyInternal, connecthttp.WithGRPC()))),
 	}
 	for name, c := range clients {
-		st, err := c.GetStatus(ctx, connect.NewRequest(&corev1.GetStatusRequest{}))
+		st, err := c.GetStatus(ctx, &corev1.GetStatusRequest{})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if st.Msg.Status.Replica != "core-leader" || !st.Msg.Status.Leader {
-			t.Errorf("%s: answered by %v", name, st.Msg.Status.Replica)
+		if st.Status.Replica != "core-leader" || !st.Status.Leader {
+			t.Errorf("%s: answered by %v", name, st.Status.Replica)
 		}
 
 		sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		stream, err := c.WatchEvents(sctx, connect.NewRequest(&corev1.WatchEventsRequest{}))
+		stream, err := c.WatchEvents(sctx, &corev1.WatchEventsRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !stream.Receive() || stream.Msg().GetStatus().GetReplica() != "core-leader" {
-			t.Fatalf("%s: first event = %v, %v", name, stream.Msg(), stream.Err())
+		if msg, err := stream.Receive(); err != nil || msg.GetStatus().GetReplica() != "core-leader" {
+			t.Fatalf("%s: first event = %v, %v", name, msg, err)
 		}
-		go c.SetArtMode(sctx, connect.NewRequest(&corev1.SetArtModeRequest{On: false}))
+		go c.SetArtMode(sctx, &corev1.SetArtModeRequest{On: false})
 		got := false
-		for stream.Receive() {
-			if s := stream.Msg().GetStatus(); s != nil && s.ArtMode == corev1.ArtModeState_ART_MODE_STATE_OFF {
+		var streamErr error
+		for {
+			msg, err := stream.Receive()
+			if err != nil {
+				streamErr = err
+				break
+			}
+			if s := msg.GetStatus(); s != nil && s.ArtMode == corev1.ArtModeState_ART_MODE_STATE_OFF {
 				got = true
 				break
 			}
 		}
-		if !got {
-			t.Errorf("%s: no streamed update through the standby: %v", name, stream.Err())
+		if errors.Is(streamErr, io.EOF) {
+			streamErr = nil
 		}
-		c.SetArtMode(sctx, connect.NewRequest(&corev1.SetArtModeRequest{On: true}))
+		if !got {
+			t.Errorf("%s: no streamed update through the standby: %v", name, streamErr)
+		}
+		c.SetArtMode(sctx, &corev1.SetArtModeRequest{On: true})
 		stream.Close()
 		cancel()
 	}
@@ -789,14 +812,10 @@ func TestForwardToLeader(t *testing.T) {
 
 	// A request already forwarded once is not forwarded again, even if the
 	// browser forges the header on the public listener it is ignored.
-	looped := corev1connect.NewTVServiceClient(pkitest.Client(src[pki.Core], pki.Core), standbyInternal, connect.WithGRPC(),
-		connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-				req.Header().Set(forwardedHeader, "core-x")
-				return next(ctx, req)
-			}
-		})))
-	if _, err := looped.GetStatus(ctx, connect.NewRequest(&corev1.GetStatusRequest{})); connectCode(err) != connect.CodeUnavailable {
+	looped := corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(pkitest.Client(src[pki.Core], pki.Core), standbyInternal, connecthttp.WithGRPC())))
+	lctx, info := connect.NewClientContext(ctx)
+	info.RequestHeader().Set(forwardedHeader, "core-x")
+	if _, err := looped.GetStatus(lctx, &corev1.GetStatusRequest{}); connectCode(err) != connect.CodeUnavailable {
 		t.Errorf("re-forwarded request: %v", err)
 	}
 	req, _ := http.NewRequest("POST", standbyPublic+"/vigo.core.v1.TVService/GetStatus", strings.NewReader("{}"))
@@ -822,7 +841,7 @@ func TestNoLeaderElected(t *testing.T) {
 		o.Leader = func(context.Context) (string, error) { return "", errors.New("none") }
 		o.PeerTLS = src[pki.Core].ClientTLS(pki.Core)
 	}})
-	_, err := corev1connect.NewTVServiceClient(http.DefaultClient, e.url).GetStatus(context.Background(), connect.NewRequest(&corev1.GetStatusRequest{}))
+	_, err := corev1connect.NewTVServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, e.url))).GetStatus(context.Background(), &corev1.GetStatusRequest{})
 	if connectCode(err) != connect.CodeUnavailable {
 		t.Errorf("err = %v", err)
 	}

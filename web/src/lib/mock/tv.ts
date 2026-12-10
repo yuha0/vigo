@@ -25,6 +25,9 @@ import {
   type Setting,
   type Status,
   type UpdateSettingRequest,
+  type UpdateSlideshowRequest,
+  NativeSlideshowSource,
+  SlideshowKind,
   type WatchEventsResponse,
 } from "@/gen/vigo/core/v1/core_pb";
 import type { Scenario, SentKey } from "@/lib/mock/control";
@@ -79,7 +82,11 @@ export class MockTv {
     this.status = create(StatusSchema, {
       device: fixtures.device(),
       selectedArt: create(SelectedArtSchema, { contentId: "SAM-F0206", matteId: "none", portraitMatteId: "shadowbox_polar" }),
-      slideshow: create(SlideshowSchema, { intervalOptions: [...fixtures.slideshowIntervals] }),
+      slideshow: create(SlideshowSchema, {
+        kind: SlideshowKind.OFF,
+        native: { source: NativeSlideshowSource.MY_PHOTOS, intervalOptions: [...fixtures.slideshowIntervals] },
+        vigo: { intervalMinutes: 60, intervalOptions: [...fixtures.vigoSlideshowIntervals] },
+      }),
       replica: "vigo-core-7c9f6d4b8-x2lqp",
     });
     this.pairing = create(PairingSchema, { state: PairingState.PAIRED });
@@ -264,21 +271,64 @@ export class MockTv {
     return { setting: clone(SettingSchema, next), confirmed: true };
   }
 
-  /** The TV's slideshow over My Photos; 0 minutes turns it off. */
-  async updateSlideshow(minutes: number, shuffle: boolean) {
-    if (minutes !== 0 && !fixtures.slideshowIntervals.includes(minutes)) {
-      fail(Code.InvalidArgument, `interval_minutes must be 0 or one of ${fixtures.slideshowIntervals.join(", ")}`);
+  /** vigo's slideshow artworks on the TV, in order; the library installs it. */
+  playlist: () => string[] = () => [];
+
+  /** The library changed vigo's slideshow artworks. */
+  vigoSlideshowChanged() {
+    const s = clone(SlideshowSchema, this.status.slideshow!);
+    s.vigo!.artworkCount = this.playlist().length;
+    this.patch({ slideshow: s });
+  }
+
+  /** Starts the native or vigo slideshow, stopping the other, or stops both. */
+  async updateSlideshow(req: UpdateSlideshowRequest) {
+    const minutes = req.intervalMinutes;
+    if (req.kind === SlideshowKind.NATIVE && !fixtures.slideshowIntervals.includes(minutes)) {
+      fail(Code.InvalidArgument, `interval_minutes must be one of ${fixtures.slideshowIntervals.join(", ")} for the native slideshow`);
+    }
+    if (req.kind === SlideshowKind.VIGO && !fixtures.vigoSlideshowIntervals.includes(minutes)) {
+      fail(Code.InvalidArgument, `interval_minutes must be one of ${fixtures.vigoSlideshowIntervals.join(", ")} for vigo's slideshow`);
+    }
+    if (req.kind !== SlideshowKind.OFF && req.kind !== SlideshowKind.NATIVE && req.kind !== SlideshowKind.VIGO) {
+      fail(Code.InvalidArgument, "kind is required");
     }
     this.requireArtHost();
     await this.settle();
-    this.patch({
-      slideshow: create(SlideshowSchema, {
-        intervalMinutes: minutes,
-        shuffle: minutes > 0 && shuffle,
-        intervalOptions: [...fixtures.slideshowIntervals],
-      }),
-    });
+    const s = clone(SlideshowSchema, this.status.slideshow!);
+    const native = s.native!;
+    const vigo = s.vigo!;
+    s.kind = req.kind;
+    native.intervalMinutes = 0;
+    native.shuffle = false;
+    vigo.running = false;
+    vigo.nextChangeAt = undefined;
+    if (req.kind === SlideshowKind.NATIVE) {
+      native.intervalMinutes = minutes;
+      native.shuffle = req.shuffle;
+      native.source = req.source || NativeSlideshowSource.MY_PHOTOS;
+    } else if (req.kind === SlideshowKind.VIGO) {
+      vigo.running = true;
+      vigo.intervalMinutes = minutes;
+      vigo.shuffle = req.shuffle;
+      // As vigo-core does, the first artwork is due at once, while the TV shows art.
+      const ids = this.playlist();
+      if (ids.length && this.status.showingArt) {
+        const current = this.status.selectedArt?.contentId ?? "";
+        this.select(ids[(ids.indexOf(current) + 1) % ids.length]);
+        vigo.nextChangeAt = timestampFromMs(Date.now() + minutes * 60_000);
+      }
+    }
+    this.patch({ slideshow: s });
     return clone(StatusSchema, this.status);
+  }
+
+  /** Adds content to Favourites or removes it; the TV refuses uploads with error -7. */
+  changeFavourite(contentId: string, on: boolean) {
+    this.requireArtHost();
+    const art = this.artworks.find((a) => a.contentId === contentId);
+    if (!art || art.contentType === ContentType.MOBILE) fail(Code.FailedPrecondition, "Change_favorite refused with error_code -7.");
+    art.categoryIds = on ? [...new Set([...art.categoryIds, fixtures.FAVOURITES])] : art.categoryIds.filter((c) => c !== fixtures.FAVOURITES);
   }
 
   sendKey(key: string, action: KeyAction) {

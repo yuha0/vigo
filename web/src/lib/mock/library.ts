@@ -18,7 +18,10 @@ import {
   type Source,
   type Tag,
 } from "@/gen/vigo/core/v1/library_pb";
+import { FAVOURITES } from "@/lib/mock/fixtures";
 import type { MockTv } from "@/lib/mock/tv";
+
+const VIGO_SLIDESHOW = "slideshow/vigo";
 
 export type MockSources = "default" | "single" | "read-only";
 
@@ -98,6 +101,8 @@ export class MockLibrary {
   /** Every ListArtworks request, for tests. */
   readonly requests: ListArtworksRequest[] = [];
   private timers: ReturnType<typeof setTimeout>[] = [];
+  /** vigo slideshow's artwork ids in play order: position i+1. */
+  private vigoSlideshow: string[] = [];
 
   constructor(
     private tv: MockTv,
@@ -150,6 +155,11 @@ export class MockLibrary {
       );
     }
     this.recount();
+    tv.playlist = () =>
+      this.vigoSlideshow
+        .map((id) => this.artworks.find((a) => a.id === id))
+        .filter((a) => !!a && !!a.tvContentId && a.syncState !== SyncState.PENDING_DELETE && a.syncState !== SyncState.DELETING)
+        .map((a) => a!.tvContentId);
   }
 
   private fromSeed(sourceId: string, seed: Seed): LibraryArtwork {
@@ -212,6 +222,15 @@ export class MockLibrary {
 
   private changed(artworkIds: string[], sourceIds: string[] = []) {
     this.recount();
+    // A deleted artwork leaves, and the rest close up.
+    this.vigoSlideshow = this.vigoSlideshow.filter((id) => this.artworks.some((a) => a.id === id));
+    for (const a of this.artworks) {
+      const pos = this.vigoSlideshow.indexOf(a.id) + 1;
+      a.vigoSlideshowPosition = pos;
+      a.tags = a.tags.filter((t) => t.name !== VIGO_SLIDESHOW);
+      if (pos) a.tags.push(sys(VIGO_SLIDESHOW));
+    }
+    this.tv.vigoSlideshowChanged();
     this.tv.emit({ case: "libraryChanged", value: create(LibraryChangedSchema, { artworkIds, sourceIds }) });
   }
 
@@ -353,6 +372,8 @@ export class MockLibrary {
       seed: `${id}@${rect.x},${rect.y},${rect.width},${rect.height}`,
     });
     const oldTv = a.tvContentId;
+    // The cropped artwork keeps its place in vigo's slideshow.
+    this.vigoSlideshow = this.vigoSlideshow.map((x) => (x === id ? next.id : x));
     this.artworks = this.artworks.map((x) => (x === a ? next : x));
     this.changed([id, next.id]);
     this.startUpload(next, () => oldTv && this.tv.removeContent(oldTv));
@@ -372,6 +393,49 @@ export class MockLibrary {
         this.changed([a.id]);
       }, 2);
     });
+  }
+
+  setVigoSlideshowMembership(ids: string[], included: boolean) {
+    const results = this.each(ids, (id) => {
+      this.find(id);
+      const has = this.vigoSlideshow.includes(id);
+      if (included && !has) this.vigoSlideshow.push(id);
+      else if (!included && has) this.vigoSlideshow = this.vigoSlideshow.filter((x) => x !== id);
+    });
+    this.changed(results.filter((r) => !r.errorCode).map((r) => r.id));
+    return results;
+  }
+
+  listVigoSlideshow() {
+    return this.vigoSlideshow.map((id) => clone(LibraryArtworkSchema, this.find(id)));
+  }
+
+  saveVigoSlideshow(ids: string[], expectedIds: string[]) {
+    if (new Set(ids).size !== ids.length) fail(Code.InvalidArgument, "an artwork is listed twice");
+    if (expectedIds.join("\n") !== this.vigoSlideshow.join("\n")) {
+      fail(Code.Aborted, "vigo slideshow changed since it was loaded; reload it and try again");
+    }
+    if (!ids.every((id) => this.artworks.some((a) => a.id === id))) {
+      fail(Code.Aborted, "an artwork in the list no longer exists; reload it and try again");
+    }
+    const touched = [...new Set([...this.vigoSlideshow, ...ids])];
+    this.vigoSlideshow = [...ids];
+    this.changed(touched);
+    return this.listVigoSlideshow();
+  }
+
+  /** The TV decides; it refuses uploads. Its Favourites come back through the mirror as a tv-category tag. */
+  setFavourite(ids: string[], favourite: boolean) {
+    const tag = `tv-category/${FAVOURITES}`;
+    const results = this.each(ids, (id) => {
+      const a = this.find(id);
+      if (!a.tvContentId) fail(Code.InvalidArgument, `${id} is not on the TV`);
+      this.tv.changeFavourite(a.tvContentId, favourite);
+      a.tags = a.tags.filter((t) => t.name !== tag);
+      if (favourite) a.tags.push(sys(tag));
+    });
+    this.changed(results.filter((r) => !r.errorCode).map((r) => r.id));
+    return results;
   }
 
   syncSource(id: string) {

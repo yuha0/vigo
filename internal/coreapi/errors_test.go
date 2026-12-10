@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 
 	"github.com/yuha0/vigo/internal/errs"
 	"github.com/yuha0/vigo/internal/library"

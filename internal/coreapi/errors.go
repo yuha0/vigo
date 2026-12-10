@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 
 	"github.com/yuha0/vigo/internal/imageprep"
 	"github.com/yuha0/vigo/internal/library"
@@ -41,6 +41,8 @@ func codeOf(err error) connect.Code {
 		return connect.CodeAlreadyExists
 	case errors.Is(err, library.ErrUnsupported):
 		return connect.CodeFailedPrecondition
+	case errors.Is(err, library.ErrConflict):
+		return connect.CodeAborted
 	case errors.Is(err, library.ErrNotRunning):
 		return connect.CodeUnavailable
 	case errors.Is(err, tv.ErrInvalidArgument):
@@ -100,16 +102,6 @@ func sentence(msg string) string {
 	return msg
 }
 
-// shownError carries the user message while keeping the cause for errors.Is
-// and logs.
-type shownError struct {
-	msg   string
-	cause error
-}
-
-func (e *shownError) Error() string { return e.msg }
-func (e *shownError) Unwrap() error { return e.cause }
-
 func toConnect(err error) error {
 	if err == nil {
 		return nil
@@ -119,7 +111,8 @@ func toConnect(err error) error {
 		return ce
 	}
 	code := codeOf(err)
-	return connect.NewError(code, &shownError{msg: userMessage(err, code), cause: err})
+	// The client sees the user message; the cause stays for errors.Is and logs.
+	return connect.NewError(code, userMessage(err, code)).WithCause(err)
 }
 
 // httpStatus follows the Connect protocol's code to HTTP status mapping.

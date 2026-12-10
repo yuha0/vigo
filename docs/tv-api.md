@@ -386,7 +386,8 @@ Replies arrive as `d2d_service_message` whose `data` is itself a **JSON string**
 | `get_matte_list` | ✅ | matte types + colours |
 | `get_photo_filter_list` | ✅ | `None, Aqua, ArtDeco, Ink, Wash, Pastel, Feuve` |
 | `get_slideshow_status` | ✅ | see "Slideshow" |
-| `set_slideshow_status` | ✅ | My Photos only; see "Slideshow" |
+| `set_slideshow_status` | ✅ | see "Slideshow" |
+| `change_favorite` | ✅ | Art Store items only; uploads get `-7`. See "Slideshow" |
 | `get_device_info` | ✅ | sensor support, flash size |
 | `set_artmode_settings` | ❌ | **silently does nothing** — no error, no effect |
 | `get_api_version` | ❌ | never replies |
@@ -453,8 +454,9 @@ The TV's own slideshow, verified 2026-12-09:
 
 - `get_slideshow_status` returns `value` (`off` or minutes), `category_id`, `type` (`slideshow` in order, `shuffleslideshow` shuffled), `current_content_id` and `content_list`.
 - `set_slideshow_status` takes `value`, `category_id` and `type`. Accepted values: `off`, `3`, `15`, `60`, `720`, `1440`, `10080` (minutes, 3 minutes to a week). Others, e.g. `5` and `30`, are refused with `error_code: -7`.
-- **Use `category_id: "MY-C0002"` (My Photos) only.** A slideshow over `MY-C0004` (Favourites, Art Store items) got no reply; the TV showed "Downloading Content…" and then error 30006.
+- `category_id: "MY-C0002"` (My Photos) works. A slideshow over `MY-C0004` (Favourites, Art Store items) got no reply with the TV cut off from the internet; the TV showed "Downloading Content…" and then error 30006, as `select_image` does for Art Store items in that state (see "Art Store artwork"). vigo offers Favourites and leaves the outcome to the TV.
 - **Changes made over the API emit no event**; re-read `get_slideshow_status`. Changes made in the TV's menu emit `slideshow_changed`.
+- **No slideshow over a chosen subset of uploads.** The only category a client can fill is Favourites, and `change_favorite` (`content_id`, `status: on|off`) works only for Art Store items: it replies `change_favorite` and emits `favorite_changed` for `SAM-S9945`, and refuses an upload (`MY_F0006`) with `error_code: -7`, with or without `category_id` (verified 2026-12-10).
 
 ### Art Store artwork
 

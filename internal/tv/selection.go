@@ -12,8 +12,7 @@ import (
 // The TV is the only record of the selected artwork (docs/tv-api.md §5
 // "Selecting artwork"). get_current_artwork is read whenever the art state is
 // refreshed, and image_selected events, which the TV sends for every change
-// including its own (entering Art Mode, a slideshow step, the remote, a
-// phone), replace it in between. vigo keeps no copy of its own.
+// including its own (e.g. a slideshow step), replace it in between. vigo keeps no copy of its own.
 
 // refreshSelected reads get_current_artwork.
 func (s *Service) refreshSelected(ctx context.Context, conn samsung.ArtConn) {

@@ -15,6 +15,13 @@ export const tagGroups: { id: TagGroupId; title: string; advanced?: boolean }[] 
 ];
 
 export const LOW_RES = "issue/low-resolution";
+/** In vigo's slideshow (docs/design.md "Slideshows"). */
+export const VIGO_SLIDESHOW = "slideshow/vigo";
+/** In the TV's Favourites, which its native slideshow can play. */
+export const FAVOURITE = "tv-category/MY-C0004";
+
+/** The TV categories vigo knows the names of; the TV reports none. */
+const tvCategoryNames: Record<string, string> = { "MY-C0002": "My Photos", "MY-C0004": "Favourites" };
 export const ASPECT = "issue/aspect-ratio";
 
 export const issueText: Record<string, string> = {
@@ -41,6 +48,10 @@ export function tagLabel(name: string, sources: readonly Source[] = []): string 
       return sources.find((s) => s.id === value)?.display || value;
     case "status":
       return value === "on-tv" ? "On the TV" : value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+    case "slideshow":
+      return value === "vigo" ? "vigo slideshow" : value;
+    case "tv-category":
+      return tvCategoryNames[value] ?? value;
     case "issue":
       return value === "low-resolution" ? "Low resolution" : value === "aspect-ratio" ? "Not 16:9" : value;
     default:
@@ -78,6 +89,16 @@ export function artworkName(a: LibraryArtwork): string {
 export function canCrop(a: LibraryArtwork, sources: readonly Source[]): boolean {
   const first = a.sources[0];
   return hasTag(a, ASPECT) && !!first && !!sources.find((s) => s.id === first.sourceId)?.editable && !isDeleting(a);
+}
+
+/** The TV takes only Art Store art into Favourites; uploads are refused (docs/tv-api.md). */
+export function canFavourite(a: LibraryArtwork): boolean {
+  return isArtStore(a) && !!a.tvContentId && !isDeleting(a);
+}
+
+/** Any artwork can join vigo's slideshow; it plays once it is on the TV. */
+export function canJoinVigoSlideshow(a: LibraryArtwork): boolean {
+  return !isDeleting(a);
 }
 
 /** Art Store art can't be deleted; managed artworks and uploads made elsewhere can. */

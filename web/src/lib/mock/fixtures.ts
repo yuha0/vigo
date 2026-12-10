@@ -82,6 +82,12 @@ export function settings(): Setting[] {
 /** The intervals, in minutes, the TV's slideshow accepts. */
 export const slideshowIntervals: readonly number[] = [3, 15, 60, 720, 1440, 10080];
 
+/** The intervals, in minutes, vigo's slideshow offers. */
+export const vigoSlideshowIntervals: readonly number[] = [1, 5, 15, 30, 60, 180, 720, 1440, 10080];
+
+/** The TV's Favourites category. */
+export const FAVOURITES = "MY-C0004";
+
 export const matteTypes = ["shadowbox", "modern", "modernthin", "modernwide", "flexible", "panoramic", "triptych", "mix", "squares"];
 
 export const matteColors = [

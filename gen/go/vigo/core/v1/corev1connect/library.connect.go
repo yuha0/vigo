@@ -5,409 +5,637 @@
 package corev1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// LibraryServiceName is the fully-qualified name of the LibraryService service.
 	LibraryServiceName = "vigo.core.v1.LibraryService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// LibraryServiceListArtworksProcedure is the fully-qualified name of the LibraryService's
-	// ListArtworks RPC.
+	// LibraryServiceListArtworksProcedure is the procedure name of the LibraryService's ListArtworks
+	// RPC.
 	LibraryServiceListArtworksProcedure = "/vigo.core.v1.LibraryService/ListArtworks"
-	// LibraryServiceGetArtworkProcedure is the fully-qualified name of the LibraryService's GetArtwork
-	// RPC.
+	// LibraryServiceGetArtworkProcedure is the procedure name of the LibraryService's GetArtwork RPC.
 	LibraryServiceGetArtworkProcedure = "/vigo.core.v1.LibraryService/GetArtwork"
-	// LibraryServiceListTagsProcedure is the fully-qualified name of the LibraryService's ListTags RPC.
+	// LibraryServiceListTagsProcedure is the procedure name of the LibraryService's ListTags RPC.
 	LibraryServiceListTagsProcedure = "/vigo.core.v1.LibraryService/ListTags"
-	// LibraryServiceUpdateTagsProcedure is the fully-qualified name of the LibraryService's UpdateTags
-	// RPC.
+	// LibraryServiceUpdateTagsProcedure is the procedure name of the LibraryService's UpdateTags RPC.
 	LibraryServiceUpdateTagsProcedure = "/vigo.core.v1.LibraryService/UpdateTags"
-	// LibraryServiceDeleteArtworkProcedure is the fully-qualified name of the LibraryService's
-	// DeleteArtwork RPC.
+	// LibraryServiceDeleteArtworkProcedure is the procedure name of the LibraryService's DeleteArtwork
+	// RPC.
 	LibraryServiceDeleteArtworkProcedure = "/vigo.core.v1.LibraryService/DeleteArtwork"
-	// LibraryServiceDeleteArtworksProcedure is the fully-qualified name of the LibraryService's
+	// LibraryServiceDeleteArtworksProcedure is the procedure name of the LibraryService's
 	// DeleteArtworks RPC.
 	LibraryServiceDeleteArtworksProcedure = "/vigo.core.v1.LibraryService/DeleteArtworks"
-	// LibraryServiceRefreshThumbnailsProcedure is the fully-qualified name of the LibraryService's
+	// LibraryServiceRefreshThumbnailsProcedure is the procedure name of the LibraryService's
 	// RefreshThumbnails RPC.
 	LibraryServiceRefreshThumbnailsProcedure = "/vigo.core.v1.LibraryService/RefreshThumbnails"
-	// LibraryServiceCropArtworkProcedure is the fully-qualified name of the LibraryService's
-	// CropArtwork RPC.
+	// LibraryServiceCropArtworkProcedure is the procedure name of the LibraryService's CropArtwork RPC.
 	LibraryServiceCropArtworkProcedure = "/vigo.core.v1.LibraryService/CropArtwork"
-	// LibraryServiceListSourcesProcedure is the fully-qualified name of the LibraryService's
-	// ListSources RPC.
-	LibraryServiceListSourcesProcedure = "/vigo.core.v1.LibraryService/ListSources"
-	// LibraryServiceSyncSourceProcedure is the fully-qualified name of the LibraryService's SyncSource
+	// LibraryServiceSetVigoSlideshowMembershipProcedure is the procedure name of the LibraryService's
+	// SetVigoSlideshowMembership RPC.
+	LibraryServiceSetVigoSlideshowMembershipProcedure = "/vigo.core.v1.LibraryService/SetVigoSlideshowMembership"
+	// LibraryServiceListVigoSlideshowProcedure is the procedure name of the LibraryService's
+	// ListVigoSlideshow RPC.
+	LibraryServiceListVigoSlideshowProcedure = "/vigo.core.v1.LibraryService/ListVigoSlideshow"
+	// LibraryServiceSaveVigoSlideshowProcedure is the procedure name of the LibraryService's
+	// SaveVigoSlideshow RPC.
+	LibraryServiceSaveVigoSlideshowProcedure = "/vigo.core.v1.LibraryService/SaveVigoSlideshow"
+	// LibraryServiceSetFavouriteProcedure is the procedure name of the LibraryService's SetFavourite
 	// RPC.
+	LibraryServiceSetFavouriteProcedure = "/vigo.core.v1.LibraryService/SetFavourite"
+	// LibraryServiceListSourcesProcedure is the procedure name of the LibraryService's ListSources RPC.
+	LibraryServiceListSourcesProcedure = "/vigo.core.v1.LibraryService/ListSources"
+	// LibraryServiceSyncSourceProcedure is the procedure name of the LibraryService's SyncSource RPC.
 	LibraryServiceSyncSourceProcedure = "/vigo.core.v1.LibraryService/SyncSource"
+)
+
+var (
+	libraryServiceListArtworksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("ListArtworks"),
+			Procedure:  LibraryServiceListArtworksProcedure,
+		}
+	})
+	libraryServiceGetArtworkSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("GetArtwork"),
+			Procedure:  LibraryServiceGetArtworkProcedure,
+		}
+	})
+	libraryServiceListTagsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("ListTags"),
+			Procedure:  LibraryServiceListTagsProcedure,
+		}
+	})
+	libraryServiceUpdateTagsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("UpdateTags"),
+			Procedure:  LibraryServiceUpdateTagsProcedure,
+		}
+	})
+	libraryServiceDeleteArtworkSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("DeleteArtwork"),
+			Procedure:  LibraryServiceDeleteArtworkProcedure,
+		}
+	})
+	libraryServiceDeleteArtworksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("DeleteArtworks"),
+			Procedure:  LibraryServiceDeleteArtworksProcedure,
+		}
+	})
+	libraryServiceRefreshThumbnailsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("RefreshThumbnails"),
+			Procedure:  LibraryServiceRefreshThumbnailsProcedure,
+		}
+	})
+	libraryServiceCropArtworkSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("CropArtwork"),
+			Procedure:  LibraryServiceCropArtworkProcedure,
+		}
+	})
+	libraryServiceSetVigoSlideshowMembershipSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SetVigoSlideshowMembership"),
+			Procedure:  LibraryServiceSetVigoSlideshowMembershipProcedure,
+		}
+	})
+	libraryServiceListVigoSlideshowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("ListVigoSlideshow"),
+			Procedure:  LibraryServiceListVigoSlideshowProcedure,
+		}
+	})
+	libraryServiceSaveVigoSlideshowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SaveVigoSlideshow"),
+			Procedure:  LibraryServiceSaveVigoSlideshowProcedure,
+		}
+	})
+	libraryServiceSetFavouriteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SetFavourite"),
+			Procedure:  LibraryServiceSetFavouriteProcedure,
+		}
+	})
+	libraryServiceListSourcesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("ListSources"),
+			Procedure:  LibraryServiceListSourcesProcedure,
+		}
+	})
+	libraryServiceSyncSourceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("SyncSource"),
+			Procedure:  LibraryServiceSyncSourceProcedure,
+		}
+	})
 )
 
 // LibraryServiceClient is a client for the vigo.core.v1.LibraryService service.
 type LibraryServiceClient interface {
-	ListArtworks(context.Context, *connect.Request[v1.ListArtworksRequest]) (*connect.Response[v1.ListArtworksResponse], error)
-	GetArtwork(context.Context, *connect.Request[v1.GetArtworkRequest]) (*connect.Response[v1.GetArtworkResponse], error)
+	ListArtworks(context.Context, *v1.ListArtworksRequest) (*v1.ListArtworksResponse, error)
+	GetArtwork(context.Context, *v1.GetArtworkRequest) (*v1.GetArtworkResponse, error)
 	// Tags with the number of artworks carrying each, for filter bars and
 	// grouping.
-	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
+	ListTags(context.Context, *v1.ListTagsRequest) (*v1.ListTagsResponse, error)
 	// Adds and removes user tags. System tags (origin SYSTEM) cannot be changed
 	// here; attempting it is invalid_argument.
-	UpdateTags(context.Context, *connect.Request[v1.UpdateTagsRequest]) (*connect.Response[v1.UpdateTagsResponse], error)
+	UpdateTags(context.Context, *v1.UpdateTagsRequest) (*v1.UpdateTagsResponse, error)
 	// Deletes an artwork everywhere it is synced: from its source and, through
 	// the reconciler, from the TV. The artwork stays listed with sync state
 	// PENDING_DELETE or DELETING until the TV confirms. TV_ONLY artworks are
 	// deleted from the TV directly, and only if they are uploads.
-	DeleteArtwork(context.Context, *connect.Request[v1.DeleteArtworkRequest]) (*connect.Response[v1.DeleteArtworkResponse], error)
+	DeleteArtwork(context.Context, *v1.DeleteArtworkRequest) (*v1.DeleteArtworkResponse, error)
 	// DeleteArtwork for several artworks. Each is handled independently; the
 	// response reports every id's outcome, so one failure does not stop the
 	// others.
-	DeleteArtworks(context.Context, *connect.Request[v1.DeleteArtworksRequest]) (*connect.Response[v1.DeleteArtworksResponse], error)
+	DeleteArtworks(context.Context, *v1.DeleteArtworksRequest) (*v1.DeleteArtworksResponse, error)
 	// Queues a new download of the TV's thumbnail for TV-only artworks and
 	// returns once queued; a LibraryChanged event follows when each new
 	// thumbnail is stored. Stored thumbnails are otherwise never re-downloaded:
 	// the TV's artwork does not change. Ids that are not TV-only fail with
 	// invalid_argument in their result.
-	RefreshThumbnails(context.Context, *connect.Request[v1.RefreshThumbnailsRequest]) (*connect.Response[v1.RefreshThumbnailsResponse], error)
+	RefreshThumbnails(context.Context, *v1.RefreshThumbnailsRequest) (*v1.RefreshThumbnailsResponse, error)
 	// Crops an artwork in place in its source to the given rectangle, in
 	// pixels of the upright (EXIF-applied) original. Requires a source that
 	// supports editing. The content changes, so the response carries the new
 	// artwork id; the reconciler replaces the TV copy.
-	CropArtwork(context.Context, *connect.Request[v1.CropArtworkRequest]) (*connect.Response[v1.CropArtworkResponse], error)
-	ListSources(context.Context, *connect.Request[v1.ListSourcesRequest]) (*connect.Response[v1.ListSourcesResponse], error)
+	CropArtwork(context.Context, *v1.CropArtworkRequest) (*v1.CropArtworkResponse, error)
+	// Adds artworks to vigo's slideshow, at the end, or removes them. Members
+	// carry the system tag slideshow/vigo.
+	SetVigoSlideshowMembership(context.Context, *v1.SetVigoSlideshowMembershipRequest) (*v1.SetVigoSlideshowMembershipResponse, error)
+	// vigo slideshow's artworks in play order, including those not on the TV
+	// yet, which it skips until they are.
+	ListVigoSlideshow(context.Context, *v1.ListVigoSlideshowRequest) (*v1.ListVigoSlideshowResponse, error)
+	// Replaces vigo slideshow's artworks and their order in one step: ids
+	// become positions 1..n and every other artwork leaves it. expected_ids
+	// are the artworks, in order, the caller started from; if the slideshow
+	// has changed since, nothing is saved and the call fails with aborted.
+	SaveVigoSlideshow(context.Context, *v1.SaveVigoSlideshowRequest) (*v1.SaveVigoSlideshowResponse, error)
+	// Adds artworks to the TV's Favourites (tag tv-category/MY-C0004), which
+	// the native slideshow can play, or removes them. The TV decides: it takes
+	// Art Store artworks and refuses uploads, which then fail with
+	// failed_precondition in their result.
+	SetFavourite(context.Context, *v1.SetFavouriteRequest) (*v1.SetFavouriteResponse, error)
+	ListSources(context.Context, *v1.ListSourcesRequest) (*v1.ListSourcesResponse, error)
 	// Starts a reconciliation of one source now instead of at the next
 	// interval. Returns once it has been queued.
-	SyncSource(context.Context, *connect.Request[v1.SyncSourceRequest]) (*connect.Response[v1.SyncSourceResponse], error)
+	SyncSource(context.Context, *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error)
 }
 
-// NewLibraryServiceClient constructs a client for the vigo.core.v1.LibraryService service. By
-// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
-// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
-// connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewLibraryServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) LibraryServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	libraryServiceMethods := v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods()
-	return &libraryServiceClient{
-		listArtworks: connect.NewClient[v1.ListArtworksRequest, v1.ListArtworksResponse](
-			httpClient,
-			baseURL+LibraryServiceListArtworksProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("ListArtworks")),
-			connect.WithClientOptions(opts...),
-		),
-		getArtwork: connect.NewClient[v1.GetArtworkRequest, v1.GetArtworkResponse](
-			httpClient,
-			baseURL+LibraryServiceGetArtworkProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("GetArtwork")),
-			connect.WithClientOptions(opts...),
-		),
-		listTags: connect.NewClient[v1.ListTagsRequest, v1.ListTagsResponse](
-			httpClient,
-			baseURL+LibraryServiceListTagsProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("ListTags")),
-			connect.WithClientOptions(opts...),
-		),
-		updateTags: connect.NewClient[v1.UpdateTagsRequest, v1.UpdateTagsResponse](
-			httpClient,
-			baseURL+LibraryServiceUpdateTagsProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("UpdateTags")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteArtwork: connect.NewClient[v1.DeleteArtworkRequest, v1.DeleteArtworkResponse](
-			httpClient,
-			baseURL+LibraryServiceDeleteArtworkProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("DeleteArtwork")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteArtworks: connect.NewClient[v1.DeleteArtworksRequest, v1.DeleteArtworksResponse](
-			httpClient,
-			baseURL+LibraryServiceDeleteArtworksProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("DeleteArtworks")),
-			connect.WithClientOptions(opts...),
-		),
-		refreshThumbnails: connect.NewClient[v1.RefreshThumbnailsRequest, v1.RefreshThumbnailsResponse](
-			httpClient,
-			baseURL+LibraryServiceRefreshThumbnailsProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("RefreshThumbnails")),
-			connect.WithClientOptions(opts...),
-		),
-		cropArtwork: connect.NewClient[v1.CropArtworkRequest, v1.CropArtworkResponse](
-			httpClient,
-			baseURL+LibraryServiceCropArtworkProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("CropArtwork")),
-			connect.WithClientOptions(opts...),
-		),
-		listSources: connect.NewClient[v1.ListSourcesRequest, v1.ListSourcesResponse](
-			httpClient,
-			baseURL+LibraryServiceListSourcesProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("ListSources")),
-			connect.WithClientOptions(opts...),
-		),
-		syncSource: connect.NewClient[v1.SyncSourceRequest, v1.SyncSourceResponse](
-			httpClient,
-			baseURL+LibraryServiceSyncSourceProcedure,
-			connect.WithSchema(libraryServiceMethods.ByName("SyncSource")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// libraryServiceClient implements LibraryServiceClient.
-type libraryServiceClient struct {
-	listArtworks      *connect.Client[v1.ListArtworksRequest, v1.ListArtworksResponse]
-	getArtwork        *connect.Client[v1.GetArtworkRequest, v1.GetArtworkResponse]
-	listTags          *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
-	updateTags        *connect.Client[v1.UpdateTagsRequest, v1.UpdateTagsResponse]
-	deleteArtwork     *connect.Client[v1.DeleteArtworkRequest, v1.DeleteArtworkResponse]
-	deleteArtworks    *connect.Client[v1.DeleteArtworksRequest, v1.DeleteArtworksResponse]
-	refreshThumbnails *connect.Client[v1.RefreshThumbnailsRequest, v1.RefreshThumbnailsResponse]
-	cropArtwork       *connect.Client[v1.CropArtworkRequest, v1.CropArtworkResponse]
-	listSources       *connect.Client[v1.ListSourcesRequest, v1.ListSourcesResponse]
-	syncSource        *connect.Client[v1.SyncSourceRequest, v1.SyncSourceResponse]
-}
-
-// ListArtworks calls vigo.core.v1.LibraryService.ListArtworks.
-func (c *libraryServiceClient) ListArtworks(ctx context.Context, req *connect.Request[v1.ListArtworksRequest]) (*connect.Response[v1.ListArtworksResponse], error) {
-	return c.listArtworks.CallUnary(ctx, req)
-}
-
-// GetArtwork calls vigo.core.v1.LibraryService.GetArtwork.
-func (c *libraryServiceClient) GetArtwork(ctx context.Context, req *connect.Request[v1.GetArtworkRequest]) (*connect.Response[v1.GetArtworkResponse], error) {
-	return c.getArtwork.CallUnary(ctx, req)
-}
-
-// ListTags calls vigo.core.v1.LibraryService.ListTags.
-func (c *libraryServiceClient) ListTags(ctx context.Context, req *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {
-	return c.listTags.CallUnary(ctx, req)
-}
-
-// UpdateTags calls vigo.core.v1.LibraryService.UpdateTags.
-func (c *libraryServiceClient) UpdateTags(ctx context.Context, req *connect.Request[v1.UpdateTagsRequest]) (*connect.Response[v1.UpdateTagsResponse], error) {
-	return c.updateTags.CallUnary(ctx, req)
-}
-
-// DeleteArtwork calls vigo.core.v1.LibraryService.DeleteArtwork.
-func (c *libraryServiceClient) DeleteArtwork(ctx context.Context, req *connect.Request[v1.DeleteArtworkRequest]) (*connect.Response[v1.DeleteArtworkResponse], error) {
-	return c.deleteArtwork.CallUnary(ctx, req)
-}
-
-// DeleteArtworks calls vigo.core.v1.LibraryService.DeleteArtworks.
-func (c *libraryServiceClient) DeleteArtworks(ctx context.Context, req *connect.Request[v1.DeleteArtworksRequest]) (*connect.Response[v1.DeleteArtworksResponse], error) {
-	return c.deleteArtworks.CallUnary(ctx, req)
-}
-
-// RefreshThumbnails calls vigo.core.v1.LibraryService.RefreshThumbnails.
-func (c *libraryServiceClient) RefreshThumbnails(ctx context.Context, req *connect.Request[v1.RefreshThumbnailsRequest]) (*connect.Response[v1.RefreshThumbnailsResponse], error) {
-	return c.refreshThumbnails.CallUnary(ctx, req)
-}
-
-// CropArtwork calls vigo.core.v1.LibraryService.CropArtwork.
-func (c *libraryServiceClient) CropArtwork(ctx context.Context, req *connect.Request[v1.CropArtworkRequest]) (*connect.Response[v1.CropArtworkResponse], error) {
-	return c.cropArtwork.CallUnary(ctx, req)
-}
-
-// ListSources calls vigo.core.v1.LibraryService.ListSources.
-func (c *libraryServiceClient) ListSources(ctx context.Context, req *connect.Request[v1.ListSourcesRequest]) (*connect.Response[v1.ListSourcesResponse], error) {
-	return c.listSources.CallUnary(ctx, req)
-}
-
-// SyncSource calls vigo.core.v1.LibraryService.SyncSource.
-func (c *libraryServiceClient) SyncSource(ctx context.Context, req *connect.Request[v1.SyncSourceRequest]) (*connect.Response[v1.SyncSourceResponse], error) {
-	return c.syncSource.CallUnary(ctx, req)
+// NewLibraryServiceClient constructs a client for the vigo.core.v1.LibraryService service. Multiple
+// service clients may share a single connect.Client.
+func NewLibraryServiceClient(client *connect.Client) LibraryServiceClient {
+	return &libraryServiceClient{client: client}
 }
 
 // LibraryServiceHandler is an implementation of the vigo.core.v1.LibraryService service.
 type LibraryServiceHandler interface {
-	ListArtworks(context.Context, *connect.Request[v1.ListArtworksRequest]) (*connect.Response[v1.ListArtworksResponse], error)
-	GetArtwork(context.Context, *connect.Request[v1.GetArtworkRequest]) (*connect.Response[v1.GetArtworkResponse], error)
+	ListArtworks(context.Context, *v1.ListArtworksRequest) (*v1.ListArtworksResponse, error)
+	GetArtwork(context.Context, *v1.GetArtworkRequest) (*v1.GetArtworkResponse, error)
 	// Tags with the number of artworks carrying each, for filter bars and
 	// grouping.
-	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
+	ListTags(context.Context, *v1.ListTagsRequest) (*v1.ListTagsResponse, error)
 	// Adds and removes user tags. System tags (origin SYSTEM) cannot be changed
 	// here; attempting it is invalid_argument.
-	UpdateTags(context.Context, *connect.Request[v1.UpdateTagsRequest]) (*connect.Response[v1.UpdateTagsResponse], error)
+	UpdateTags(context.Context, *v1.UpdateTagsRequest) (*v1.UpdateTagsResponse, error)
 	// Deletes an artwork everywhere it is synced: from its source and, through
 	// the reconciler, from the TV. The artwork stays listed with sync state
 	// PENDING_DELETE or DELETING until the TV confirms. TV_ONLY artworks are
 	// deleted from the TV directly, and only if they are uploads.
-	DeleteArtwork(context.Context, *connect.Request[v1.DeleteArtworkRequest]) (*connect.Response[v1.DeleteArtworkResponse], error)
+	DeleteArtwork(context.Context, *v1.DeleteArtworkRequest) (*v1.DeleteArtworkResponse, error)
 	// DeleteArtwork for several artworks. Each is handled independently; the
 	// response reports every id's outcome, so one failure does not stop the
 	// others.
-	DeleteArtworks(context.Context, *connect.Request[v1.DeleteArtworksRequest]) (*connect.Response[v1.DeleteArtworksResponse], error)
+	DeleteArtworks(context.Context, *v1.DeleteArtworksRequest) (*v1.DeleteArtworksResponse, error)
 	// Queues a new download of the TV's thumbnail for TV-only artworks and
 	// returns once queued; a LibraryChanged event follows when each new
 	// thumbnail is stored. Stored thumbnails are otherwise never re-downloaded:
 	// the TV's artwork does not change. Ids that are not TV-only fail with
 	// invalid_argument in their result.
-	RefreshThumbnails(context.Context, *connect.Request[v1.RefreshThumbnailsRequest]) (*connect.Response[v1.RefreshThumbnailsResponse], error)
+	RefreshThumbnails(context.Context, *v1.RefreshThumbnailsRequest) (*v1.RefreshThumbnailsResponse, error)
 	// Crops an artwork in place in its source to the given rectangle, in
 	// pixels of the upright (EXIF-applied) original. Requires a source that
 	// supports editing. The content changes, so the response carries the new
 	// artwork id; the reconciler replaces the TV copy.
-	CropArtwork(context.Context, *connect.Request[v1.CropArtworkRequest]) (*connect.Response[v1.CropArtworkResponse], error)
-	ListSources(context.Context, *connect.Request[v1.ListSourcesRequest]) (*connect.Response[v1.ListSourcesResponse], error)
+	CropArtwork(context.Context, *v1.CropArtworkRequest) (*v1.CropArtworkResponse, error)
+	// Adds artworks to vigo's slideshow, at the end, or removes them. Members
+	// carry the system tag slideshow/vigo.
+	SetVigoSlideshowMembership(context.Context, *v1.SetVigoSlideshowMembershipRequest) (*v1.SetVigoSlideshowMembershipResponse, error)
+	// vigo slideshow's artworks in play order, including those not on the TV
+	// yet, which it skips until they are.
+	ListVigoSlideshow(context.Context, *v1.ListVigoSlideshowRequest) (*v1.ListVigoSlideshowResponse, error)
+	// Replaces vigo slideshow's artworks and their order in one step: ids
+	// become positions 1..n and every other artwork leaves it. expected_ids
+	// are the artworks, in order, the caller started from; if the slideshow
+	// has changed since, nothing is saved and the call fails with aborted.
+	SaveVigoSlideshow(context.Context, *v1.SaveVigoSlideshowRequest) (*v1.SaveVigoSlideshowResponse, error)
+	// Adds artworks to the TV's Favourites (tag tv-category/MY-C0004), which
+	// the native slideshow can play, or removes them. The TV decides: it takes
+	// Art Store artworks and refuses uploads, which then fail with
+	// failed_precondition in their result.
+	SetFavourite(context.Context, *v1.SetFavouriteRequest) (*v1.SetFavouriteResponse, error)
+	ListSources(context.Context, *v1.ListSourcesRequest) (*v1.ListSourcesResponse, error)
 	// Starts a reconciliation of one source now instead of at the next
 	// interval. Returns once it has been queued.
-	SyncSource(context.Context, *connect.Request[v1.SyncSourceRequest]) (*connect.Response[v1.SyncSourceResponse], error)
+	SyncSource(context.Context, *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error)
 }
 
-// NewLibraryServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	libraryServiceMethods := v1.File_vigo_core_v1_library_proto.Services().ByName("LibraryService").Methods()
-	libraryServiceListArtworksHandler := connect.NewUnaryHandler(
-		LibraryServiceListArtworksProcedure,
-		svc.ListArtworks,
-		connect.WithSchema(libraryServiceMethods.ByName("ListArtworks")),
-		connect.WithHandlerOptions(opts...),
+// RegisterLibraryServiceHandler registers svc as the vigo.core.v1.LibraryService implementation on
+// server.
+func RegisterLibraryServiceHandler(server *connect.Server, svc LibraryServiceHandler) {
+	adapter := libraryServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: libraryServiceListArtworksSpec(), Handler: adapter.listArtworks},
+		connect.Method{Spec: libraryServiceGetArtworkSpec(), Handler: adapter.getArtwork},
+		connect.Method{Spec: libraryServiceListTagsSpec(), Handler: adapter.listTags},
+		connect.Method{Spec: libraryServiceUpdateTagsSpec(), Handler: adapter.updateTags},
+		connect.Method{Spec: libraryServiceDeleteArtworkSpec(), Handler: adapter.deleteArtwork},
+		connect.Method{Spec: libraryServiceDeleteArtworksSpec(), Handler: adapter.deleteArtworks},
+		connect.Method{Spec: libraryServiceRefreshThumbnailsSpec(), Handler: adapter.refreshThumbnails},
+		connect.Method{Spec: libraryServiceCropArtworkSpec(), Handler: adapter.cropArtwork},
+		connect.Method{Spec: libraryServiceSetVigoSlideshowMembershipSpec(), Handler: adapter.setVigoSlideshowMembership},
+		connect.Method{Spec: libraryServiceListVigoSlideshowSpec(), Handler: adapter.listVigoSlideshow},
+		connect.Method{Spec: libraryServiceSaveVigoSlideshowSpec(), Handler: adapter.saveVigoSlideshow},
+		connect.Method{Spec: libraryServiceSetFavouriteSpec(), Handler: adapter.setFavourite},
+		connect.Method{Spec: libraryServiceListSourcesSpec(), Handler: adapter.listSources},
+		connect.Method{Spec: libraryServiceSyncSourceSpec(), Handler: adapter.syncSource},
 	)
-	libraryServiceGetArtworkHandler := connect.NewUnaryHandler(
-		LibraryServiceGetArtworkProcedure,
-		svc.GetArtwork,
-		connect.WithSchema(libraryServiceMethods.ByName("GetArtwork")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceListTagsHandler := connect.NewUnaryHandler(
-		LibraryServiceListTagsProcedure,
-		svc.ListTags,
-		connect.WithSchema(libraryServiceMethods.ByName("ListTags")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceUpdateTagsHandler := connect.NewUnaryHandler(
-		LibraryServiceUpdateTagsProcedure,
-		svc.UpdateTags,
-		connect.WithSchema(libraryServiceMethods.ByName("UpdateTags")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceDeleteArtworkHandler := connect.NewUnaryHandler(
-		LibraryServiceDeleteArtworkProcedure,
-		svc.DeleteArtwork,
-		connect.WithSchema(libraryServiceMethods.ByName("DeleteArtwork")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceDeleteArtworksHandler := connect.NewUnaryHandler(
-		LibraryServiceDeleteArtworksProcedure,
-		svc.DeleteArtworks,
-		connect.WithSchema(libraryServiceMethods.ByName("DeleteArtworks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceRefreshThumbnailsHandler := connect.NewUnaryHandler(
-		LibraryServiceRefreshThumbnailsProcedure,
-		svc.RefreshThumbnails,
-		connect.WithSchema(libraryServiceMethods.ByName("RefreshThumbnails")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceCropArtworkHandler := connect.NewUnaryHandler(
-		LibraryServiceCropArtworkProcedure,
-		svc.CropArtwork,
-		connect.WithSchema(libraryServiceMethods.ByName("CropArtwork")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceListSourcesHandler := connect.NewUnaryHandler(
-		LibraryServiceListSourcesProcedure,
-		svc.ListSources,
-		connect.WithSchema(libraryServiceMethods.ByName("ListSources")),
-		connect.WithHandlerOptions(opts...),
-	)
-	libraryServiceSyncSourceHandler := connect.NewUnaryHandler(
-		LibraryServiceSyncSourceProcedure,
-		svc.SyncSource,
-		connect.WithSchema(libraryServiceMethods.ByName("SyncSource")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/vigo.core.v1.LibraryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case LibraryServiceListArtworksProcedure:
-			libraryServiceListArtworksHandler.ServeHTTP(w, r)
-		case LibraryServiceGetArtworkProcedure:
-			libraryServiceGetArtworkHandler.ServeHTTP(w, r)
-		case LibraryServiceListTagsProcedure:
-			libraryServiceListTagsHandler.ServeHTTP(w, r)
-		case LibraryServiceUpdateTagsProcedure:
-			libraryServiceUpdateTagsHandler.ServeHTTP(w, r)
-		case LibraryServiceDeleteArtworkProcedure:
-			libraryServiceDeleteArtworkHandler.ServeHTTP(w, r)
-		case LibraryServiceDeleteArtworksProcedure:
-			libraryServiceDeleteArtworksHandler.ServeHTTP(w, r)
-		case LibraryServiceRefreshThumbnailsProcedure:
-			libraryServiceRefreshThumbnailsHandler.ServeHTTP(w, r)
-		case LibraryServiceCropArtworkProcedure:
-			libraryServiceCropArtworkHandler.ServeHTTP(w, r)
-		case LibraryServiceListSourcesProcedure:
-			libraryServiceListSourcesHandler.ServeHTTP(w, r)
-		case LibraryServiceSyncSourceProcedure:
-			libraryServiceSyncSourceHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedLibraryServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedLibraryServiceHandler struct{}
 
-func (UnimplementedLibraryServiceHandler) ListArtworks(context.Context, *connect.Request[v1.ListArtworksRequest]) (*connect.Response[v1.ListArtworksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.ListArtworks is not implemented"))
+func (UnimplementedLibraryServiceHandler) ListArtworks(context.Context, *v1.ListArtworksRequest) (*v1.ListArtworksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.ListArtworks is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) GetArtwork(context.Context, *connect.Request[v1.GetArtworkRequest]) (*connect.Response[v1.GetArtworkResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.GetArtwork is not implemented"))
+func (UnimplementedLibraryServiceHandler) GetArtwork(context.Context, *v1.GetArtworkRequest) (*v1.GetArtworkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.GetArtwork is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.ListTags is not implemented"))
+func (UnimplementedLibraryServiceHandler) ListTags(context.Context, *v1.ListTagsRequest) (*v1.ListTagsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.ListTags is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) UpdateTags(context.Context, *connect.Request[v1.UpdateTagsRequest]) (*connect.Response[v1.UpdateTagsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.UpdateTags is not implemented"))
+func (UnimplementedLibraryServiceHandler) UpdateTags(context.Context, *v1.UpdateTagsRequest) (*v1.UpdateTagsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.UpdateTags is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) DeleteArtwork(context.Context, *connect.Request[v1.DeleteArtworkRequest]) (*connect.Response[v1.DeleteArtworkResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.DeleteArtwork is not implemented"))
+func (UnimplementedLibraryServiceHandler) DeleteArtwork(context.Context, *v1.DeleteArtworkRequest) (*v1.DeleteArtworkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.DeleteArtwork is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) DeleteArtworks(context.Context, *connect.Request[v1.DeleteArtworksRequest]) (*connect.Response[v1.DeleteArtworksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.DeleteArtworks is not implemented"))
+func (UnimplementedLibraryServiceHandler) DeleteArtworks(context.Context, *v1.DeleteArtworksRequest) (*v1.DeleteArtworksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.DeleteArtworks is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) RefreshThumbnails(context.Context, *connect.Request[v1.RefreshThumbnailsRequest]) (*connect.Response[v1.RefreshThumbnailsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.RefreshThumbnails is not implemented"))
+func (UnimplementedLibraryServiceHandler) RefreshThumbnails(context.Context, *v1.RefreshThumbnailsRequest) (*v1.RefreshThumbnailsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.RefreshThumbnails is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) CropArtwork(context.Context, *connect.Request[v1.CropArtworkRequest]) (*connect.Response[v1.CropArtworkResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.CropArtwork is not implemented"))
+func (UnimplementedLibraryServiceHandler) CropArtwork(context.Context, *v1.CropArtworkRequest) (*v1.CropArtworkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.CropArtwork is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) ListSources(context.Context, *connect.Request[v1.ListSourcesRequest]) (*connect.Response[v1.ListSourcesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.ListSources is not implemented"))
+func (UnimplementedLibraryServiceHandler) SetVigoSlideshowMembership(context.Context, *v1.SetVigoSlideshowMembershipRequest) (*v1.SetVigoSlideshowMembershipResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SetVigoSlideshowMembership is not implemented")
 }
 
-func (UnimplementedLibraryServiceHandler) SyncSource(context.Context, *connect.Request[v1.SyncSourceRequest]) (*connect.Response[v1.SyncSourceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.core.v1.LibraryService.SyncSource is not implemented"))
+func (UnimplementedLibraryServiceHandler) ListVigoSlideshow(context.Context, *v1.ListVigoSlideshowRequest) (*v1.ListVigoSlideshowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.ListVigoSlideshow is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) SaveVigoSlideshow(context.Context, *v1.SaveVigoSlideshowRequest) (*v1.SaveVigoSlideshowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SaveVigoSlideshow is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) SetFavourite(context.Context, *v1.SetFavouriteRequest) (*v1.SetFavouriteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SetFavourite is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) ListSources(context.Context, *v1.ListSourcesRequest) (*v1.ListSourcesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.ListSources is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) SyncSource(context.Context, *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.core.v1.LibraryService.SyncSource is not implemented")
+}
+
+type libraryServiceClient struct {
+	client *connect.Client
+}
+
+func (c *libraryServiceClient) ListArtworks(ctx context.Context, req *v1.ListArtworksRequest) (*v1.ListArtworksResponse, error) {
+	var res v1.ListArtworksResponse
+	if err := c.client.CallUnary(ctx, libraryServiceListArtworksSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) GetArtwork(ctx context.Context, req *v1.GetArtworkRequest) (*v1.GetArtworkResponse, error) {
+	var res v1.GetArtworkResponse
+	if err := c.client.CallUnary(ctx, libraryServiceGetArtworkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) ListTags(ctx context.Context, req *v1.ListTagsRequest) (*v1.ListTagsResponse, error) {
+	var res v1.ListTagsResponse
+	if err := c.client.CallUnary(ctx, libraryServiceListTagsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) UpdateTags(ctx context.Context, req *v1.UpdateTagsRequest) (*v1.UpdateTagsResponse, error) {
+	var res v1.UpdateTagsResponse
+	if err := c.client.CallUnary(ctx, libraryServiceUpdateTagsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) DeleteArtwork(ctx context.Context, req *v1.DeleteArtworkRequest) (*v1.DeleteArtworkResponse, error) {
+	var res v1.DeleteArtworkResponse
+	if err := c.client.CallUnary(ctx, libraryServiceDeleteArtworkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) DeleteArtworks(ctx context.Context, req *v1.DeleteArtworksRequest) (*v1.DeleteArtworksResponse, error) {
+	var res v1.DeleteArtworksResponse
+	if err := c.client.CallUnary(ctx, libraryServiceDeleteArtworksSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) RefreshThumbnails(ctx context.Context, req *v1.RefreshThumbnailsRequest) (*v1.RefreshThumbnailsResponse, error) {
+	var res v1.RefreshThumbnailsResponse
+	if err := c.client.CallUnary(ctx, libraryServiceRefreshThumbnailsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) CropArtwork(ctx context.Context, req *v1.CropArtworkRequest) (*v1.CropArtworkResponse, error) {
+	var res v1.CropArtworkResponse
+	if err := c.client.CallUnary(ctx, libraryServiceCropArtworkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SetVigoSlideshowMembership(ctx context.Context, req *v1.SetVigoSlideshowMembershipRequest) (*v1.SetVigoSlideshowMembershipResponse, error) {
+	var res v1.SetVigoSlideshowMembershipResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSetVigoSlideshowMembershipSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) ListVigoSlideshow(ctx context.Context, req *v1.ListVigoSlideshowRequest) (*v1.ListVigoSlideshowResponse, error) {
+	var res v1.ListVigoSlideshowResponse
+	if err := c.client.CallUnary(ctx, libraryServiceListVigoSlideshowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SaveVigoSlideshow(ctx context.Context, req *v1.SaveVigoSlideshowRequest) (*v1.SaveVigoSlideshowResponse, error) {
+	var res v1.SaveVigoSlideshowResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSaveVigoSlideshowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SetFavourite(ctx context.Context, req *v1.SetFavouriteRequest) (*v1.SetFavouriteResponse, error) {
+	var res v1.SetFavouriteResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSetFavouriteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) ListSources(ctx context.Context, req *v1.ListSourcesRequest) (*v1.ListSourcesResponse, error) {
+	var res v1.ListSourcesResponse
+	if err := c.client.CallUnary(ctx, libraryServiceListSourcesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) SyncSource(ctx context.Context, req *v1.SyncSourceRequest) (*v1.SyncSourceResponse, error) {
+	var res v1.SyncSourceResponse
+	if err := c.client.CallUnary(ctx, libraryServiceSyncSourceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type libraryServiceHandler struct{ svc LibraryServiceHandler }
+
+func (h libraryServiceHandler) listArtworks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListArtworksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListArtworks(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) getArtwork(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetArtworkRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetArtwork(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) listTags(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListTagsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListTags(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) updateTags(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateTagsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateTags(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) deleteArtwork(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteArtworkRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteArtwork(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) deleteArtworks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteArtworksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteArtworks(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) refreshThumbnails(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RefreshThumbnailsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RefreshThumbnails(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) cropArtwork(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CropArtworkRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CropArtwork(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) setVigoSlideshowMembership(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetVigoSlideshowMembershipRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetVigoSlideshowMembership(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) listVigoSlideshow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListVigoSlideshowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListVigoSlideshow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) saveVigoSlideshow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveVigoSlideshowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveVigoSlideshow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) setFavourite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetFavouriteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetFavourite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) listSources(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSourcesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSources(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) syncSource(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SyncSourceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SyncSource(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

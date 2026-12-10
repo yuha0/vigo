@@ -93,3 +93,40 @@ export function useRefreshThumbnails() {
   const client = useClient(LibraryService);
   return useLibraryMutation(async (ids: string[]) => (await client.refreshThumbnails({ ids })).results, "Refresh the thumbnails");
 }
+
+export function useSetVigoSlideshowMembership() {
+  const client = useClient(LibraryService);
+  return useLibraryMutation(
+    async (v: { ids: string[]; included: boolean }) => (await client.setVigoSlideshowMembership(v)).results,
+    "Change vigo's slideshow",
+  );
+}
+
+export function useSetFavourite() {
+  const client = useClient(LibraryService);
+  return useLibraryMutation(
+    async (v: { ids: string[]; favourite: boolean }) => (await client.setFavourite(v)).results,
+    "Change the TV's Favourites",
+  );
+}
+
+/** vigo slideshow's artworks in play order. */
+export function useVigoSlideshow() {
+  const client = useClient(LibraryService);
+  return useQuery({
+    queryKey: [...qk.library, "vigo-slideshow"],
+    queryFn: async ({ signal }) => (await client.listVigoSlideshow({}, { signal })).artworks,
+  });
+}
+
+/** Saves the whole order at once; fails with aborted if it changed since `expectedIds` was loaded. */
+export function useSaveVigoSlideshow() {
+  const client = useClient(LibraryService);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { ids: string[]; expectedIds: string[] }) => (await client.saveVigoSlideshow(v)).artworks,
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.library }),
+    // The screen explains a conflict itself.
+    meta: { silent: true },
+  });
+}

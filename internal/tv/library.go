@@ -15,6 +15,9 @@ type LibraryHook interface {
 	TVContentDeleted(contentID string)
 	// TVRefreshed reports a TVService.Refresh.
 	TVRefreshed()
+	// TVContentChanged reports a change to listed content, such as a
+	// favourite added or removed.
+	TVContentChanged()
 }
 
 // SetLibraryHook installs h; nil removes it.

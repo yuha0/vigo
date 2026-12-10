@@ -1,4 +1,4 @@
-import { Crop, Folder, ImageDown, LoaderCircle, Plus, Smartphone, Sparkles, Store, Trash2, X } from "lucide-react";
+import { Crop, Folder, Heart, ImageDown, LoaderCircle, Plus, Smartphone, Sparkles, Store, Trash2, X } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -20,8 +20,27 @@ import { Input } from "@/components/ui/input";
 import { SyncState, TagOrigin, type LibraryArtwork, type Source } from "@/gen/vigo/core/v1/library_pb";
 import { SyncBadge } from "@/features/gallery/ArtworkTile";
 import { batchToast } from "@/features/gallery/batch";
-import { useDeleteArtwork, useRefreshThumbnails, useUpdateTags } from "@/features/gallery/library-queries";
-import { artworkName, canCrop, isArtStore, isDeleting, issueText, provenance, tagLabel } from "@/features/gallery/tags";
+import {
+  useDeleteArtwork,
+  useRefreshThumbnails,
+  useSetFavourite,
+  useSetVigoSlideshowMembership,
+  useUpdateTags,
+} from "@/features/gallery/library-queries";
+import {
+  artworkName,
+  canCrop,
+  canFavourite,
+  FAVOURITE,
+  hasTag,
+  isArtStore,
+  isDeleting,
+  issueText,
+  provenance,
+  tagLabel,
+  VIGO_SLIDESHOW,
+} from "@/features/gallery/tags";
+import { SlideshowIcon } from "@/features/gallery/ArtworkTile";
 import { useArtApi } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 
@@ -178,6 +197,8 @@ function Details({
 
       {provenance(a) !== "managed" && !deleting && <RefreshThumbnailButton artwork={a} />}
 
+      {!deleting && <SlideshowToggles artwork={a} />}
+
       <TagEditor artwork={a} sources={sources} disabled={deleting} />
 
       <div className="flex flex-col-reverse gap-2 border-t border-border/70 pt-5 sm:flex-row sm:justify-between">
@@ -188,6 +209,53 @@ function Details({
         </Button>
       </div>
     </>
+  );
+}
+
+/** Membership of vigo's slideshow, and of the TV's Favourites for its native one. */
+function SlideshowToggles({ artwork: a }: { artwork: LibraryArtwork }) {
+  const membership = useSetVigoSlideshowMembership();
+  const favourite = useSetFavourite();
+  const inVigo = hasTag(a, VIGO_SLIDESHOW);
+  const fav = hasTag(a, FAVOURITE);
+  const name = () => artworkName(a);
+  return (
+    <section aria-label="Slideshows" className="grid gap-2">
+      <h3 className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">Slideshows</h3>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          aria-pressed={inVigo}
+          disabled={membership.isPending}
+          onClick={() =>
+            membership.mutate(
+              { ids: [a.id], included: !inVigo },
+              { onSuccess: (results) => batchToast(inVigo ? "Removed from vigo slideshow:" : "Added to vigo slideshow:", "artwork", results, name) },
+            )
+          }
+        >
+          {membership.isPending ? <LoaderCircle className="animate-spin" /> : <SlideshowIcon />}
+          {inVigo ? "In vigo slideshow" : "Add to vigo slideshow"}
+        </Button>
+        {canFavourite(a) && (
+          <Button
+            variant="outline"
+            aria-pressed={fav}
+            disabled={favourite.isPending}
+            title="The TV's native slideshow can play its Favourites."
+            onClick={() =>
+              favourite.mutate(
+                { ids: [a.id], favourite: !fav },
+                { onSuccess: (results) => batchToast(fav ? "Removed from Favourites:" : "Added to Favourites:", "artwork", results, name) },
+              )
+            }
+          >
+            {favourite.isPending ? <LoaderCircle className="animate-spin" /> : <Heart className={cn(fav && "fill-current text-rose-500")} />}
+            {fav ? "In Favourites" : "Add to Favourites"}
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 

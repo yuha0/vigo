@@ -2,10 +2,9 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	corev1 "github.com/yuha0/vigo/gen/go/vigo/core/v1"
@@ -25,16 +24,16 @@ var (
 	_ corev1connect.ConfigServiceHandler  = (*handlers)(nil)
 )
 
-func (h *handlers) GetStatus(ctx context.Context, _ *connect.Request[corev1.GetStatusRequest]) (*connect.Response[corev1.GetStatusResponse], error) {
-	return connect.NewResponse(&corev1.GetStatusResponse{Status: h.tv.Status()}), nil
+func (h *handlers) GetStatus(ctx context.Context, _ *corev1.GetStatusRequest) (*corev1.GetStatusResponse, error) {
+	return &corev1.GetStatusResponse{Status: h.tv.Status()}, nil
 }
 
-func (h *handlers) Refresh(ctx context.Context, _ *connect.Request[corev1.RefreshRequest]) (*connect.Response[corev1.RefreshResponse], error) {
+func (h *handlers) Refresh(ctx context.Context, _ *corev1.RefreshRequest) (*corev1.RefreshResponse, error) {
 	st, err := h.tv.Refresh(ctx)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.RefreshResponse{Status: st}), nil
+	return &corev1.RefreshResponse{Status: st}, nil
 }
 
 // watchHeartbeat is how long a WatchEvents stream may stay silent before the
@@ -42,7 +41,7 @@ func (h *handlers) Refresh(ctx context.Context, _ *connect.Request[corev1.Refres
 // while (Envoy's default stream idle timeout is 5 minutes).
 var watchHeartbeat = time.Minute
 
-func (h *handlers) WatchEvents(ctx context.Context, _ *connect.Request[corev1.WatchEventsRequest], stream *connect.ServerStream[corev1.WatchEventsResponse]) error {
+func (h *handlers) WatchEvents(ctx context.Context, _ *corev1.WatchEventsRequest, stream corev1connect.TVServiceWatchEventsServerStream) error {
 	first, events, cancel := h.tv.Subscribe()
 	defer cancel()
 	err := stream.Send(&corev1.WatchEventsResponse{
@@ -78,41 +77,41 @@ func (h *handlers) WatchEvents(ctx context.Context, _ *connect.Request[corev1.Wa
 	}
 }
 
-func (h *handlers) ShowArt(ctx context.Context, req *connect.Request[corev1.ShowArtRequest]) (*connect.Response[corev1.ShowArtResponse], error) {
-	st, err := h.tv.ShowArt(ctx, req.Msg.ContentId)
+func (h *handlers) ShowArt(ctx context.Context, req *corev1.ShowArtRequest) (*corev1.ShowArtResponse, error) {
+	st, err := h.tv.ShowArt(ctx, req.ContentId)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.ShowArtResponse{Status: st}), nil
+	return &corev1.ShowArtResponse{Status: st}, nil
 }
 
-func (h *handlers) SetArtMode(ctx context.Context, req *connect.Request[corev1.SetArtModeRequest]) (*connect.Response[corev1.SetArtModeResponse], error) {
-	st, err := h.tv.SetArtMode(ctx, req.Msg.On)
+func (h *handlers) SetArtMode(ctx context.Context, req *corev1.SetArtModeRequest) (*corev1.SetArtModeResponse, error) {
+	st, err := h.tv.SetArtMode(ctx, req.On)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.SetArtModeResponse{Status: st}), nil
+	return &corev1.SetArtModeResponse{Status: st}, nil
 }
 
-func (h *handlers) ListSettings(ctx context.Context, _ *connect.Request[corev1.ListSettingsRequest]) (*connect.Response[corev1.ListSettingsResponse], error) {
+func (h *handlers) ListSettings(ctx context.Context, _ *corev1.ListSettingsRequest) (*corev1.ListSettingsResponse, error) {
 	settings, err := h.tv.ListSettings(ctx)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.ListSettingsResponse{Settings: settings}), nil
+	return &corev1.ListSettingsResponse{Settings: settings}, nil
 }
 
-func (h *handlers) UpdateSetting(ctx context.Context, req *connect.Request[corev1.UpdateSettingRequest]) (*connect.Response[corev1.UpdateSettingResponse], error) {
-	setting, confirmed, err := h.tv.UpdateSetting(ctx, req.Msg)
+func (h *handlers) UpdateSetting(ctx context.Context, req *corev1.UpdateSettingRequest) (*corev1.UpdateSettingResponse, error) {
+	setting, confirmed, err := h.tv.UpdateSetting(ctx, req)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.UpdateSettingResponse{Setting: setting, Confirmed: confirmed}), nil
+	return &corev1.UpdateSettingResponse{Setting: setting, Confirmed: confirmed}, nil
 }
 
-func (h *handlers) SendKey(ctx context.Context, req *connect.Request[corev1.SendKeyRequest]) (*connect.Response[corev1.SendKeyResponse], error) {
+func (h *handlers) SendKey(ctx context.Context, req *corev1.SendKeyRequest) (*corev1.SendKeyResponse, error) {
 	var action samsung.KeyAction
-	switch req.Msg.Action {
+	switch req.Action {
 	case corev1.KeyAction_KEY_ACTION_UNSPECIFIED, corev1.KeyAction_KEY_ACTION_CLICK:
 		action = samsung.KeyClick
 	case corev1.KeyAction_KEY_ACTION_PRESS:
@@ -120,94 +119,94 @@ func (h *handlers) SendKey(ctx context.Context, req *connect.Request[corev1.Send
 	case corev1.KeyAction_KEY_ACTION_RELEASE:
 		action = samsung.KeyRelease
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown key action"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "unknown key action")
 	}
-	if err := h.tv.SendKey(ctx, req.Msg.Key, action); err != nil {
+	if err := h.tv.SendKey(ctx, req.Key, action); err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.SendKeyResponse{}), nil
+	return &corev1.SendKeyResponse{}, nil
 }
 
-func (h *handlers) UpdateSlideshow(ctx context.Context, req *connect.Request[corev1.UpdateSlideshowRequest]) (*connect.Response[corev1.UpdateSlideshowResponse], error) {
-	st, err := h.tv.UpdateSlideshow(ctx, req.Msg.IntervalMinutes, req.Msg.Shuffle)
+func (h *handlers) UpdateSlideshow(ctx context.Context, req *corev1.UpdateSlideshowRequest) (*corev1.UpdateSlideshowResponse, error) {
+	st, err := h.tv.UpdateSlideshow(ctx, req)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.UpdateSlideshowResponse{Status: st}), nil
+	return &corev1.UpdateSlideshowResponse{Status: st}, nil
 }
 
-func (h *handlers) ListArt(ctx context.Context, req *connect.Request[corev1.ListArtRequest]) (*connect.Response[corev1.ListArtResponse], error) {
-	arts, cats, err := h.tv.ListArt(ctx, req.Msg.CategoryId)
+func (h *handlers) ListArt(ctx context.Context, req *corev1.ListArtRequest) (*corev1.ListArtResponse, error) {
+	arts, cats, err := h.tv.ListArt(ctx, req.CategoryId)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.ListArtResponse{Artworks: arts, CategoryIds: cats}), nil
+	return &corev1.ListArtResponse{Artworks: arts, CategoryIds: cats}, nil
 }
 
-func (h *handlers) SelectArt(ctx context.Context, req *connect.Request[corev1.SelectArtRequest]) (*connect.Response[corev1.SelectArtResponse], error) {
-	st, err := h.tv.SelectArt(ctx, req.Msg.ContentId)
+func (h *handlers) SelectArt(ctx context.Context, req *corev1.SelectArtRequest) (*corev1.SelectArtResponse, error) {
+	st, err := h.tv.SelectArt(ctx, req.ContentId)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.SelectArtResponse{Status: st}), nil
+	return &corev1.SelectArtResponse{Status: st}, nil
 }
 
-func (h *handlers) DeleteArt(ctx context.Context, req *connect.Request[corev1.DeleteArtRequest]) (*connect.Response[corev1.DeleteArtResponse], error) {
-	deleted, err := h.tv.DeleteArt(ctx, req.Msg.ContentIds)
+func (h *handlers) DeleteArt(ctx context.Context, req *corev1.DeleteArtRequest) (*corev1.DeleteArtResponse, error) {
+	deleted, err := h.tv.DeleteArt(ctx, req.ContentIds)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.DeleteArtResponse{DeletedContentIds: deleted}), nil
+	return &corev1.DeleteArtResponse{DeletedContentIds: deleted}, nil
 }
 
-func (h *handlers) ListMattes(ctx context.Context, _ *connect.Request[corev1.ListMattesRequest]) (*connect.Response[corev1.ListMattesResponse], error) {
+func (h *handlers) ListMattes(ctx context.Context, _ *corev1.ListMattesRequest) (*corev1.ListMattesResponse, error) {
 	types, colors, err := h.tv.ListMattes(ctx)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.ListMattesResponse{MatteTypes: types, Colors: colors}), nil
+	return &corev1.ListMattesResponse{MatteTypes: types, Colors: colors}, nil
 }
 
-func (h *handlers) ChangeMatte(ctx context.Context, req *connect.Request[corev1.ChangeMatteRequest]) (*connect.Response[corev1.ChangeMatteResponse], error) {
-	art, err := h.tv.ChangeMatte(ctx, req.Msg.ContentId, req.Msg.MatteId, req.Msg.PortraitMatteId)
+func (h *handlers) ChangeMatte(ctx context.Context, req *corev1.ChangeMatteRequest) (*corev1.ChangeMatteResponse, error) {
+	art, err := h.tv.ChangeMatte(ctx, req.ContentId, req.MatteId, req.PortraitMatteId)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.ChangeMatteResponse{Artwork: art}), nil
+	return &corev1.ChangeMatteResponse{Artwork: art}, nil
 }
 
-func (h *handlers) GetPairing(ctx context.Context, _ *connect.Request[corev1.GetPairingRequest]) (*connect.Response[corev1.GetPairingResponse], error) {
-	return connect.NewResponse(&corev1.GetPairingResponse{Pairing: h.tv.Pairing()}), nil
+func (h *handlers) GetPairing(ctx context.Context, _ *corev1.GetPairingRequest) (*corev1.GetPairingResponse, error) {
+	return &corev1.GetPairingResponse{Pairing: h.tv.Pairing()}, nil
 }
 
-func (h *handlers) StartPairing(ctx context.Context, _ *connect.Request[corev1.StartPairingRequest]) (*connect.Response[corev1.StartPairingResponse], error) {
+func (h *handlers) StartPairing(ctx context.Context, _ *corev1.StartPairingRequest) (*corev1.StartPairingResponse, error) {
 	p, err := h.tv.StartPairing(ctx)
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.StartPairingResponse{Pairing: p}), nil
+	return &corev1.StartPairingResponse{Pairing: p}, nil
 }
 
-func (h *handlers) CancelPairing(ctx context.Context, _ *connect.Request[corev1.CancelPairingRequest]) (*connect.Response[corev1.CancelPairingResponse], error) {
-	return connect.NewResponse(&corev1.CancelPairingResponse{Pairing: h.tv.CancelPairing()}), nil
+func (h *handlers) CancelPairing(ctx context.Context, _ *corev1.CancelPairingRequest) (*corev1.CancelPairingResponse, error) {
+	return &corev1.CancelPairingResponse{Pairing: h.tv.CancelPairing()}, nil
 }
 
 func configToProto(c tv.Config) *corev1.Config {
 	return &corev1.Config{TvHost: c.Host, TvPort: int32(c.Port), ClientName: c.ClientName}
 }
 
-func (h *handlers) GetConfig(ctx context.Context, _ *connect.Request[corev1.GetConfigRequest]) (*connect.Response[corev1.GetConfigResponse], error) {
-	return connect.NewResponse(&corev1.GetConfigResponse{Config: configToProto(h.tv.Config())}), nil
+func (h *handlers) GetConfig(ctx context.Context, _ *corev1.GetConfigRequest) (*corev1.GetConfigResponse, error) {
+	return &corev1.GetConfigResponse{Config: configToProto(h.tv.Config())}, nil
 }
 
-func (h *handlers) UpdateConfig(ctx context.Context, req *connect.Request[corev1.UpdateConfigRequest]) (*connect.Response[corev1.UpdateConfigResponse], error) {
-	c := req.Msg.Config
+func (h *handlers) UpdateConfig(ctx context.Context, req *corev1.UpdateConfigRequest) (*corev1.UpdateConfigResponse, error) {
+	c := req.Config
 	if c == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("config is required"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "config is required")
 	}
 	cfg, err := h.tv.UpdateConfig(ctx, tv.Config{Host: c.TvHost, Port: int(c.TvPort), ClientName: c.ClientName})
 	if err != nil {
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&corev1.UpdateConfigResponse{Config: configToProto(cfg)}), nil
+	return &corev1.UpdateConfigResponse{Config: configToProto(cfg)}, nil
 }

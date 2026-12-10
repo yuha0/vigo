@@ -162,7 +162,7 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       },
       async updateSlideshow(req) {
         await wait();
-        return { status: await tv.updateSlideshow(req.intervalMinutes, req.shuffle) };
+        return { status: await tv.updateSlideshow(req) };
       },
       async sendKey(req) {
         await sleep(Math.min(latency, 60));
@@ -221,6 +221,22 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       async refreshThumbnails(req) {
         await wait();
         return { results: library.refreshThumbnails(req.ids) };
+      },
+      async setVigoSlideshowMembership(req) {
+        await wait();
+        return { results: library.setVigoSlideshowMembership(req.ids, req.included) };
+      },
+      async listVigoSlideshow() {
+        await wait();
+        return { artworks: library.listVigoSlideshow() };
+      },
+      async saveVigoSlideshow(req) {
+        await wait();
+        return { artworks: library.saveVigoSlideshow(req.ids, req.expectedIds) };
+      },
+      async setFavourite(req) {
+        await wait();
+        return { results: library.setFavourite(req.ids, req.favourite) };
       },
       async cropArtwork(req) {
         await wait();

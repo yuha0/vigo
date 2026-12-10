@@ -64,6 +64,10 @@ type ArtConn interface {
 	// SetSlideshowStatus sends set_slideshow_status; the TV refuses
 	// intervals it does not offer with error_code -7.
 	SetSlideshowStatus(ctx context.Context, s Slideshow) error
+	// ChangeFavorite adds content to Favourites (MY-C0004) or removes it.
+	// The TV takes only Art Store items; it refuses uploads with error_code
+	// -7. It also emits favorite_changed.
+	ChangeFavorite(ctx context.Context, contentID string, on bool) error
 	DeleteImages(ctx context.Context, contentIDs []string) (deleted []string, err error)
 	MatteList(ctx context.Context) (MatteList, error)
 	ChangeMatte(ctx context.Context, contentID, matteID, portraitMatteID string) error

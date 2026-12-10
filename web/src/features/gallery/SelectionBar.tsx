@@ -1,4 +1,4 @@
-import { ImageDown, LoaderCircle, Trash2, X } from "lucide-react";
+import { Heart, ImageDown, LoaderCircle, Trash2, X } from "lucide-react";
 
 import {
   AlertDialog,
@@ -14,8 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import type { LibraryArtwork, Source } from "@/gen/vigo/core/v1/library_pb";
 import { batchToast } from "@/features/gallery/batch";
-import { useDeleteArtworks, useRefreshThumbnails } from "@/features/gallery/library-queries";
-import { artworkName, canDelete, canRefresh } from "@/features/gallery/tags";
+import { SlideshowIcon } from "@/features/gallery/ArtworkTile";
+import { useDeleteArtworks, useRefreshThumbnails, useSetFavourite, useSetVigoSlideshowMembership } from "@/features/gallery/library-queries";
+import { artworkName, canDelete, canFavourite, canJoinVigoSlideshow, canRefresh, FAVOURITE, hasTag, VIGO_SLIDESHOW } from "@/features/gallery/tags";
 
 /** The action bar of select mode, pinned to the bottom of the screen. */
 export function SelectionBar({
@@ -46,6 +47,15 @@ export function SelectionBar({
   };
   const display = (id: string) => sources.find((s) => s.id === id)?.display ?? id;
   const multiCopy = deletable.filter((a) => a.sources.length > 1);
+  const membership = useSetVigoSlideshowMembership();
+  const favourite = useSetFavourite();
+  // Each button adds what isn't in yet, or removes everything once all are in.
+  const joinable = selected.filter(canJoinVigoSlideshow);
+  const notInVigo = joinable.filter((a) => !hasTag(a, VIGO_SLIDESHOW));
+  const vigoTargets = notInVigo.length ? notInVigo : joinable;
+  const favable = selected.filter(canFavourite);
+  const notFav = favable.filter((a) => !hasTag(a, FAVOURITE));
+  const favTargets = notFav.length ? notFav : favable;
 
   return (
     <div
@@ -73,6 +83,41 @@ export function SelectionBar({
         </Button>
       </div>
       <div className="mt-2 flex flex-wrap gap-2 border-t border-border/70 pt-3">
+        <Button
+          variant="outline"
+          className="flex-1"
+          disabled={!vigoTargets.length || membership.isPending}
+          onClick={() => {
+            const included = notInVigo.length > 0;
+            membership.mutate(
+              { ids: vigoTargets.map((a) => a.id), included },
+              { onSuccess: (results) => batchToast(included ? "Added to vigo slideshow:" : "Removed from vigo slideshow:", "artwork", results, name) },
+            );
+          }}
+        >
+          {membership.isPending ? <LoaderCircle className="animate-spin" /> : <SlideshowIcon />}
+          {notInVigo.length || !joinable.length ? "Add to vigo slideshow" : "Remove from vigo slideshow"}
+          {vigoTargets.length > 0 && <span className="tabular-nums opacity-60">{vigoTargets.length}</span>}
+        </Button>
+        <Button
+          variant="outline"
+          className="flex-1"
+          disabled={!favTargets.length || favourite.isPending}
+          title="The TV takes only Art Store art into Favourites, which its native slideshow can play."
+          onClick={() => {
+            const fav = notFav.length > 0;
+            favourite.mutate(
+              { ids: favTargets.map((a) => a.id), favourite: fav },
+              { onSuccess: (results) => batchToast(fav ? "Added to Favourites:" : "Removed from Favourites:", "artwork", results, name) },
+            );
+          }}
+        >
+          {favourite.isPending ? <LoaderCircle className="animate-spin" /> : <Heart />}
+          {notFav.length || !favable.length ? "Add to Favourites" : "Remove from Favourites"}
+          {favTargets.length > 0 && <span className="tabular-nums opacity-60">{favTargets.length}</span>}
+        </Button>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
         <Button
           variant="outline"
           className="flex-1"

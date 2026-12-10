@@ -115,7 +115,7 @@ These come from verified research and are deliberately reflected in the API shap
 - **"Selected", never "displaying".** Nothing the TV reports says whether the panel is lit. `Status.selected_art` is what the TV has selected, and the TV is its only record: vigo reads `get_current_artwork` whenever it refreshes the art state (on connect, on `Refresh`, and after deleting the selected artwork) and follows `select_image` replies and `image_selected` events in between (docs/tv-api.md §5 "Selecting artwork"). vigo stores no selection of its own. `Status.showing_art` means only `power == ON && art_mode == ON`.
 - **Show Art never changes the selection while the TV is awake.** Awake in TV mode it only turns Art Mode on; awake in Art Mode it does nothing. It sends `select_image` only for a `content_id` the caller passed, or to wake or light the panel (from motion-sleep, and after a `KEY_POWER` wake), and then selects what `get_current_artwork` reports.
 - **vigo does not predict whether the TV can show an artwork.** Every artwork the TV lists can be selected. Whether the TV can show it (an Art Store item may need downloading or a subscription) is the TV's call: it shows its own error on screen, and vigo reports whatever the request returned, an error code or no reply (docs/tv-api.md §5 "Art Store artwork").
-- **The slideshow runs over My Photos only.** `UpdateSlideshow` sets the TV's own slideshow (`interval_minutes` 0 for off, or one of `Slideshow.interval_options`; in order or shuffled) over `MY-C0002`, then re-reads it, since the TV announces no change made over the API. A slideshow over Art Store categories fails on the TV (docs/tv-api.md §5 "Slideshow"). `Status.slideshow` is read with the rest of the art state, and on `slideshow_changed` for changes made on the TV.
+- **At most one slideshow runs: native or vigo's** (see Slideshows). `Status.slideshow` reports both, and its `kind` says which runs.
 - **Setters are verified by re-reading.** `UpdateSetting` sends `set_<key>`, then re-reads `get_artmode_settings`. `confirmed = false` means the TV acknowledged but the value didn't change.
 - **`KEY_POWER` is never sent raw.** Its effect depends on state, and from motion-sleep it powers the TV fully off. `SendKey` rejects it. Waking is `ShowArt`, which implements the state-dependent wake algorithm.
 - **No remote power-off.** Long-press `KEY_POWER` over the websocket (3s and 6s holds) was tested and left the TV on. There is no `PowerOff` RPC until a working method is verified.
@@ -125,6 +125,14 @@ These come from verified research and are deliberately reflected in the API shap
 - **D2D sockets are dialed 500ms after the TV announces them.** Connecting immediately fails most of the time (verified 2026-11-01; see `internal/samsung/client.go`).
 - **No art host** (Art Mode not entered since boot) is a distinct, surfaced state (`CONNECTION_STATE_NO_ART_HOST`), not a hang.
 - **Model string changes are surfaced loudly** as a `Warning`, since the REST `model` encodes the Tizen generation and firmware changes are the main operational risk.
+
+## Slideshows
+
+Two slideshows, and at most one runs. Starting one stops the other; turning the slideshow off stops both.
+
+- **Native slideshow** is the TV's own, over My Photos (`MY-C0002`, every upload) or Favourites (`MY-C0004`). The TV is its only record: `UpdateSlideshow` sends `set_slideshow_status` and re-reads `get_slideshow_status`, since the TV announces no change made over the API; changes made on the TV arrive as `slideshow_changed`. Its intervals are the ones the TV accepts (3 minutes to a week). Favourites can be changed with `LibraryService.SetFavourite`, which sends `change_favorite`; the TV takes only Art Store items and refuses uploads with `error_code: -7`, so the native slideshow cannot play a chosen subset of uploads (docs/tv-api.md §5 "Slideshow"). The UI offers the heart only on Art Store art. Favourites are read back from the mirror as the `tv-category/MY-C0004` tag, refreshed on `favorite_changed`.
+- **vigo slideshow** is a timer on the leader. Its settings and progress (the `vigo_slideshow` section of `config`) and its artworks (`artworks.vigo_slideshow_position`) live only in the database. Any artwork can be in it. Positions are 1..n in play order, 0 is not in it, and they stay gapless: `SetVigoSlideshowMembership` appends or removes and closes the gap, a deleted artwork's gap is closed in the same transaction, and a cropped artwork, which is a new artwork since identity is the content hash, takes its original's position. The Gallery's slideshow view (`/gallery/slideshow`) edits the order and membership as a draft; Save sends the whole list with `SaveVigoSlideshow`, which renumbers in one transaction and fails with `aborted`, saving nothing, if the slideshow is no longer the list the draft started from (e.g. an artwork was deleted in another tab). `Status.slideshow.vigo` is published from what was stored. When the interval has passed it selects the next artwork on the TV with `select_image`, the same as a tap in the Gallery, so `Status.selected_art` stays the TV's own record of what is selected. It changes artwork only while `Status.showing_art`, so it never wakes the panel; a change that falls due while the TV is off or in TV mode happens when art is back. Starting it makes the first change due at once. An artwork the TV fails to show is passed over and raises the `vigo_slideshow` warning until a change succeeds. 
+- **The TV starting its own slideshow stops vigo's**: when the TV reports a native slideshow running (from its menu, or found on a refresh), vigo slideshow is stopped and stored as stopped.
 
 ## State and storage
 
@@ -137,7 +145,7 @@ These come from verified research and are deliberately reflected in the API shap
 | Table | Contents |
 |---|---|
 | `tv_credentials` | TV token (encrypted), client name, `created_at`, `last_verified_at`, `invalidated_at` |
-| `config` | runtime overrides of TV host, port and client name |
+| `config` | one JSON document (`settings`) of sections, each written on its own: `tv` (runtime overrides of TV host, port and client name), `vigo_slideshow` (running, interval, order, the last artwork shown and when). New settings need no schema change |
 | `uploads` | own upload tally, content id → bytes |
 | `tv_items` | mirror of the TV library from `get_content_list` |
 | `thumbnails` | one gallery thumbnail per artwork, with status and retry state (see Thumbnails) |
@@ -192,7 +200,8 @@ Stored in `artwork_tags (artwork_id, tag, origin)`, primary key on the first two
 | `source/upload` | system | on the TV, uploaded outside vigo's sources |
 | `source/<source-id>` | system | from that vigo source |
 | `folder/<dir>` | system | directory within a filesystem source, relative to its root |
-| `tv-category/<id>` | system | the TV's `category_id` (opaque; the TV reports no names) |
+| `tv-category/<id>` | system | the TV's `category_id` (opaque; the TV reports no names). `MY-C0004` is Favourites, `MY-C0002` My Photos |
+| `slideshow/vigo` | system | in vigo slideshow (`artworks.vigo_slideshow_position` > 0) |
 | `status/on-tv` | system | currently on the TV |
 | `issue/low-resolution` | system | upright width < 3840 or height < 2160; the TV will upscale |
 | `issue/aspect-ratio` | system | more than 1% from 16:9 |
@@ -327,9 +336,9 @@ Only `KEY_UP`, `KEY_ENTER`, `KEY_HOME` and `KEY_VOLUP` have been observed reachi
 
 React 19 + Vite + TypeScript + Tailwind + shadcn/ui, TanStack Query over the generated Connect client, installable as a PWA.
 
-- **Home:** one layout in every TV state: the navigation rail and a TV card with a fixed-size preview (the selected artwork's thumbnail in Art Mode, labelled "Selected"; a placeholder otherwise), the state, and the actions that help. Calls `TVService.Refresh` on load and whenever the page becomes visible.
-- **TV:** art-mode settings generated from `ListSettings` (range → slider, enum → segmented control or select, toggle → switch); art mode on/off; Show Art; the slideshow's interval and order; TV host/port/client name; pairing flow with "press Allow on the TV" guidance. Unconfirmed setter results are shown, not hidden.
-- **Gallery:** the library from `LibraryService`: grid with sync-state badges (deleting artworks greyed out until confirmed), tag filter (grouped by namespace) and search, select on the TV (the badge moves when the TV reports the new selection), issue badges, a crop editor for `issue/aspect-ratio` artworks in editable sources, user tag editing, upload into a writable source, delete (syncs to source and TV), and per-source status with Sync now.
+- **Home:** one layout in every TV state: the navigation rail and a TV card with a fixed-size preview (the selected artwork's thumbnail in Art Mode, labelled "Selected"; a placeholder otherwise), the state, the running slideshow from `Status.slideshow`, and the actions that help. Calls `TVService.Refresh` on load and whenever the page becomes visible.
+- **TV:** art-mode settings generated from `ListSettings` (range → slider, enum → segmented control or select, toggle → switch); art mode on/off; Show Art; the slideshow: Off, Native slideshow (source, interval, order) or vigo slideshow (interval, order, artwork count, next change); TV host/port/client name; pairing flow with "press Allow on the TV" guidance. Unconfirmed setter results are shown, not hidden.
+- **Gallery:** the library from `LibraryService`: grid with sync-state badges (deleting artworks greyed out until confirmed), tag filter (grouped by namespace) and search, select on the TV (the badge moves when the TV reports the new selection), issue badges, a crop editor for `issue/aspect-ratio` artworks in editable sources, user tag editing, vigo slideshow membership and Favourites (Art Store only), one at a time or for a selection, marked on the tiles (the slideshow mark shows the position), the slideshow view to reorder (drag, or up/down) and remove with Save, upload into a writable source, delete (syncs to source and TV), and per-source status with Sync now.
 - **Integrations › Apple Home:** per pairing group, a QR code and setup code when unpaired; accessory enable toggles; reset pairing behind an explicit confirmation.
 - **Remote:** on iOS, an "Open iPhone Remote" button (`tvremote://`, unverified, iOS 16+) above the virtual remote; elsewhere just the virtual remote. The virtual remote has no power key.
 

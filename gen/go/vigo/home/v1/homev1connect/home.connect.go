@@ -5,319 +5,363 @@
 package homev1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/yuha0/vigo/gen/go/vigo/home/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// HomeServiceName is the fully-qualified name of the HomeService service.
 	HomeServiceName = "vigo.home.v1.HomeService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// HomeServiceGetProviderProcedure is the fully-qualified name of the HomeService's GetProvider RPC.
+	// HomeServiceGetProviderProcedure is the procedure name of the HomeService's GetProvider RPC.
 	HomeServiceGetProviderProcedure = "/vigo.home.v1.HomeService/GetProvider"
-	// HomeServiceListAccessoriesProcedure is the fully-qualified name of the HomeService's
-	// ListAccessories RPC.
+	// HomeServiceListAccessoriesProcedure is the procedure name of the HomeService's ListAccessories
+	// RPC.
 	HomeServiceListAccessoriesProcedure = "/vigo.home.v1.HomeService/ListAccessories"
-	// HomeServiceSetAccessoryEnabledProcedure is the fully-qualified name of the HomeService's
+	// HomeServiceSetAccessoryEnabledProcedure is the procedure name of the HomeService's
 	// SetAccessoryEnabled RPC.
 	HomeServiceSetAccessoryEnabledProcedure = "/vigo.home.v1.HomeService/SetAccessoryEnabled"
-	// HomeServiceListPairingGroupsProcedure is the fully-qualified name of the HomeService's
+	// HomeServiceListPairingGroupsProcedure is the procedure name of the HomeService's
 	// ListPairingGroups RPC.
 	HomeServiceListPairingGroupsProcedure = "/vigo.home.v1.HomeService/ListPairingGroups"
-	// HomeServiceResetPairingProcedure is the fully-qualified name of the HomeService's ResetPairing
-	// RPC.
+	// HomeServiceResetPairingProcedure is the procedure name of the HomeService's ResetPairing RPC.
 	HomeServiceResetPairingProcedure = "/vigo.home.v1.HomeService/ResetPairing"
-	// HomeServiceGetRemoteMappingProcedure is the fully-qualified name of the HomeService's
-	// GetRemoteMapping RPC.
+	// HomeServiceGetRemoteMappingProcedure is the procedure name of the HomeService's GetRemoteMapping
+	// RPC.
 	HomeServiceGetRemoteMappingProcedure = "/vigo.home.v1.HomeService/GetRemoteMapping"
-	// HomeServiceUpdateRemoteMappingProcedure is the fully-qualified name of the HomeService's
+	// HomeServiceUpdateRemoteMappingProcedure is the procedure name of the HomeService's
 	// UpdateRemoteMapping RPC.
 	HomeServiceUpdateRemoteMappingProcedure = "/vigo.home.v1.HomeService/UpdateRemoteMapping"
-	// HomeServiceResetRemoteMappingProcedure is the fully-qualified name of the HomeService's
+	// HomeServiceResetRemoteMappingProcedure is the procedure name of the HomeService's
 	// ResetRemoteMapping RPC.
 	HomeServiceResetRemoteMappingProcedure = "/vigo.home.v1.HomeService/ResetRemoteMapping"
 )
 
+var (
+	homeServiceGetProviderSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("GetProvider"),
+			Procedure:  HomeServiceGetProviderProcedure,
+		}
+	})
+	homeServiceListAccessoriesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("ListAccessories"),
+			Procedure:  HomeServiceListAccessoriesProcedure,
+		}
+	})
+	homeServiceSetAccessoryEnabledSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("SetAccessoryEnabled"),
+			Procedure:  HomeServiceSetAccessoryEnabledProcedure,
+		}
+	})
+	homeServiceListPairingGroupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("ListPairingGroups"),
+			Procedure:  HomeServiceListPairingGroupsProcedure,
+		}
+	})
+	homeServiceResetPairingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("ResetPairing"),
+			Procedure:  HomeServiceResetPairingProcedure,
+		}
+	})
+	homeServiceGetRemoteMappingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("GetRemoteMapping"),
+			Procedure:  HomeServiceGetRemoteMappingProcedure,
+		}
+	})
+	homeServiceUpdateRemoteMappingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("UpdateRemoteMapping"),
+			Procedure:  HomeServiceUpdateRemoteMappingProcedure,
+		}
+	})
+	homeServiceResetRemoteMappingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods().ByName("ResetRemoteMapping"),
+			Procedure:  HomeServiceResetRemoteMappingProcedure,
+		}
+	})
+)
+
 // HomeServiceClient is a client for the vigo.home.v1.HomeService service.
 type HomeServiceClient interface {
-	GetProvider(context.Context, *connect.Request[v1.GetProviderRequest]) (*connect.Response[v1.GetProviderResponse], error)
-	ListAccessories(context.Context, *connect.Request[v1.ListAccessoriesRequest]) (*connect.Response[v1.ListAccessoriesResponse], error)
-	SetAccessoryEnabled(context.Context, *connect.Request[v1.SetAccessoryEnabledRequest]) (*connect.Response[v1.SetAccessoryEnabledResponse], error)
-	ListPairingGroups(context.Context, *connect.Request[v1.ListPairingGroupsRequest]) (*connect.Response[v1.ListPairingGroupsResponse], error)
+	GetProvider(context.Context, *v1.GetProviderRequest) (*v1.GetProviderResponse, error)
+	ListAccessories(context.Context, *v1.ListAccessoriesRequest) (*v1.ListAccessoriesResponse, error)
+	SetAccessoryEnabled(context.Context, *v1.SetAccessoryEnabledRequest) (*v1.SetAccessoryEnabledResponse, error)
+	ListPairingGroups(context.Context, *v1.ListPairingGroupsRequest) (*v1.ListPairingGroupsResponse, error)
 	// Forgets all controllers paired to the group and issues a new setup code.
 	// The accessories disappear from Apple Home and must be re-added by hand.
-	ResetPairing(context.Context, *connect.Request[v1.ResetPairingRequest]) (*connect.Response[v1.ResetPairingResponse], error)
+	ResetPairing(context.Context, *v1.ResetPairingRequest) (*v1.ResetPairingResponse, error)
 	// What each button of the iOS remote (Control Center) does. Apple draws the
 	// remote, so buttons cannot be added or removed, only remapped.
-	GetRemoteMapping(context.Context, *connect.Request[v1.GetRemoteMappingRequest]) (*connect.Response[v1.GetRemoteMappingResponse], error)
+	GetRemoteMapping(context.Context, *v1.GetRemoteMappingRequest) (*v1.GetRemoteMappingResponse, error)
 	// Replaces the bindings for the given buttons; other buttons keep theirs.
-	UpdateRemoteMapping(context.Context, *connect.Request[v1.UpdateRemoteMappingRequest]) (*connect.Response[v1.UpdateRemoteMappingResponse], error)
+	UpdateRemoteMapping(context.Context, *v1.UpdateRemoteMappingRequest) (*v1.UpdateRemoteMappingResponse, error)
 	// Restores the default bindings for every button.
-	ResetRemoteMapping(context.Context, *connect.Request[v1.ResetRemoteMappingRequest]) (*connect.Response[v1.ResetRemoteMappingResponse], error)
+	ResetRemoteMapping(context.Context, *v1.ResetRemoteMappingRequest) (*v1.ResetRemoteMappingResponse, error)
 }
 
-// NewHomeServiceClient constructs a client for the vigo.home.v1.HomeService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewHomeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) HomeServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	homeServiceMethods := v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods()
-	return &homeServiceClient{
-		getProvider: connect.NewClient[v1.GetProviderRequest, v1.GetProviderResponse](
-			httpClient,
-			baseURL+HomeServiceGetProviderProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("GetProvider")),
-			connect.WithClientOptions(opts...),
-		),
-		listAccessories: connect.NewClient[v1.ListAccessoriesRequest, v1.ListAccessoriesResponse](
-			httpClient,
-			baseURL+HomeServiceListAccessoriesProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("ListAccessories")),
-			connect.WithClientOptions(opts...),
-		),
-		setAccessoryEnabled: connect.NewClient[v1.SetAccessoryEnabledRequest, v1.SetAccessoryEnabledResponse](
-			httpClient,
-			baseURL+HomeServiceSetAccessoryEnabledProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("SetAccessoryEnabled")),
-			connect.WithClientOptions(opts...),
-		),
-		listPairingGroups: connect.NewClient[v1.ListPairingGroupsRequest, v1.ListPairingGroupsResponse](
-			httpClient,
-			baseURL+HomeServiceListPairingGroupsProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("ListPairingGroups")),
-			connect.WithClientOptions(opts...),
-		),
-		resetPairing: connect.NewClient[v1.ResetPairingRequest, v1.ResetPairingResponse](
-			httpClient,
-			baseURL+HomeServiceResetPairingProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("ResetPairing")),
-			connect.WithClientOptions(opts...),
-		),
-		getRemoteMapping: connect.NewClient[v1.GetRemoteMappingRequest, v1.GetRemoteMappingResponse](
-			httpClient,
-			baseURL+HomeServiceGetRemoteMappingProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("GetRemoteMapping")),
-			connect.WithClientOptions(opts...),
-		),
-		updateRemoteMapping: connect.NewClient[v1.UpdateRemoteMappingRequest, v1.UpdateRemoteMappingResponse](
-			httpClient,
-			baseURL+HomeServiceUpdateRemoteMappingProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("UpdateRemoteMapping")),
-			connect.WithClientOptions(opts...),
-		),
-		resetRemoteMapping: connect.NewClient[v1.ResetRemoteMappingRequest, v1.ResetRemoteMappingResponse](
-			httpClient,
-			baseURL+HomeServiceResetRemoteMappingProcedure,
-			connect.WithSchema(homeServiceMethods.ByName("ResetRemoteMapping")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// homeServiceClient implements HomeServiceClient.
-type homeServiceClient struct {
-	getProvider         *connect.Client[v1.GetProviderRequest, v1.GetProviderResponse]
-	listAccessories     *connect.Client[v1.ListAccessoriesRequest, v1.ListAccessoriesResponse]
-	setAccessoryEnabled *connect.Client[v1.SetAccessoryEnabledRequest, v1.SetAccessoryEnabledResponse]
-	listPairingGroups   *connect.Client[v1.ListPairingGroupsRequest, v1.ListPairingGroupsResponse]
-	resetPairing        *connect.Client[v1.ResetPairingRequest, v1.ResetPairingResponse]
-	getRemoteMapping    *connect.Client[v1.GetRemoteMappingRequest, v1.GetRemoteMappingResponse]
-	updateRemoteMapping *connect.Client[v1.UpdateRemoteMappingRequest, v1.UpdateRemoteMappingResponse]
-	resetRemoteMapping  *connect.Client[v1.ResetRemoteMappingRequest, v1.ResetRemoteMappingResponse]
-}
-
-// GetProvider calls vigo.home.v1.HomeService.GetProvider.
-func (c *homeServiceClient) GetProvider(ctx context.Context, req *connect.Request[v1.GetProviderRequest]) (*connect.Response[v1.GetProviderResponse], error) {
-	return c.getProvider.CallUnary(ctx, req)
-}
-
-// ListAccessories calls vigo.home.v1.HomeService.ListAccessories.
-func (c *homeServiceClient) ListAccessories(ctx context.Context, req *connect.Request[v1.ListAccessoriesRequest]) (*connect.Response[v1.ListAccessoriesResponse], error) {
-	return c.listAccessories.CallUnary(ctx, req)
-}
-
-// SetAccessoryEnabled calls vigo.home.v1.HomeService.SetAccessoryEnabled.
-func (c *homeServiceClient) SetAccessoryEnabled(ctx context.Context, req *connect.Request[v1.SetAccessoryEnabledRequest]) (*connect.Response[v1.SetAccessoryEnabledResponse], error) {
-	return c.setAccessoryEnabled.CallUnary(ctx, req)
-}
-
-// ListPairingGroups calls vigo.home.v1.HomeService.ListPairingGroups.
-func (c *homeServiceClient) ListPairingGroups(ctx context.Context, req *connect.Request[v1.ListPairingGroupsRequest]) (*connect.Response[v1.ListPairingGroupsResponse], error) {
-	return c.listPairingGroups.CallUnary(ctx, req)
-}
-
-// ResetPairing calls vigo.home.v1.HomeService.ResetPairing.
-func (c *homeServiceClient) ResetPairing(ctx context.Context, req *connect.Request[v1.ResetPairingRequest]) (*connect.Response[v1.ResetPairingResponse], error) {
-	return c.resetPairing.CallUnary(ctx, req)
-}
-
-// GetRemoteMapping calls vigo.home.v1.HomeService.GetRemoteMapping.
-func (c *homeServiceClient) GetRemoteMapping(ctx context.Context, req *connect.Request[v1.GetRemoteMappingRequest]) (*connect.Response[v1.GetRemoteMappingResponse], error) {
-	return c.getRemoteMapping.CallUnary(ctx, req)
-}
-
-// UpdateRemoteMapping calls vigo.home.v1.HomeService.UpdateRemoteMapping.
-func (c *homeServiceClient) UpdateRemoteMapping(ctx context.Context, req *connect.Request[v1.UpdateRemoteMappingRequest]) (*connect.Response[v1.UpdateRemoteMappingResponse], error) {
-	return c.updateRemoteMapping.CallUnary(ctx, req)
-}
-
-// ResetRemoteMapping calls vigo.home.v1.HomeService.ResetRemoteMapping.
-func (c *homeServiceClient) ResetRemoteMapping(ctx context.Context, req *connect.Request[v1.ResetRemoteMappingRequest]) (*connect.Response[v1.ResetRemoteMappingResponse], error) {
-	return c.resetRemoteMapping.CallUnary(ctx, req)
+// NewHomeServiceClient constructs a client for the vigo.home.v1.HomeService service. Multiple
+// service clients may share a single connect.Client.
+func NewHomeServiceClient(client *connect.Client) HomeServiceClient {
+	return &homeServiceClient{client: client}
 }
 
 // HomeServiceHandler is an implementation of the vigo.home.v1.HomeService service.
 type HomeServiceHandler interface {
-	GetProvider(context.Context, *connect.Request[v1.GetProviderRequest]) (*connect.Response[v1.GetProviderResponse], error)
-	ListAccessories(context.Context, *connect.Request[v1.ListAccessoriesRequest]) (*connect.Response[v1.ListAccessoriesResponse], error)
-	SetAccessoryEnabled(context.Context, *connect.Request[v1.SetAccessoryEnabledRequest]) (*connect.Response[v1.SetAccessoryEnabledResponse], error)
-	ListPairingGroups(context.Context, *connect.Request[v1.ListPairingGroupsRequest]) (*connect.Response[v1.ListPairingGroupsResponse], error)
+	GetProvider(context.Context, *v1.GetProviderRequest) (*v1.GetProviderResponse, error)
+	ListAccessories(context.Context, *v1.ListAccessoriesRequest) (*v1.ListAccessoriesResponse, error)
+	SetAccessoryEnabled(context.Context, *v1.SetAccessoryEnabledRequest) (*v1.SetAccessoryEnabledResponse, error)
+	ListPairingGroups(context.Context, *v1.ListPairingGroupsRequest) (*v1.ListPairingGroupsResponse, error)
 	// Forgets all controllers paired to the group and issues a new setup code.
 	// The accessories disappear from Apple Home and must be re-added by hand.
-	ResetPairing(context.Context, *connect.Request[v1.ResetPairingRequest]) (*connect.Response[v1.ResetPairingResponse], error)
+	ResetPairing(context.Context, *v1.ResetPairingRequest) (*v1.ResetPairingResponse, error)
 	// What each button of the iOS remote (Control Center) does. Apple draws the
 	// remote, so buttons cannot be added or removed, only remapped.
-	GetRemoteMapping(context.Context, *connect.Request[v1.GetRemoteMappingRequest]) (*connect.Response[v1.GetRemoteMappingResponse], error)
+	GetRemoteMapping(context.Context, *v1.GetRemoteMappingRequest) (*v1.GetRemoteMappingResponse, error)
 	// Replaces the bindings for the given buttons; other buttons keep theirs.
-	UpdateRemoteMapping(context.Context, *connect.Request[v1.UpdateRemoteMappingRequest]) (*connect.Response[v1.UpdateRemoteMappingResponse], error)
+	UpdateRemoteMapping(context.Context, *v1.UpdateRemoteMappingRequest) (*v1.UpdateRemoteMappingResponse, error)
 	// Restores the default bindings for every button.
-	ResetRemoteMapping(context.Context, *connect.Request[v1.ResetRemoteMappingRequest]) (*connect.Response[v1.ResetRemoteMappingResponse], error)
+	ResetRemoteMapping(context.Context, *v1.ResetRemoteMappingRequest) (*v1.ResetRemoteMappingResponse, error)
 }
 
-// NewHomeServiceHandler builds an HTTP handler from the service implementation. It returns the path
-// on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewHomeServiceHandler(svc HomeServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	homeServiceMethods := v1.File_vigo_home_v1_home_proto.Services().ByName("HomeService").Methods()
-	homeServiceGetProviderHandler := connect.NewUnaryHandler(
-		HomeServiceGetProviderProcedure,
-		svc.GetProvider,
-		connect.WithSchema(homeServiceMethods.ByName("GetProvider")),
-		connect.WithHandlerOptions(opts...),
+// RegisterHomeServiceHandler registers svc as the vigo.home.v1.HomeService implementation on
+// server.
+func RegisterHomeServiceHandler(server *connect.Server, svc HomeServiceHandler) {
+	adapter := homeServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: homeServiceGetProviderSpec(), Handler: adapter.getProvider},
+		connect.Method{Spec: homeServiceListAccessoriesSpec(), Handler: adapter.listAccessories},
+		connect.Method{Spec: homeServiceSetAccessoryEnabledSpec(), Handler: adapter.setAccessoryEnabled},
+		connect.Method{Spec: homeServiceListPairingGroupsSpec(), Handler: adapter.listPairingGroups},
+		connect.Method{Spec: homeServiceResetPairingSpec(), Handler: adapter.resetPairing},
+		connect.Method{Spec: homeServiceGetRemoteMappingSpec(), Handler: adapter.getRemoteMapping},
+		connect.Method{Spec: homeServiceUpdateRemoteMappingSpec(), Handler: adapter.updateRemoteMapping},
+		connect.Method{Spec: homeServiceResetRemoteMappingSpec(), Handler: adapter.resetRemoteMapping},
 	)
-	homeServiceListAccessoriesHandler := connect.NewUnaryHandler(
-		HomeServiceListAccessoriesProcedure,
-		svc.ListAccessories,
-		connect.WithSchema(homeServiceMethods.ByName("ListAccessories")),
-		connect.WithHandlerOptions(opts...),
-	)
-	homeServiceSetAccessoryEnabledHandler := connect.NewUnaryHandler(
-		HomeServiceSetAccessoryEnabledProcedure,
-		svc.SetAccessoryEnabled,
-		connect.WithSchema(homeServiceMethods.ByName("SetAccessoryEnabled")),
-		connect.WithHandlerOptions(opts...),
-	)
-	homeServiceListPairingGroupsHandler := connect.NewUnaryHandler(
-		HomeServiceListPairingGroupsProcedure,
-		svc.ListPairingGroups,
-		connect.WithSchema(homeServiceMethods.ByName("ListPairingGroups")),
-		connect.WithHandlerOptions(opts...),
-	)
-	homeServiceResetPairingHandler := connect.NewUnaryHandler(
-		HomeServiceResetPairingProcedure,
-		svc.ResetPairing,
-		connect.WithSchema(homeServiceMethods.ByName("ResetPairing")),
-		connect.WithHandlerOptions(opts...),
-	)
-	homeServiceGetRemoteMappingHandler := connect.NewUnaryHandler(
-		HomeServiceGetRemoteMappingProcedure,
-		svc.GetRemoteMapping,
-		connect.WithSchema(homeServiceMethods.ByName("GetRemoteMapping")),
-		connect.WithHandlerOptions(opts...),
-	)
-	homeServiceUpdateRemoteMappingHandler := connect.NewUnaryHandler(
-		HomeServiceUpdateRemoteMappingProcedure,
-		svc.UpdateRemoteMapping,
-		connect.WithSchema(homeServiceMethods.ByName("UpdateRemoteMapping")),
-		connect.WithHandlerOptions(opts...),
-	)
-	homeServiceResetRemoteMappingHandler := connect.NewUnaryHandler(
-		HomeServiceResetRemoteMappingProcedure,
-		svc.ResetRemoteMapping,
-		connect.WithSchema(homeServiceMethods.ByName("ResetRemoteMapping")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/vigo.home.v1.HomeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case HomeServiceGetProviderProcedure:
-			homeServiceGetProviderHandler.ServeHTTP(w, r)
-		case HomeServiceListAccessoriesProcedure:
-			homeServiceListAccessoriesHandler.ServeHTTP(w, r)
-		case HomeServiceSetAccessoryEnabledProcedure:
-			homeServiceSetAccessoryEnabledHandler.ServeHTTP(w, r)
-		case HomeServiceListPairingGroupsProcedure:
-			homeServiceListPairingGroupsHandler.ServeHTTP(w, r)
-		case HomeServiceResetPairingProcedure:
-			homeServiceResetPairingHandler.ServeHTTP(w, r)
-		case HomeServiceGetRemoteMappingProcedure:
-			homeServiceGetRemoteMappingHandler.ServeHTTP(w, r)
-		case HomeServiceUpdateRemoteMappingProcedure:
-			homeServiceUpdateRemoteMappingHandler.ServeHTTP(w, r)
-		case HomeServiceResetRemoteMappingProcedure:
-			homeServiceResetRemoteMappingHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedHomeServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedHomeServiceHandler struct{}
 
-func (UnimplementedHomeServiceHandler) GetProvider(context.Context, *connect.Request[v1.GetProviderRequest]) (*connect.Response[v1.GetProviderResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.GetProvider is not implemented"))
+func (UnimplementedHomeServiceHandler) GetProvider(context.Context, *v1.GetProviderRequest) (*v1.GetProviderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.GetProvider is not implemented")
 }
 
-func (UnimplementedHomeServiceHandler) ListAccessories(context.Context, *connect.Request[v1.ListAccessoriesRequest]) (*connect.Response[v1.ListAccessoriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.ListAccessories is not implemented"))
+func (UnimplementedHomeServiceHandler) ListAccessories(context.Context, *v1.ListAccessoriesRequest) (*v1.ListAccessoriesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.ListAccessories is not implemented")
 }
 
-func (UnimplementedHomeServiceHandler) SetAccessoryEnabled(context.Context, *connect.Request[v1.SetAccessoryEnabledRequest]) (*connect.Response[v1.SetAccessoryEnabledResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.SetAccessoryEnabled is not implemented"))
+func (UnimplementedHomeServiceHandler) SetAccessoryEnabled(context.Context, *v1.SetAccessoryEnabledRequest) (*v1.SetAccessoryEnabledResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.SetAccessoryEnabled is not implemented")
 }
 
-func (UnimplementedHomeServiceHandler) ListPairingGroups(context.Context, *connect.Request[v1.ListPairingGroupsRequest]) (*connect.Response[v1.ListPairingGroupsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.ListPairingGroups is not implemented"))
+func (UnimplementedHomeServiceHandler) ListPairingGroups(context.Context, *v1.ListPairingGroupsRequest) (*v1.ListPairingGroupsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.ListPairingGroups is not implemented")
 }
 
-func (UnimplementedHomeServiceHandler) ResetPairing(context.Context, *connect.Request[v1.ResetPairingRequest]) (*connect.Response[v1.ResetPairingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.ResetPairing is not implemented"))
+func (UnimplementedHomeServiceHandler) ResetPairing(context.Context, *v1.ResetPairingRequest) (*v1.ResetPairingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.ResetPairing is not implemented")
 }
 
-func (UnimplementedHomeServiceHandler) GetRemoteMapping(context.Context, *connect.Request[v1.GetRemoteMappingRequest]) (*connect.Response[v1.GetRemoteMappingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.GetRemoteMapping is not implemented"))
+func (UnimplementedHomeServiceHandler) GetRemoteMapping(context.Context, *v1.GetRemoteMappingRequest) (*v1.GetRemoteMappingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.GetRemoteMapping is not implemented")
 }
 
-func (UnimplementedHomeServiceHandler) UpdateRemoteMapping(context.Context, *connect.Request[v1.UpdateRemoteMappingRequest]) (*connect.Response[v1.UpdateRemoteMappingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.UpdateRemoteMapping is not implemented"))
+func (UnimplementedHomeServiceHandler) UpdateRemoteMapping(context.Context, *v1.UpdateRemoteMappingRequest) (*v1.UpdateRemoteMappingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.UpdateRemoteMapping is not implemented")
 }
 
-func (UnimplementedHomeServiceHandler) ResetRemoteMapping(context.Context, *connect.Request[v1.ResetRemoteMappingRequest]) (*connect.Response[v1.ResetRemoteMappingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vigo.home.v1.HomeService.ResetRemoteMapping is not implemented"))
+func (UnimplementedHomeServiceHandler) ResetRemoteMapping(context.Context, *v1.ResetRemoteMappingRequest) (*v1.ResetRemoteMappingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "vigo.home.v1.HomeService.ResetRemoteMapping is not implemented")
+}
+
+type homeServiceClient struct {
+	client *connect.Client
+}
+
+func (c *homeServiceClient) GetProvider(ctx context.Context, req *v1.GetProviderRequest) (*v1.GetProviderResponse, error) {
+	var res v1.GetProviderResponse
+	if err := c.client.CallUnary(ctx, homeServiceGetProviderSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *homeServiceClient) ListAccessories(ctx context.Context, req *v1.ListAccessoriesRequest) (*v1.ListAccessoriesResponse, error) {
+	var res v1.ListAccessoriesResponse
+	if err := c.client.CallUnary(ctx, homeServiceListAccessoriesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *homeServiceClient) SetAccessoryEnabled(ctx context.Context, req *v1.SetAccessoryEnabledRequest) (*v1.SetAccessoryEnabledResponse, error) {
+	var res v1.SetAccessoryEnabledResponse
+	if err := c.client.CallUnary(ctx, homeServiceSetAccessoryEnabledSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *homeServiceClient) ListPairingGroups(ctx context.Context, req *v1.ListPairingGroupsRequest) (*v1.ListPairingGroupsResponse, error) {
+	var res v1.ListPairingGroupsResponse
+	if err := c.client.CallUnary(ctx, homeServiceListPairingGroupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *homeServiceClient) ResetPairing(ctx context.Context, req *v1.ResetPairingRequest) (*v1.ResetPairingResponse, error) {
+	var res v1.ResetPairingResponse
+	if err := c.client.CallUnary(ctx, homeServiceResetPairingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *homeServiceClient) GetRemoteMapping(ctx context.Context, req *v1.GetRemoteMappingRequest) (*v1.GetRemoteMappingResponse, error) {
+	var res v1.GetRemoteMappingResponse
+	if err := c.client.CallUnary(ctx, homeServiceGetRemoteMappingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *homeServiceClient) UpdateRemoteMapping(ctx context.Context, req *v1.UpdateRemoteMappingRequest) (*v1.UpdateRemoteMappingResponse, error) {
+	var res v1.UpdateRemoteMappingResponse
+	if err := c.client.CallUnary(ctx, homeServiceUpdateRemoteMappingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *homeServiceClient) ResetRemoteMapping(ctx context.Context, req *v1.ResetRemoteMappingRequest) (*v1.ResetRemoteMappingResponse, error) {
+	var res v1.ResetRemoteMappingResponse
+	if err := c.client.CallUnary(ctx, homeServiceResetRemoteMappingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type homeServiceHandler struct{ svc HomeServiceHandler }
+
+func (h homeServiceHandler) getProvider(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetProviderRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetProvider(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h homeServiceHandler) listAccessories(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAccessoriesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAccessories(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h homeServiceHandler) setAccessoryEnabled(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetAccessoryEnabledRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetAccessoryEnabled(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h homeServiceHandler) listPairingGroups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListPairingGroupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListPairingGroups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h homeServiceHandler) resetPairing(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ResetPairingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ResetPairing(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h homeServiceHandler) getRemoteMapping(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRemoteMappingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRemoteMapping(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h homeServiceHandler) updateRemoteMapping(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateRemoteMappingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateRemoteMapping(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h homeServiceHandler) resetRemoteMapping(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ResetRemoteMappingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ResetRemoteMapping(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

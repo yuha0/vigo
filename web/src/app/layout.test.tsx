@@ -1,6 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { create } from "@bufbuild/protobuf";
+
+import { NativeSlideshowSource, SlideshowKind, UpdateSlideshowRequestSchema } from "@/gen/vigo/core/v1/core_pb";
+import { SyncState } from "@/gen/vigo/core/v1/library_pb";
 import { renderApp } from "@/test/render";
 
 function rail() {
@@ -140,24 +144,68 @@ describe("Selection", () => {
 });
 
 describe("Slideshow", () => {
-  it("sets the interval and order on the TV", async () => {
+  const kind = (name: string) => screen.getByRole("radio", { name });
+
+  it("starts the native slideshow and changes its source, interval and order", async () => {
     const { user, backend } = renderApp("/tv", { scenario: "art" });
+    await waitFor(() => expect(kind("Off")).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByRole("combobox", { name: "Change artwork every" })).not.toBeInTheDocument();
+
+    await user.click(kind("Native slideshow"));
     const interval = await screen.findByRole("combobox", { name: "Change artwork every" });
-    expect(interval).toHaveTextContent("Off");
-    expect(screen.getByRole("radio", { name: "Shuffle" })).toBeDisabled();
+    expect(interval).toHaveTextContent("1 hour");
+    expect(backend.tv.status.slideshow).toMatchObject({ kind: SlideshowKind.NATIVE, native: { intervalMinutes: 60, shuffle: false } });
 
     await user.click(interval);
     await user.click(await screen.findByRole("option", { name: "12 hours" }));
     await waitFor(() => expect(interval).toHaveTextContent("12 hours"));
-    expect(backend.tv.status.slideshow).toMatchObject({ intervalMinutes: 720, shuffle: false });
-
     await user.click(screen.getByRole("radio", { name: "Shuffle" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "Shuffle" })).toHaveAttribute("aria-checked", "true"));
-    expect(backend.tv.status.slideshow).toMatchObject({ intervalMinutes: 720, shuffle: true });
+    await user.click(screen.getByRole("combobox", { name: "Play" }));
+    await user.click(await screen.findByRole("option", { name: "Favourites" }));
+    await waitFor(() =>
+      expect(backend.tv.status.slideshow?.native).toMatchObject({
+        intervalMinutes: 720,
+        shuffle: true,
+        source: NativeSlideshowSource.FAVOURITES,
+      }),
+    );
+    expect(screen.getByText("Favourites · every 12 hours · shuffled")).toBeInTheDocument();
 
-    await user.click(interval);
-    await user.click(await screen.findByRole("option", { name: "Off" }));
-    await waitFor(() => expect(interval).toHaveTextContent("Off"));
-    expect(backend.tv.status.slideshow?.intervalMinutes).toBe(0);
+    await user.click(kind("Off"));
+    await waitFor(() => expect(backend.tv.status.slideshow?.kind).toBe(SlideshowKind.OFF));
+    expect(backend.tv.status.slideshow?.native?.intervalMinutes).toBe(0);
+  });
+
+  it("runs vigo's slideshow over the picked artworks, one at a time with the native one", async () => {
+    const { user, backend } = renderApp("/tv", { scenario: "art" });
+    const picked = backend.library.artworks.filter((a) => a.tvContentId && a.syncState === SyncState.IN_SYNC).slice(0, 2);
+    backend.library.setVigoSlideshowMembership(
+      picked.map((a) => a.id),
+      true,
+    );
+    await user.click(await screen.findByRole("radio", { name: "vigo slideshow" }));
+    await waitFor(() => expect(backend.tv.status.slideshow?.kind).toBe(SlideshowKind.VIGO));
+    // The first artwork is due at once.
+    expect(backend.tv.status.selectedArt?.contentId).toBe(picked[0].tvContentId);
+    expect(backend.tv.status.slideshow?.vigo).toMatchObject({ running: true, intervalMinutes: 60, artworkCount: 2 });
+    expect(await screen.findByText(/^2 artworks · every hour · in order · next at/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "set their order" })).toHaveAttribute("href", "/gallery/slideshow");
+
+    await user.click(kind("Native slideshow"));
+    await waitFor(() => expect(backend.tv.status.slideshow?.kind).toBe(SlideshowKind.NATIVE));
+    expect(backend.tv.status.slideshow?.vigo?.running).toBe(false);
+  });
+
+  it("shows the running slideshow on Home, from Status", async () => {
+    const { backend } = renderApp("/", { scenario: "art" });
+    await tvCard("showing-art");
+    expect(screen.queryByTestId("slideshow-summary")).not.toBeInTheDocument();
+    await act(() =>
+      backend.tv.updateSlideshow(
+        create(UpdateSlideshowRequestSchema, { kind: SlideshowKind.NATIVE, intervalMinutes: 15, source: NativeSlideshowSource.MY_PHOTOS }),
+      ),
+    );
+    expect(await screen.findByTestId("slideshow-summary")).toHaveTextContent("Native slideshow · My Photos · every 15 minutes · in order");
   });
 });
