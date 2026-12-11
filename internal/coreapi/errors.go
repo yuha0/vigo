@@ -43,6 +43,8 @@ func codeOf(err error) connect.Code {
 		return connect.CodeFailedPrecondition
 	case errors.Is(err, library.ErrConflict):
 		return connect.CodeAborted
+	case errors.Is(err, library.ErrFull):
+		return connect.CodeResourceExhausted
 	case errors.Is(err, library.ErrNotRunning):
 		return connect.CodeUnavailable
 	case errors.Is(err, tv.ErrInvalidArgument):

@@ -28,8 +28,8 @@ spec:
       storage: 50Gi
 ---
 # Browser uploads wait here between upload and Save (docs/design.md "The staging area"). vigo
-# empties it whenever a replica becomes leader and drops files older than 7 days, so nothing in
-# it needs keeping. Staging requests are served by the leader (standbys forward them), but every
+# drops files older than 7 days, and when the volume is full it drops the oldest photos staged
+# more than an hour ago to make room, so nothing in it needs keeping. Staging requests are served by the leader (standbys forward them), but every
 # replica mounts the claim because any of them can become leader: hence ReadWriteMany. The
 # cluster default class is used; set storageClassName as for the claim above.
 apiVersion: v1

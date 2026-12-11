@@ -16,6 +16,18 @@ const (
 	previewQuality = 85
 )
 
+// scaled returns an upright JPEG of data no larger than size x size.
+// Decoding takes tens of MB per photo, so it runs one at a time.
+func (l *Library) scaled(ctx context.Context, data []byte, size, quality int) ([]byte, error) {
+	select {
+	case l.decode <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-l.decode }()
+	return imageprep.Scaled(data, size, size, quality)
+}
+
 // Preview returns an upright JPEG of an artwork's stored image with its
 // long side at most 2048 pixels, for the crop editor.
 func (l *Library) Preview(ctx context.Context, id string) ([]byte, string, error) {
@@ -33,7 +45,7 @@ func (l *Library) Preview(ctx context.Context, id string) ([]byte, string, error
 		if err != nil {
 			return nil, err
 		}
-		out, err := imageprep.Scaled(data, previewSize, previewSize, previewQuality)
+		out, err := l.scaled(ctx, data, previewSize, previewQuality)
 		if err != nil {
 			return nil, err
 		}
