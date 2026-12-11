@@ -1,67 +1,58 @@
 # vigo
 
-A self-hosted controller for the Samsung **The Frame** TV that works on your local network, with no cloud service. It talks to the TV's local WebSocket API, serves a web app for it, and exposes it to Apple Home.
+**Your Samsung The Frame, on your terms.**
 
-## Tested hardware
+vigo is a self-hosted home for your Frame TV. Curate your art, run your own slideshows and control the TV from any browser or from Apple Home. It all runs on your own network, with no cloud.
 
-vigo has been tested on exactly one TV:
+<p align="center">
+  <img src="screenshots/tour.webp" width="720" alt="vigo: home, gallery, remote and Apple Home">
+</p>
 
-| | |
-|---|---|
-| Model | Samsung The Frame 2024, `QN75LS03DAFXZA` (75", US) |
-| Firmware | `T-PTMDAKUC-0090-2130` (Tizen 9) |
-| REST `model` | `24_PTM_FTV_T09` |
-
-**No other model or firmware has been tested.** The TV's local API is undocumented and was reverse-engineered; other models and firmware versions may behave differently or not work at all, and a firmware update can break it. What was observed on the tested TV is recorded in [docs/tv-api.md](docs/tv-api.md).
-
-vigo is not affiliated with or endorsed by Samsung or Apple.
+<p align="center">
+  <a href="screenshots/home.webp"><img src="screenshots/home.webp" height="80" alt="Home"></a>
+  <a href="screenshots/gallery.webp"><img src="screenshots/gallery.webp" height="80" alt="Gallery"></a>
+  <a href="screenshots/remote.webp"><img src="screenshots/remote.webp" height="80" alt="Remote"></a>
+  <a href="screenshots/homekit.webp"><img src="screenshots/homekit.webp" height="80" alt="Apple Home settings"></a>
+  <a href="screenshots/remote-homekit.webp"><img src="screenshots/remote-homekit.webp" height="80" alt="Control Center remote"></a>
+</p>
 
 ## Features
 
-- **Art Mode control.** Turn Art Mode on and off, and show art on demand, waking the TV correctly from whichever standby state it is in.
-- **Art selection** that follows the TV: the web app and Apple Home show the artwork the TV has selected, whoever changed it.
-- **Two slideshows.** The TV's native slideshow over My Photos or Favourites (Art Store art you mark with a heart), or vigo slideshow, which plays any artworks you pick, uploads and Art Store alike, every minute to every week, in order or shuffled, and only while the TV shows art.
-- **Art settings** generated from what the TV reports: brightness, colour temperature, motion sensitivity, motion timer, brightness sensor. Every change is read back, and the UI says so when the TV acknowledges a change without applying it.
-- **Art library.** One index of everything on the TV and in your own folders, with thumbnails, tags, filters and search. Art Store items are clearly marked as not managed by vigo.
-- **Folder sync.** Point vigo at a directory of images and it keeps the TV in sync both ways: new files are uploaded, removed files are deleted from the TV, and art deleted on the TV is deleted from the folder. Images are oriented from EXIF and fitted to 3840×2160.
-- **Editing.** Flags images with a low resolution or a ratio other than 16:9, and crops to 16:9 in the browser, saving back to the folder.
-- **Uploads from the browser** into a synced folder.
-- **Apple Home.** The TV as a HomeKit Television accessory with its own tile and the iOS Control Center remote, plus optional switches for Art Mode, "keep art on" and art brightness.
-- **Virtual remote** in the web app.
-- **Installable web app (PWA)** for phones.
-- **Built to run highly available.** Multiple replicas with leader election on PostgreSQL, mutual TLS between components, secrets encrypted at rest, Prometheus metrics and structured logs.
+- **Art Mode, one tap away.** Turn it on, pick a piece and the TV wakes up showing it.
+- **Your whole collection in one place.** Uploads, your own folders and Art Store favourites, with thumbnails, tags, filters and search.
+- **Folder sync.** Point vigo at a folder of images and it keeps the TV in sync both ways. Images are oriented and fitted for the screen automatically.
+- **Slideshows your way.** Rotate any mix of artworks every minute or every week, in order or shuffled.
+- **Crop and upload from the browser.** vigo flags images that won't look their best and lets you crop them to 16:9 on the spot.
+- **Fine-tune the picture.** Brightness, colour temperature, motion sensor and more, always in step with the TV.
+- **Apple Home.** The Frame gets its own TV tile and Control Center remote, plus switches for Art Mode, "keep art on" and brightness, ready for your automations.
+- **A full remote** in your browser, installable as an app on your phone.
+- **Built to run highly available.** Multiple replicas with leader election, mutual TLS, encrypted secrets, Prometheus metrics and structured logs.
 
-## Components
+Tested on The Frame 2024 (`QN75LS03DAFXZA`, Tizen 9).
 
-| Component | Image | Role |
-|---|---|---|
-| vigo-core | `ghcr.io/yuha0/vigo-core` | Go service: the TV connection, the API, the web app, the database |
-| vigo-home | `ghcr.io/yuha0/vigo-home` | Node service: the Apple Home (HomeKit) accessories |
+## Getting started
 
-Images are published for `linux/amd64` and `linux/arm64`, tagged `main` and `sha-<commit>` for every commit on `main`, and `v<version>` (e.g. `v1.0.0`) for releases.
+vigo ships as two images for `linux/amd64` and `linux/arm64`:
 
-## Requirements
+- `ghcr.io/yuha0/vigo-core`: the TV connection, API and web app
+- `ghcr.io/yuha0/vigo-home`: the Apple Home bridge
 
-- **The TV must see vigo-core's traffic as coming from its own subnet;** it refuses WebSocket clients from anywhere else. Run vigo-core on that subnet, or have your router masquerade traffic to the TV ([docs/tv-api.md](docs/tv-api.md) §1).
-- On the TV: a **one-time sign-in to a Samsung account**, from the TV's own settings, which needs internet access at the time. vigo itself uses no account and talks only to the TV.
-- On the TV: **IP Remote** on (otherwise it leaves the network in standby), and Device Connection Manager › Access Notification set to **First Time Only**. Pairing needs someone at the TV to press Allow once.
-- PostgreSQL 18.
-- An X.509 CA for mutual TLS between vigo-core and vigo-home, for example cert-manager.
-- For Apple Home: vigo-home on the same LAN as your Apple devices (it advertises over mDNS).
+You'll need PostgreSQL 18 and a CA for mutual TLS (cert-manager works well). [deploy/](deploy/) has a ready-to-adapt Kubernetes setup, and [deploy/README.md](deploy/README.md) walks through it.
 
-## Deploying
+On the TV, once:
 
-[deploy/](deploy/) holds a sample Kubernetes deployment with instructions in [deploy/README.md](deploy/README.md). Adapt it to your cluster.
+- Sign in to a Samsung account from the TV's settings.
+- Turn on **IP Remote**, and set Device Connection Manager › Access Notification to **First Time Only**.
+- Make sure vigo-core reaches the TV from the TV's own subnet, either directly or through a masquerading router ([details](docs/tv-api.md)).
+- Press **Allow** on the TV when vigo pairs.
 
-## Documentation
+For Apple Home, run vigo-home on the same LAN as your Apple devices.
 
-- [docs/design.md](docs/design.md): architecture, API contract, storage, security, sync rules.
-- [docs/tv-api.md](docs/tv-api.md): the TV's local API as observed on the tested TV.
+## Learn more
 
-## Development
-
-See [docs/design.md § Development](docs/design.md#development). The API contract lives in `proto/`; run `make gen` after changing it.
+- [Design](docs/design.md): architecture, API, storage, security and development
+- [TV API notes](docs/tv-api.md): how The Frame's local API behaves
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). vigo is an independent project and is not affiliated with Samsung or Apple.
