@@ -19,12 +19,12 @@ vigo is a self-hosted home for your Frame TV. Curate your art, run your own slid
 ## Features
 
 - **Art Mode, one tap away.** Turn it on, pick a piece and the TV wakes up showing it.
-- **Your whole collection in one place.** Uploads, your own folders and Art Store favourites, with thumbnails, tags, filters and search.
-- **Folder sync.** Point vigo at a folder of images and it keeps the TV in sync both ways. Images are oriented and fitted for the screen automatically.
+- **Your whole collection in one place.** Uploads, your own folders and the Art Store, with thumbnails, tags, filters and search.
+- **Folder import and TV sync.** Point vigo at a folder and new images show up in your library on their own. Mark what you want on the TV and vigo keeps it there, oriented and fitted for the screen.
 - **Slideshows your way.** Rotate any mix of artworks every minute or every week, in order or shuffled.
 - **Crop and upload from the browser.** vigo flags images that won't look their best and lets you crop them to 16:9 on the spot.
 - **Fine-tune the picture.** Brightness, colour temperature, motion sensor and more, always in step with the TV.
-- **Apple Home.** The Frame gets its own TV tile and Control Center remote, plus switches for Art Mode, "keep art on" and brightness, ready for your automations.
+- **Apple Home.** The Frame gets its own TV tile and Control Center remote, plus switches for Art Mode, "keep art on", presence and brightness. Hook up an occupancy sensor and the art stays on while someone's in the room.
 - **A full remote** in your browser, installable as an app on your phone.
 - **Built to run highly available.** Multiple replicas with leader election, mutual TLS, encrypted secrets, Prometheus metrics and structured logs.
 
@@ -46,7 +46,7 @@ On the TV, once:
 - Make sure vigo-core reaches the TV from the TV's own subnet, either directly or through a masquerading router ([details](docs/tv-api.md)).
 - Press **Allow** on the TV when vigo pairs.
 
-For Apple Home, run vigo-home on the same LAN as your Apple devices.
+For Apple Home, your Apple devices need to discover vigo-home over mDNS and reach its HomeKit ports. Any VLAN works as long as mDNS gets across.
 
 ## Learn more
 

@@ -21,7 +21,7 @@ Images are `ghcr.io/yuha0/vigo-core` and `ghcr.io/yuha0/vigo-home`. The sample u
 ## Network
 
 - **The TV must see vigo-core's traffic as coming from its own subnet.** The TV refuses WebSocket connections from other subnets. Either route the pod network to the TV through a gateway that masquerades (source-NATs) that traffic into the TV's subnet, or run vigo-core on a node in that subnet with addresses the TV accepts. Set the TV's address in `VIGO_TV_HOST` (`core/deployment.yaml`).
-- **vigo-home uses `hostNetwork`**, because HomeKit advertises over link-local mDNS. It needs the node to be on the same LAN as your Apple devices, and the HAP ports 51830 and 51831 free on the node. Its two replicas never share a node, because they bind the same host ports; other HomeKit bridges (Homebridge, Scrypted, ...) can share a node with it.
+- **Apple devices must discover vigo-home over mDNS and reach its HAP ports** (51830 and 51831). Its network can be your Apple devices' own or another VLAN, as long as mDNS is reflected between them. The sample uses `hostNetwork`, so the node must be on such a network with those ports free. Its two replicas never share a node, because they bind the same host ports; other HomeKit bridges (Homebridge, Scrypted, ...) can share a node with it. Alternatively, give the pod a secondary interface on that network (e.g. a Multus macvlan attachment), drop `hostNetwork`, and set `VIGO_HAP_BIND` to the interface name (e.g. `net1`) so HAP binds and advertises only there. See [docs/design.md § Network requirements](../docs/design.md#network-requirements).
 - Don't expose vigo-core's HTTP port (8080) publicly: the web UI has no authentication.
 
 ## The encryption keyring

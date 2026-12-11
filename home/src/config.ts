@@ -108,8 +108,9 @@ export function parseListen(addr: string): { host: string; port: number } {
 }
 
 /**
- * The HomeService URL to register with vigo-core. vigo-home runs with hostNetwork, so POD_IP is
- * the node's address; outside Kubernetes the first non-loopback IPv4 address is used.
+ * The HomeService URL to register with vigo-core: --advertise-address, else POD_IP (the node's
+ * address with hostNetwork, the cluster address otherwise); outside Kubernetes the first
+ * non-loopback IPv4 address is used.
  */
 export function homeEndpoint(cfg: Config, interfaces = networkInterfaces()): string {
   let addr = cfg.advertiseAddress;

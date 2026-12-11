@@ -25,14 +25,16 @@ vigo-home is a client of vigo-core like the browser is. It never talks to the TV
 
 ### Why vigo-home is a separate Node process
 
-There is no Go HomeKit implementation we are willing to depend on: `brutella/hap` is unmaintained since 2024-10 and has an open bug (brutella/hap#67) that breaks iOS ListPairings. HAP-NodeJS (Homebridge's engine) is actively maintained. Node cannot be embedded in a Go binary in any useful way: Go JS engines (goja) lack Node's `net`, `dgram`, `http` and `crypto`, which HAP-NodeJS needs.
+vigo-home is built on HAP-NodeJS, the actively maintained HomeKit stack behind Homebridge. It brings a proven implementation of pairing, the Television service and the Control Center remote, and it keeps up with Apple's changes. It runs on Node's own networking and crypto, so it lives in its own process next to the Go binary.
 
 The split also isolates failures: the TV token and the HomeKit pairing state break and recover independently, and a HomeKit crash never drops TV control.
 
 ### Network requirements
 
 - **The TV must see vigo-core's traffic as coming from its own subnet** (it refuses WebSocket clients from anywhere else; `tv-api.md` §1). Either run vigo-core on that subnet or have the router masquerade traffic to the TV. With the latter, vigo-core is an ordinary pod; no `hostNetwork`.
-- **vigo-home needs `hostNetwork`** because HAP advertises over link-local mDNS. Use `dnsPolicy: ClusterFirstWithHostNet` so it can resolve the vigo-core Service, and a pod anti-affinity on its own pods: replicas bind the same host ports, so two must never share a node. Other mDNS/HAP advertisers such as Homebridge can share a node with it, since each uses its own HAP port and mDNS sockets are shared.
+- **Apple devices must discover vigo-home over mDNS and reach its HAP ports** (51830 for `tv`, 51831 for `bridge`; `--hap-port-tv`, `--hap-port-bridge`). mDNS is link-local, so vigo-home needs an interface where its announcements reach your home hubs and iPhones. That can be their own network, or another VLAN with mDNS reflected between the two. vigo-core must also reach vigo-home's `:8081` at the address it registers (`--advertise-address`, default `POD_IP`). In Kubernetes, either of these works:
+  - **`hostNetwork`** on a node attached to such a network. Use `dnsPolicy: ClusterFirstWithHostNet` so it can resolve the vigo-core Service, and a pod anti-affinity on its own pods: replicas bind the same host ports, so two must never share a node. Other mDNS/HAP advertisers such as Homebridge can share a node with it, since each uses its own HAP port and mDNS sockets are shared.
+  - **A secondary pod interface** on such a network, e.g. a Multus macvlan attachment, with `--hap-bind` (`VIGO_HAP_BIND`) naming it (e.g. `net1`) so HAP binds and advertises only there. The pod's primary interface stays on the cluster network, where vigo-core reaches it.
 
 | Listener | Component | Clients | Authentication |
 |---|---|---|---|
@@ -137,7 +139,7 @@ Two slideshows, and at most one runs. Starting one stops the other; turning the 
 
 ## State and storage
 
-**All state lives in PostgreSQL, owned by vigo-core.** Nothing is written to the filesystem. vigo-home persists through `vigo.integration.v1` `ListState`/`PutState`/`DeleteState`.
+**All state lives in PostgreSQL, owned by vigo-core.** The only files vigo writes are scratch copies in the staging area (see Import). vigo-home persists through `vigo.integration.v1` `ListState`/`PutState`/`DeleteState`.
 
 - Driver `pgx`, schema migrations embedded and applied at startup under the leader lock.
 - Connection via `--database-url-file` (a libpq URI; in Kubernetes CloudNativePG's `<cluster>-app` Secret, key `uri`) with `sslmode=verify-full` against the cluster CA.
@@ -216,7 +218,7 @@ Every artwork comes from exactly one source: the one that first brought its cont
 
 1. The user picks one or more photos. HEIC is converted to JPEG in the browser (see Browser uploads), and the browser computes the SHA-256 of each file it would send.
 2. `CheckImports` reports which hashes vigo already has, with the existing artwork. The browser also finds repeats within the batch. Duplicates are not sent.
-3. Every other photo is sent to the staging area: `POST /library/staging` (multipart `file`, `sha256`). vigo checks the hash and that the file is a JPEG or PNG, and stores it as received under `--staging-dir` with its hash, upright dimensions and a preview (upright JPEG, long side at most 2048). Previews are made one at a time across all requests, since decoding a photo takes tens of MB, so a batch never decodes photos side by side; the response is sent once the preview is written. A photo that turns out to be a duplicate after all is answered with the existing artwork and not staged.
+3. Every other photo is sent to the staging area: `POST /library/staging` (multipart `file`, `sha256`). vigo checks the hash and that the file is a JPEG or PNG of at most 64 MiB, and stores it as received under `--staging-dir` with its hash, upright dimensions and a preview (upright JPEG, long side at most 2048). Previews are made one at a time across all requests, since decoding a photo takes tens of MB, so a batch never decodes photos side by side; the response is sent once the preview is written. A photo that turns out to be a duplicate after all is answered with the existing artwork and not staged.
 4. The title screen shows every photo with its staged preview (`GET /library/staging/{id}/image`) and a title field prefilled with its file name without the extension. Each staged photo can be cropped there, with the crop editor at 16:9. Duplicates, of the library or of an earlier photo in the batch, are greyed out, say what they duplicate, cannot be titled and will not be saved.
 5. **Save** checks titles unique within the batch in the browser, then sends `ImportStaged` with every staged photo's id, title and crop. vigo checks every title against the library before importing anything: a clash fails the whole request with `already_exists` and the clashing items marked, so the user edits them and saves again. Otherwise each photo is imported (cropped first, if a crop was given) and removed from staging; one failing does not stop the others, and the results report each. Closing the dialog without saving discards the staged photos (`DiscardStaged`).
 6. Importing stores the photo in vigo only. It reaches the TV once it is marked for the TV and a TV sync runs (see TV sync).
@@ -311,7 +313,7 @@ Required vigo-core metrics:
 | `vigo_tv_d2d_duration_seconds` | histogram | `direction` |
 | `vigo_leader` | gauge | |
 
-Also on vigo-core: `vigo_db_up`, `vigo_integration_leader` (gauge, label `kind`, 1 while a leader stream is held), `vigo_tls_cert_expiry_seconds` (gauge, label `listener`), `vigo_thumbnails` (gauge, labels `origin` `source`|`tv` and `status` `ok`|`missing`|`error`|`pending`), `vigo_thumbnail_jobs_total` (counter, labels `origin` and `outcome`), `vigo_library_bytes` (gauge, the image bytes vigo stores) and `vigo_tv_storage_bytes` (gauge, label `kind`: `used`, `planned`, `limit`; see "TV sync").
+Also on vigo-core: `vigo_db_up`, `vigo_integration_leader` (gauge, label `kind`, 1 while a leader stream is held), `vigo_tls_cert_expiry_seconds` (gauge, label `listener`), `vigo_thumbnails` (gauge, labels `origin` `source`|`tv` and `status` `ok`|`missing`|`error`|`pending`), `vigo_thumbnail_jobs_total` (counter, labels `origin` and `outcome`), `vigo_library_bytes` (gauge, the image bytes vigo stores), `vigo_library_artworks` (gauge, label `sync_state`), `vigo_source_sync_duration_seconds` (histogram, label `source`), `vigo_source_sync_errors_total` (counter, label `source`) and `vigo_tv_storage_bytes` (gauge, label `kind`: `used`, `planned`, `limit`; see "TV sync").
 
 Required vigo-home metrics: `vigo_home_leader`, `vigo_home_paired` (gauge, label `group`), `vigo_home_core_connected`, `vigo_home_characteristic_writes_total` (labels `accessory`, `outcome`), `vigo_tls_cert_expiry_seconds`.
 
@@ -385,6 +387,8 @@ proto/vigo/{core,home,integration}/v1/  API contract (buf)
 gen/go/                      generated Go code, committed (TS goes to web/src/gen, home/src/gen)
 cmd/vigo-core/               vigo-core entrypoint (cobra)
 internal/
+  auth/                      web password, sessions, rate limiting
+  errs/                      error kinds mapped to API error codes
   samsung/                   TV wire protocol: wss + Tizen 9 handshake, pairing, art and remote
                              channels, D2D transfers, REST, port probe. No policy.
   tv/                        domain service: state model, wake algorithm, setter verification,

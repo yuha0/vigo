@@ -186,7 +186,7 @@ Two further reasons not to enable it:
 
 Three GitHub reports appeared to show Tizen 9 breaking pairing. Two of them do not survive scrutiny:
 
-- **[core#179510](https://github.com/home-assistant/core/issues/179510)** and **[xchwarze#184](https://github.com/xchwarze/samsung-tv-ws-api/issues/184)** describe an instant `ms.channel.timeOut` with no on-screen prompt. **That is the signature of an off-subnet client**, not of Tizen 9 — reproduced on this TV while it was still on Tizen 8. The "Samsung broke it to force SmartThings" comment on #184 had no evidence behind it, and that project's own README documents the subnet restriction a few sections away.
+- **[core#179510](https://github.com/home-assistant/core/issues/179510)** and **[xchwarze#184](https://github.com/xchwarze/samsung-tv-ws-api/issues/184)** describe an instant `ms.channel.timeOut` with no on-screen prompt. **That is the signature of an off-subnet client**, not of Tizen 9 — reproduced on this TV while it was still on Tizen 8. The subnet restriction is documented in samsung-tv-ws-api's README (§1).
 - **[ollo69#437](https://github.com/ollo69/ha-samsungtv-smart/issues/437)** was *correct*, and its finding is the one real Tizen 9 change. See below.
 
 ### The one real change: the handshake order
@@ -200,7 +200,7 @@ Three GitHub reports appeared to show Tizen 9 breaking pairing. Two of them do n
 
 The TV answers `{"event":"ms.error","data":{"message":"No Authorized"}}` and **keeps the socket open**; the token arrives on that same socket in `ms.channel.connect` → `data.token` once the user presses Allow. Verified on this TV: token issued 6.3 seconds after Allow.
 
-**This is why the reference libraries fail.** Their `open()` waits to *receive* `ms.channel.connect` first and treats any other event as fatal, so it never sends the register frame and never waits through `No Authorized`. A client must implement the register-frame flow.
+**A client must implement the register-frame flow.** A client that waits to *receive* `ms.channel.connect` first, and treats any other event as fatal, never sends the register frame and never waits through `No Authorized`.
 
 Once a valid token exists, the **plain handshake works normally** — no register frame needed for ordinary reconnects.
 

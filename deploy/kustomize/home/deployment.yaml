@@ -24,7 +24,9 @@ spec:
               matchLabels:
                 app.kubernetes.io/name: vigo-home
             topologyKey: kubernetes.io/hostname
-      # HAP is advertised over link-local mDNS.
+      # HAP is advertised over link-local mDNS, so the node must be on a network where your
+      # Apple devices see it. A secondary interface (e.g. Multus) with VIGO_HAP_BIND works too:
+      # see deploy/README.md.
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       automountServiceAccountToken: false
