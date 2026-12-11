@@ -127,6 +127,16 @@ export class MockHome {
         pairingGroupId: "bridge",
       }),
       create(AccessorySchema, {
+        id: "presence",
+        name: "Presence",
+        description:
+          "For Home automations on occupancy sensors: on keeps art on and lights the panel, as the TV's own motion sensor would; off hands the panel back to the motion timer.",
+        kind: AccessoryKind.SWITCH,
+        enabled: false,
+        canDisable: true,
+        pairingGroupId: "bridge",
+      }),
+      create(AccessorySchema, {
         id: "art_mode",
         name: "Art Mode",
         description: "Switches between Art Mode and TV mode.",

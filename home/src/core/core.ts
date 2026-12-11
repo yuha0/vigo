@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { createClient, type Client, type Transport } from "@connectrpc/connect";
 import {
+  ArtService,
   TVService,
   type Setting,
   type Status,
@@ -36,6 +37,7 @@ export type SettingValue =
  */
 export class Core extends EventEmitter<CoreEvents> {
   private readonly client: Client<typeof TVService>;
+  private readonly art: Client<typeof ArtService>;
   private readonly opts: Required<CoreOptions>;
   private abort?: AbortController;
   private loop?: Promise<void>;
@@ -51,6 +53,7 @@ export class Core extends EventEmitter<CoreEvents> {
   ) {
     super();
     this.client = createClient(TVService, transport);
+    this.art = createClient(ArtService, transport);
     this.opts = {
       minBackoffMs: opts.minBackoffMs ?? 1000,
       maxBackoffMs: opts.maxBackoffMs ?? 30000,
@@ -94,6 +97,12 @@ export class Core extends EventEmitter<CoreEvents> {
 
   async showArt(): Promise<void> {
     const res = await this.client.showArt({}, { timeoutMs: this.opts.callTimeoutMs });
+    if (res.status) this.applyStatus(res.status);
+  }
+
+  /** Selects artwork. Re-selecting the current one lights a dark panel without changing it. */
+  async selectArt(contentId: string): Promise<void> {
+    const res = await this.art.selectArt({ contentId }, { timeoutMs: this.opts.callTimeoutMs });
     if (res.status) this.applyStatus(res.status);
   }
 

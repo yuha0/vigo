@@ -104,6 +104,7 @@ describe("HomeService", () => {
     expect(res.accessories.map((a) => [a.id, a.kind, a.enabled, a.canDisable, a.pairingGroupId])).toEqual([
       ["television", AccessoryKind.TELEVISION, true, false, "tv"],
       ["keep_art_on", AccessoryKind.SWITCH, false, true, "bridge"],
+      ["presence", AccessoryKind.SWITCH, false, true, "bridge"],
       ["art_mode", AccessoryKind.SWITCH, false, true, "bridge"],
       ["art_brightness", AccessoryKind.LIGHTBULB, false, true, "bridge"],
     ]);

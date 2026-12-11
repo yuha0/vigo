@@ -33,6 +33,7 @@ import {
   BRIDGED_BUILDERS,
   accessoryUUID,
   buildTelevision,
+  releasePresence,
   setInfo,
   type AccessoryContext,
   type BuiltAccessory,
@@ -40,7 +41,7 @@ import {
 import { hapHost, type HapHost } from "./host";
 import { generateIdentity, setupURI, type GroupIdentity } from "./identity";
 import { DEFAULT_MOTION_TIMER, MOTION_TIMER_KEY, MOTION_TIMER_OFF } from "./mapping";
-import { parseHomeState, type HomeState } from "./state";
+import { PRESENCE_OFF, parseHomeState, type HomeState, type PresenceState } from "./state";
 
 export interface HomeKitOptions {
   core: Core;
@@ -104,6 +105,8 @@ export class HomeKitProvider implements Provider {
       log: this.log,
       metrics: this.metrics,
       lastMotionTimer: () => this.state.lastMotionTimer ?? DEFAULT_MOTION_TIMER,
+      presence: () => this.state.presence ?? PRESENCE_OFF,
+      setPresence: (p) => this.savePresence(p),
       remoteTarget: (button) => this.remote[button],
       writeWindowMs: opts.writeWindowMs,
     };
@@ -163,6 +166,13 @@ export class HomeKitProvider implements Provider {
       }
       if (view.enabled === enabled) return view;
       this.requireStarted();
+      if (id === "presence" && !enabled) {
+        // A disabled presence switch could never turn off again; hand the timer back first.
+        await releasePresence(this.ctx).catch((err: unknown) => {
+          this.log.warn({ err: errMsg(err) }, "restoring the motion timer held by presence failed");
+          return this.savePresence(PRESENCE_OFF);
+        });
+      }
       this.state.enabled[id] = enabled;
       await this.store.saveHome(this.state);
       await this.reconcileBridge();
@@ -249,6 +259,19 @@ export class HomeKitProvider implements Provider {
       throw err;
     }
     this.remote = next;
+  }
+
+  private async savePresence(p: PresenceState): Promise<void> {
+    const previous = this.state.presence;
+    this.state.presence = p;
+    try {
+      await this.store.saveHome(this.state);
+    } catch (err) {
+      this.state.presence = previous;
+      throw err;
+    }
+    this.log.info({ presence: p }, "presence changed");
+    this.bridged.get("presence")?.refresh();
   }
 
   private serialize<T>(fn: () => Promise<T>): Promise<T> {
@@ -378,6 +401,7 @@ export class HomeKitProvider implements Provider {
     const onSetting = (s: Setting) => {
       if (s.key === MOTION_TIMER_KEY) {
         this.rememberMotionTimer(s);
+        this.releasePresenceHold(s);
         this.bridged.get("keep_art_on")?.refresh();
       }
       if (s.key === "brightness") this.bridged.get("art_brightness")?.refresh();
@@ -386,6 +410,9 @@ export class HomeKitProvider implements Provider {
       this.tv?.refresh();
       for (const b of this.bridged.values()) b.refresh();
     };
+    // Settings already loaded emitted their events before this subscription.
+    const timer = this.core.setting(MOTION_TIMER_KEY);
+    if (timer) this.rememberMotionTimer(timer);
     this.core.on("status", onStatus);
     this.core.on("setting", onSetting);
     this.core.on("connected", onConnected);
@@ -403,6 +430,16 @@ export class HomeKitProvider implements Provider {
     this.state.lastMotionTimer = value;
     this.log.info({ motionTimer: value }, "remembered motion_timer");
     this.store.saveHome(this.state).catch((err: unknown) => this.log.error({ err: errMsg(err) }, "saving home state failed"));
+  }
+
+  /** A timer someone set other than off is theirs: presence no longer restores it. */
+  private releasePresenceHold(s: Setting): void {
+    if (s.kind.case !== "enum" || s.kind.value.value === MOTION_TIMER_OFF || s.kind.value.value === "") return;
+    const p = this.state.presence;
+    if (!p?.holdsTimer) return;
+    this.savePresence({ ...p, holdsTimer: false }).catch((err: unknown) =>
+      this.log.error({ err: errMsg(err) }, "saving home state failed"),
+    );
   }
 
   private updatePairedMetrics(): void {
