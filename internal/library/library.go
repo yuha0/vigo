@@ -38,6 +38,8 @@ var (
 	ErrExists = errors.New("already exists")
 	// ErrConflict: what the caller started from has changed since.
 	ErrConflict = errors.New("changed meanwhile")
+	// ErrFull: there is no room left, e.g. in the staging area.
+	ErrFull = errors.New("no room left")
 	// ErrNotRunning: this replica is not the leader.
 	ErrNotRunning = errors.New("the library runs on the leader replica only")
 )
@@ -108,7 +110,9 @@ type Library struct {
 	tvSyncKick chan struct{}
 	events     chan tvEvent
 	media      singleflight.Group
-	staging    *staging
+	// decode holds a token while a preview is made: one at a time.
+	decode  chan struct{}
+	staging *staging
 }
 
 type tvEvent struct {
@@ -162,6 +166,7 @@ func New(o Options) (*Library, error) {
 		tvSyncKick: make(chan struct{}, 1),
 		events:     make(chan tvEvent, 256),
 		staging:    &staging{dir: o.StagingDir},
+		decode:     make(chan struct{}, 1),
 	}
 	for _, s := range o.Sources.All() {
 		l.kicks[s.ID()] = make(chan struct{}, 1)
@@ -225,10 +230,6 @@ func (l *Library) prepare(ctx context.Context) error {
 	if _, err := l.pool.Exec(ctx, `
 		UPDATE artworks SET sync_state = CASE sync_state WHEN 'UPLOADING' THEN 'PENDING_UPLOAD' ELSE 'PENDING_DELETE' END
 		WHERE sync_state IN ('UPLOADING', 'DELETING')`); err != nil {
-		return err
-	}
-	// Staging is scratch space: whatever a previous leader staged is gone.
-	if err := l.staging.empty(); err != nil {
 		return err
 	}
 	// Mirror the TV once before serving, so a fresh database does not

@@ -122,7 +122,7 @@ func newCommand() *cobra.Command {
 	f.DurationVar(&o.pollInterval, "poll-interval", 10*time.Second, "TV power-state poll interval")
 	f.StringArrayVar(&o.sources, "source", nil, "art source, <spec>[=true|false], repeatable: art-store (on unless art-store=false) or a URL such as file:///srv/art?id=nas")
 	f.StringVar(&o.cacheDir, "cache-dir", filepath.Join(os.TempDir(), "vigo-core-cache"), "directory for generated crop-editor previews; emptied at startup")
-	f.StringVar(&o.stagingDir, "staging-dir", filepath.Join(os.TempDir(), "vigo-core-staging"), "directory for browser uploads before they are imported, shared by every replica; emptied by the leader")
+	f.StringVar(&o.stagingDir, "staging-dir", filepath.Join(os.TempDir(), "vigo-core-staging"), "directory for browser uploads before they are imported, shared by every replica; old photos are dropped, and the oldest when it is full")
 	f.DurationVar(&o.sourceSync, "source-sync-interval", 10*time.Minute, "interval between import passes of each file source")
 	f.DurationVar(&o.tvSync, "tv-sync-interval", 10*time.Minute, "interval between background TV syncs")
 	f.StringArrayVar(&o.trustedProxies, "trusted-proxy", nil, "CIDR of a reverse proxy whose X-Forwarded-For is trusted for rate limiting, repeatable")

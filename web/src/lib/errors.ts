@@ -46,7 +46,7 @@ export function describeError(err: unknown, opts: { action?: string; status?: St
         description: `${raw ? raw + " " : ""}vigo never overwrites files; rename the photo or choose another folder.`,
       };
     case Code.ResourceExhausted:
-      return { title: "Too large", description: raw || "The file is over the 64 MB limit." };
+      return { title: "Over a limit", description: raw || "The file is over the 64 MB limit." };
     case Code.NotFound:
       return { title: "Not found", description: raw || "It may have just been removed." };
     case Code.PermissionDenied:

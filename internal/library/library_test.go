@@ -10,11 +10,13 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -727,8 +729,30 @@ func TestStagingAndImport(t *testing.T) {
 	if s1.StagingId == "" || s1.Width != 160 || s1.Height != 120 {
 		t.Fatalf("staged = %v", s1)
 	}
-	if prev, _, err := e.lib.StagedPreview(e.ctx, s1.StagingId); err != nil || !bytes.HasPrefix(prev, []byte{0xFF, 0xD8}) {
-		t.Errorf("preview: %v", err)
+	// The preview is made when staging, and one staged without it, by an
+	// older vigo-core, gets it when asked for.
+	preview := func(id string) []byte {
+		t.Helper()
+		f, err := e.lib.StagedPreview(e.ctx, id)
+		if err != nil {
+			t.Fatalf("preview: %v", err)
+		}
+		defer f.Close()
+		b, _ := io.ReadAll(f)
+		return b
+	}
+	if _, err := os.Stat(filepath.Join(e.staging, s1.StagingId+stagedPreviewExt)); err != nil {
+		t.Errorf("no preview made when staging: %v", err)
+	}
+	if b := preview(s1.StagingId); !bytes.HasPrefix(b, []byte{0xFF, 0xD8}) {
+		t.Error("preview is not a JPEG")
+	}
+	os.Remove(filepath.Join(e.staging, s2.StagingId+stagedPreviewExt))
+	if b := preview(s2.StagingId); !bytes.HasPrefix(b, []byte{0xFF, 0xD8}) {
+		t.Error("missing preview not made")
+	}
+	if _, err := e.lib.StagedPreview(e.ctx, "0123456789abcdef0123456789abcdef"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("preview of an unknown id: %v", err)
 	}
 	if _, err := e.lib.SetTitle(e.ctx, existing.Id, "Lake"); err != nil {
 		t.Fatal(err)
@@ -786,21 +810,95 @@ func TestStagingAndImport(t *testing.T) {
 		t.Errorf("staging not empty: %v", entries)
 	}
 
-	// Expiry and the leader's start empty it.
+	// Expiry empties it; a new leader keeps what was staged.
 	s4 := e.stage(jpegOf(64, 36, 7))
 	old := time.Now().Add(-8 * 24 * time.Hour)
-	for _, ext := range []string{stagedImageExt, stagedMetaExt} {
+	for _, ext := range []string{stagedImageExt, stagedMetaExt, stagedPreviewExt} {
 		os.Chtimes(filepath.Join(e.staging, s4.StagingId+ext), old, old)
 	}
-	e.stage(jpegOf(64, 36, 8))
-	if n, err := e.lib.staging.expire(stagingMaxAge); err != nil || n != 2 {
+	s5 := e.stage(jpegOf(64, 36, 8))
+	if n, err := e.lib.staging.expire(stagingMaxAge); err != nil || n != 3 {
 		t.Errorf("expired %d, %v", n, err)
 	}
 	if err := e.lib.prepare(e.ctx); err != nil {
 		t.Fatal(err)
 	}
-	if entries, _ := os.ReadDir(e.staging); len(entries) != 0 {
-		t.Errorf("staging not emptied at start: %v", entries)
+	if _, _, err := e.lib.staging.get(s5.StagingId); err != nil {
+		t.Errorf("a new leader dropped a staged photo: %v", err)
+	}
+}
+
+// A full filesystem makes room by dropping the oldest staged photos, never
+// ones staged in the last hour.
+func TestStagingFull(t *testing.T) {
+	e := newEnv(t)
+	const capacity = 8000
+	used := func() (n int64) {
+		entries, _ := os.ReadDir(e.staging)
+		for _, d := range entries {
+			if fi, err := d.Info(); err == nil {
+				n += fi.Size()
+			}
+		}
+		return n
+	}
+	e.lib.staging.write = func(file string, data []byte) error {
+		if used()+int64(len(data)) > capacity {
+			return &fs.PathError{Op: "write", Path: file, Err: syscall.ENOSPC}
+		}
+		return writeAtomic(file, data)
+	}
+	age := func(id string, d time.Duration) {
+		at := time.Now().Add(-d)
+		for _, ext := range []string{stagedImageExt, stagedMetaExt, stagedPreviewExt} {
+			os.Chtimes(filepath.Join(e.staging, id+ext), at, at)
+		}
+	}
+	img := func(seed int) []byte {
+		b := jpegOf(64, 36, seed)
+		if len(b) > capacity/8 {
+			t.Fatalf("test image of %d bytes is too large", len(b))
+		}
+		return b
+	}
+	// Stage until it is full of recent photos: then nothing is dropped and
+	// the upload is refused, leaving no files behind.
+	var ids []string
+	var refused []byte
+	for i := range 20 {
+		data := img(10 + i)
+		p, err := e.lib.Stage(e.ctx, data, hashHex(data))
+		if errors.Is(err, ErrFull) {
+			refused = data
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.StagingId)
+	}
+	if refused == nil || len(ids) < 3 {
+		t.Fatalf("staged %d, refused %v", len(ids), refused != nil)
+	}
+	for _, id := range ids {
+		if _, _, err := e.lib.staging.get(id); err != nil {
+			t.Fatalf("a recent photo was dropped: %v", err)
+		}
+	}
+	if entries, _ := os.ReadDir(e.staging); len(entries) != 3*len(ids) {
+		t.Errorf("a refused upload left files: %d entries", len(entries))
+	}
+	// The oldest go first, only as many as needed.
+	age(ids[0], 3*time.Hour)
+	age(ids[1], 2*time.Hour)
+	s := e.stage(refused)
+	if _, _, err := e.lib.staging.get(ids[0]); !errors.Is(err, ErrNotFound) {
+		t.Errorf("oldest photo kept: %v", err)
+	}
+	for _, id := range append(ids[2:], s.StagingId) {
+		if _, _, err := e.lib.staging.get(id); err != nil {
+			t.Errorf("photo %s dropped: %v", id, err)
+		}
 	}
 }
 

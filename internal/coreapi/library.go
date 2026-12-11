@@ -274,20 +274,31 @@ func stagingHandler(lib *library.Library, maxBytes int64, log *slog.Logger) http
 	}
 }
 
-// stagedImageHandler serves the preview of a staged photo.
+// stagedImageHandler serves the preview of a staged photo from the
+// staging area, where it was made when the photo was staged.
 func stagedImageHandler(lib *library.Library) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if lib == nil {
 			writeErr(w, errNoLibrary)
 			return
 		}
-		data, etag, err := lib.StagedPreview(r.Context(), r.PathValue("staging_id"))
+		id := r.PathValue("staging_id")
+		f, err := lib.StagedPreview(r.Context(), id)
 		if err != nil {
 			writeErr(w, err)
 			return
 		}
-		w.Header().Set("Cache-Control", "private, no-cache")
-		serveJPEG(w, r, data, etag)
+		defer f.Close()
+		fi, err := f.Stat()
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		// A staging id names one upload: its preview never changes.
+		w.Header().Set("ETag", `"staged-`+id[:16]+`"`)
+		w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
+		w.Header().Set("Content-Type", "image/jpeg")
+		http.ServeContent(w, r, "", fi.ModTime(), f)
 	}
 }
 

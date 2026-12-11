@@ -12,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,22 +27,28 @@ import (
 
 // The staging area (docs/design.md "Import") holds browser uploads until
 // ImportStaged stores them or they are discarded. It is scratch space on a
-// directory every replica reaches: the leader empties it when it starts,
-// and staged photos older than stagingMaxAge are deleted. The database
-// never refers to it.
+// directory every replica reaches, so it outlives a change of leader. Each
+// staged photo is kept as received, with its metadata and a preview made
+// when it is staged, so the title screen never decodes the full image:
+// staged photos older than stagingMaxAge are deleted, and when the
+// filesystem is full the oldest ones not staged in the last
+// stagingEvictMinAge make room. The database never refers to it.
 
 const (
-	stagingMaxAge   = 7 * 24 * time.Hour
-	stagingCleanup  = time.Hour
-	stagedImageExt  = ".img"
-	stagedMetaExt   = ".json"
-	stagedPreviewEx = ".preview.jpg"
+	stagingMaxAge      = 7 * 24 * time.Hour
+	stagingEvictMinAge = time.Hour
+	stagingCleanup     = time.Hour
+	stagedImageExt     = ".img"
+	stagedMetaExt      = ".json"
+	stagedPreviewExt   = ".preview.jpg"
 )
 
 var stagingIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 type staging struct {
 	dir string
+	// write stores a file atomically; writeAtomic unless a test replaces it.
+	write func(file string, data []byte) error
 }
 
 // stagedMeta is what is known about a staged photo, stored next to it.
@@ -56,23 +64,6 @@ func (s *staging) path(id, ext string) (string, error) {
 		return "", errs.New(ErrNotFound, "no staged photo %q", id)
 	}
 	return filepath.Join(s.dir, id+ext), nil
-}
-
-// empty removes everything staged.
-func (s *staging) empty() error {
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return fmt.Errorf("staging: %w", err)
-	}
-	entries, err := os.ReadDir(s.dir)
-	if err != nil {
-		return fmt.Errorf("staging: %w", err)
-	}
-	for _, e := range entries {
-		if err := os.RemoveAll(filepath.Join(s.dir, e.Name())); err != nil {
-			return fmt.Errorf("staging: %w", err)
-		}
-	}
-	return nil
 }
 
 // expire removes staged files older than maxAge and reports how many.
@@ -97,7 +88,7 @@ func (s *staging) expire(maxAge time.Duration) (int, error) {
 	return n, nil
 }
 
-func (s *staging) put(data []byte, m stagedMeta) (string, error) {
+func (s *staging) put(data, preview []byte, m stagedMeta) (string, error) {
 	var b [16]byte
 	rand.Read(b[:])
 	id := hex.EncodeToString(b[:])
@@ -108,15 +99,98 @@ func (s *staging) put(data []byte, m stagedMeta) (string, error) {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return "", fmt.Errorf("staging: %w", err)
 	}
-	// The image is written first: a photo without its metadata is not
-	// staged.
-	if err := writeAtomic(filepath.Join(s.dir, id+stagedImageExt), data); err != nil {
-		return "", fmt.Errorf("staging: %w", err)
-	}
-	if err := writeAtomic(filepath.Join(s.dir, id+stagedMetaExt), meta); err != nil {
-		return "", fmt.Errorf("staging: %w", err)
+	// The metadata is written last: a photo without it is not staged.
+	for _, f := range []struct {
+		ext  string
+		data []byte
+	}{{stagedImageExt, data}, {stagedPreviewExt, preview}, {stagedMetaExt, meta}} {
+		if err := s.writeRoom(filepath.Join(s.dir, id+f.ext), f.data); err != nil {
+			s.remove(id)
+			return "", err
+		}
 	}
 	return id, nil
+}
+
+// writeRoom writes a file, making room for it while the filesystem is
+// full: the oldest staged photos go first, sparing those staged in the
+// last stagingEvictMinAge, which may still be on someone's screen.
+func (s *staging) writeRoom(file string, data []byte) error {
+	write := s.write
+	if write == nil {
+		write = writeAtomic
+	}
+	for {
+		err := write(file, data)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, syscall.ENOSPC) && !errors.Is(err, syscall.EDQUOT) {
+			return fmt.Errorf("staging: %w", err)
+		}
+		if !s.evict(int64(len(data)), stagingEvictMinAge) {
+			return errs.New(ErrFull, "the staging area is full; save or discard the photos waiting there and try again")
+		}
+	}
+}
+
+// evict removes the oldest staged photos, and leftovers of interrupted
+// writes, last changed more than minAge ago, until at least need bytes are
+// freed. It reports whether it removed anything.
+func (s *staging) evict(need int64, minAge time.Duration) bool {
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		return false
+	}
+	type group struct {
+		key   string
+		files []string
+		size  int64
+		mtime time.Time
+	}
+	byKey := map[string]*group{}
+	for _, e := range entries {
+		fi, err := e.Info()
+		if err != nil {
+			continue
+		}
+		// A staged photo's files share its id; anything else stands alone.
+		key := e.Name()
+		if id, _, ok := strings.Cut(key, "."); ok && stagingIDPattern.MatchString(id) {
+			key = id
+		}
+		g := byKey[key]
+		if g == nil {
+			g = &group{key: key}
+			byKey[key] = g
+		}
+		g.files = append(g.files, filepath.Join(s.dir, e.Name()))
+		g.size += fi.Size()
+		if fi.ModTime().After(g.mtime) {
+			g.mtime = fi.ModTime()
+		}
+	}
+	groups := make([]*group, 0, len(byKey))
+	for _, g := range byKey {
+		if time.Since(g.mtime) >= minAge {
+			groups = append(groups, g)
+		}
+	}
+	slices.SortFunc(groups, func(a, b *group) int { return a.mtime.Compare(b.mtime) })
+	var freed int64
+	removed := false
+	for _, g := range groups {
+		if removed && freed >= need {
+			break
+		}
+		for _, f := range g.files {
+			if os.RemoveAll(f) == nil {
+				removed = true
+			}
+		}
+		freed += g.size
+	}
+	return removed
 }
 
 func (s *staging) get(id string) ([]byte, stagedMeta, error) {
@@ -143,8 +217,22 @@ func (s *staging) get(id string) ([]byte, stagedMeta, error) {
 	return data, m, err
 }
 
+// openPreview returns the preview file of a photo whose metadata is
+// written, or an error matching fs.ErrNotExist if it has no preview yet.
+func (s *staging) openPreview(id string) (*os.File, error) {
+	mp, err := s.path(id, stagedMetaExt)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(mp); errors.Is(err, fs.ErrNotExist) {
+		return nil, errs.New(ErrNotFound, "no staged photo %s; it may have expired", id)
+	}
+	pp, _ := s.path(id, stagedPreviewExt)
+	return os.Open(pp)
+}
+
 func (s *staging) remove(id string) {
-	for _, ext := range []string{stagedMetaExt, stagedImageExt, stagedPreviewEx} {
+	for _, ext := range []string{stagedMetaExt, stagedImageExt, stagedPreviewExt} {
 		if p, err := s.path(id, ext); err == nil {
 			os.Remove(p)
 		}
@@ -229,41 +317,46 @@ func (l *Library) Stage(ctx context.Context, data []byte, sha string) (*corev1.S
 	if out.Existing, err = l.existingArtwork(ctx, hash); err != nil || out.Existing != nil {
 		return out, err
 	}
-	if out.StagingId, err = l.staging.put(data, stagedMeta{SHA256: hash, Width: w, Height: h, Size: int64(len(data))}); err != nil {
+	// The preview is made now, while the upload is in memory anyway, and
+	// one at a time: a batch of uploads never decodes photos side by side.
+	preview, err := l.scaled(ctx, data, previewSize, previewQuality)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		return nil, errs.Wrap(ErrInvalid, err)
+	}
+	if out.StagingId, err = l.staging.put(data, preview, stagedMeta{SHA256: hash, Width: w, Height: h, Size: int64(len(data))}); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// StagedPreview returns an upright JPEG of a staged photo with its long
-// side at most 2048 pixels.
-func (l *Library) StagedPreview(ctx context.Context, id string) ([]byte, string, error) {
-	pp, err := l.staging.path(id, stagedPreviewEx)
-	if err != nil {
-		return nil, "", err
+// StagedPreview opens the preview of a staged photo: an upright JPEG with
+// its long side at most 2048 pixels, made when it was staged. A photo
+// staged without one, by an older vigo-core, gets it now. The caller
+// closes the file.
+func (l *Library) StagedPreview(ctx context.Context, id string) (*os.File, error) {
+	f, err := l.staging.openPreview(id)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return f, err
 	}
-	etag := `"staged-` + id[:16] + `"`
-	if b, err := os.ReadFile(pp); err == nil {
-		return b, etag, nil
-	}
-	v, err, _ := l.media.Do(pp, func() (any, error) {
+	pp, _ := l.staging.path(id, stagedPreviewExt)
+	_, err, _ = l.media.Do(pp, func() (any, error) {
 		data, _, err := l.staging.get(id)
 		if err != nil {
 			return nil, err
 		}
-		out, err := imageprep.Scaled(data, previewSize, previewSize, previewQuality)
+		out, err := l.scaled(context.WithoutCancel(ctx), data, previewSize, previewQuality)
 		if err != nil {
 			return nil, err
 		}
-		if err := writeAtomic(pp, out); err != nil {
-			l.log.Warn("cache staged preview", "id", id, "err", err)
-		}
-		return out, nil
+		return nil, l.staging.writeRoom(pp, out)
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	return v.([]byte), etag, nil
+	return l.staging.openPreview(id)
 }
 
 // StagedConflictError fails ImportStaged when titles are in use or repeated;
