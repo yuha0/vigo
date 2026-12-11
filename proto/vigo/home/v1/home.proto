@@ -53,7 +53,8 @@ enum AccessoryKind {
 }
 
 message Accessory {
-  // Stable id: "television", "keep_art_on", "art_mode", "art_brightness".
+  // Stable id: "television", "keep_art_on", "presence", "art_mode",
+  // "art_brightness".
   string id = 1;
   string name = 2;
   string description = 3;

@@ -3,8 +3,10 @@ import { Code, ConnectError, createRouterTransport, type Transport } from "@conn
 import { Core } from "../core/core";
 import {
   ArtModeState,
+  ArtService,
   ConnectionState,
   PowerState,
+  SelectedArtSchema,
   SettingSchema,
   StatusSchema,
   TVService,
@@ -19,13 +21,14 @@ export interface Call {
   req: unknown;
 }
 
-/** An in-memory vigo-core TVService for tests. */
+/** An in-memory vigo-core TVService (and ArtService.SelectArt) for tests. */
 export class FakeTV {
   status: Status = create(StatusSchema, {
     power: PowerState.ON,
     artMode: ArtModeState.ON,
     connection: ConnectionState.CONNECTED,
     showingArt: true,
+    selectedArt: { contentId: "SAM-S2701" },
   });
   settings = new Map<string, Setting>([
     ["brightness", create(SettingSchema, { key: "brightness", kind: { case: "range", value: { value: 4, min: 0, max: 10 } } })],
@@ -88,6 +91,14 @@ export class FakeTV {
         this.record("sendKey", req);
         if (req.key === "KEY_POWER") throw new ConnectError("use ShowArt", Code.InvalidArgument);
         return {};
+      },
+    });
+    service(ArtService, {
+      selectArt: (req) => {
+        this.record("selectArt", req);
+        this.status = create(StatusSchema, { ...this.status, power: PowerState.ON, selectedArt: create(SelectedArtSchema, { contentId: req.contentId }) });
+        this.emit({ case: "status", value: this.status });
+        return { status: this.status };
       },
     });
   });

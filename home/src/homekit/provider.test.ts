@@ -1,12 +1,12 @@
 import { create } from "@bufbuild/protobuf";
-import { Categories, type Accessory, type PublishInfo } from "@homebridge/hap-nodejs";
+import { Categories, Characteristic, Service, type Accessory, type PublishInfo } from "@homebridge/hap-nodejs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Core } from "../core/core";
 import { SettingSchema } from "../gen/vigo/core/v1/core_pb";
 import { silentLogger } from "../log";
 import { Metrics } from "../metrics";
 import { memoryHomeStore } from "../storage/home";
-import { connectedCore } from "../testing/fake-core";
+import { connectedCore, until, type FakeTV } from "../testing/fake-core";
 import type { HapHost } from "./host";
 import { HomeKitProvider } from "./provider";
 import type { HomeState } from "./state";
@@ -46,12 +46,13 @@ class FakeHost implements HapHost {
 }
 
 let core: Core;
+let tv: FakeTV;
 let host: FakeHost;
 let store: ReturnType<typeof memoryHomeStore>;
 let provider: HomeKitProvider;
 
 beforeEach(async () => {
-  ({ core } = await connectedCore());
+  ({ core, tv } = await connectedCore());
   host = new FakeHost();
   store = memoryHomeStore();
   provider = new HomeKitProvider({
@@ -79,6 +80,67 @@ function bridged(): string[] {
   const b = host.byCategory(Categories.BRIDGE)?.[0];
   return (b?.bridgedAccessories ?? []).map((a) => a.displayName).sort();
 }
+
+function presenceSwitch() {
+  const b = host.byCategory(Categories.BRIDGE)?.[0];
+  const acc = b?.bridgedAccessories.find((a) => a.displayName === "Presence");
+  return acc!.getService(Service.Switch)!.getCharacteristic(Characteristic.On);
+}
+
+function timerWrites(): string[] {
+  return tv.calls.filter((c) => c.method === "updateSetting").map((c) => (c.req as { value: { value: string } }).value.value);
+}
+
+function motionTimer(value: string) {
+  return create(SettingSchema, { key: "motion_timer", kind: { case: "enum", value: { value, options: [] } } });
+}
+
+describe("presence", () => {
+  it("persists presence and restores the timer after a restart", async () => {
+    await provider.start();
+    await provider.setAccessoryEnabled("presence", true);
+    await presenceSwitch().handleSetRequest(true);
+    expect((await homeJson()).presence).toEqual({ on: true, holdsTimer: true });
+
+    await provider.stop();
+    provider = new HomeKitProvider({
+      core,
+      store,
+      log: silentLogger(),
+      metrics: new Metrics({ defaultMetrics: false }),
+      host,
+      tvName: "The Frame",
+      hapPortTv: 51830,
+      hapPortBridge: 51831,
+    });
+    await provider.start();
+    expect(await presenceSwitch().handleGetRequest()).toBe(true);
+    await presenceSwitch().handleSetRequest(false);
+    expect(timerWrites()).toEqual(["off", "15"]);
+    expect((await homeJson()).presence).toEqual({ on: false, holdsTimer: false });
+  });
+
+  it("lets go of the timer when something else sets it", async () => {
+    await provider.start();
+    await provider.setAccessoryEnabled("presence", true);
+    await presenceSwitch().handleSetRequest(true);
+    tv.setSetting(motionTimer("30"));
+    await until(() => store.saved && (store.saved as HomeState).presence?.holdsTimer === false);
+
+    await presenceSwitch().handleSetRequest(false);
+    expect(timerWrites()).toEqual(["off"]);
+    expect((await homeJson()).presence).toEqual({ on: false, holdsTimer: false });
+  });
+
+  it("restores the timer it holds when disabled", async () => {
+    await provider.start();
+    await provider.setAccessoryEnabled("presence", true);
+    await presenceSwitch().handleSetRequest(true);
+    await provider.setAccessoryEnabled("presence", false);
+    expect(timerWrites()).toEqual(["off", "15"]);
+    expect((await homeJson()).presence).toEqual({ on: false, holdsTimer: false });
+  });
+});
 
 describe("HomeKitProvider", () => {
   it("publishes only the television when nothing optional is enabled", async () => {

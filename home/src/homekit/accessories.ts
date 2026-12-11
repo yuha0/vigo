@@ -24,6 +24,7 @@ import {
   rangeToPercent,
   volumeButton,
 } from "./mapping";
+import { PRESENCE_OFF, type PresenceState } from "./state";
 
 export interface AccessoryContext {
   core: Core;
@@ -31,6 +32,10 @@ export interface AccessoryContext {
   metrics: Metrics;
   /** Last non-off motion_timer; DEFAULT_MOTION_TIMER when none was seen. */
   lastMotionTimer(): string;
+  /** The presence switch's stored state. */
+  presence(): PresenceState;
+  /** Stores the presence switch's state. */
+  setPresence(p: PresenceState): Promise<void>;
   /** What a remote button does now. */
   remoteTarget(button: RemoteButtonName): RemoteTargetView;
   /** How long a write waits for vigo-core before HomeKit is answered anyway. */
@@ -244,8 +249,101 @@ export function buildKeepArtOn(ctx: AccessoryContext): BuiltAccessory {
     const target = value ? MOTION_TIMER_OFF : ctx.lastMotionTimer();
     const v: SettingValue = { case: "enumValue", value: target };
     await write(ctx, id, `motion_timer=${target}`, async () => {
+      // The timer is now someone's explicit choice: presence turning off must not undo it.
+      const p = ctx.presence();
+      if (p.holdsTimer) await ctx.setPresence({ ...p, holdsTimer: false });
       await ctx.core.updateSetting(MOTION_TIMER_KEY, v);
     });
+  });
+  return { accessory: acc, refresh: () => push(on, get) };
+}
+
+function motionTimer(ctx: AccessoryContext): string {
+  const s = requireSetting(ctx, MOTION_TIMER_KEY);
+  if (s.kind.case !== "enum") throw commFailure();
+  return s.kind.value.value;
+}
+
+/**
+ * Lights the panel where the TV's own motion sensor would: awake in Art Mode (the panel may be
+ * dark) and in motion-sleep. Never in TV mode or power-off standby, so a presence signal cannot
+ * pull someone out of what they are watching or turn on a TV that was turned off.
+ */
+async function lightPanel(ctx: AccessoryContext, id: AccessoryId): Promise<void> {
+  const s = ctx.core.status;
+  if (s?.artMode !== ArtModeState.ON) {
+    ctx.log.info({ accessory: id, power: s?.power, artMode: s?.artMode }, "not in Art Mode; panel left alone");
+    return;
+  }
+  if (s.power === PowerState.ON) {
+    // select_image lights a dark panel while awake (docs/tv-api.md §5 "Waking the panel");
+    // re-selecting the current artwork leaves the selection as it is.
+    const contentId = s.selectedArt?.contentId;
+    if (!contentId) {
+      ctx.log.info({ accessory: id }, "no selected artwork to re-select; panel left alone");
+      return;
+    }
+    await ctx.core.selectArt(contentId);
+    return;
+  }
+  if (s.power === PowerState.STANDBY) {
+    // Motion-sleep. ShowArt wakes it with select_image and makes sure it lands in Art Mode.
+    await ctx.core.showArt();
+  }
+}
+
+/** Restores the timer presence turned off, if it still holds it. */
+export async function releasePresence(ctx: AccessoryContext): Promise<void> {
+  const p = ctx.presence();
+  if (p.holdsTimer) {
+    const target = ctx.lastMotionTimer();
+    await ctx.core.updateSetting(MOTION_TIMER_KEY, { case: "enumValue", value: target });
+  }
+  if (p.on || p.holdsTimer) await ctx.setPresence(PRESENCE_OFF);
+}
+
+/**
+ * A switch for Home automations to drive from occupancy sensors. On turns motion_timer off,
+ * so the panel stays lit while someone is there, and lights it. Off restores the timer, so the
+ * TV's motion sensor decides again from then on.
+ */
+export function buildPresence(ctx: AccessoryContext): BuiltAccessory {
+  const id: AccessoryId = "presence";
+  const acc = new Accessory("Presence", accessoryUUID(id));
+  setInfo(acc, "Presence", id);
+  const on = acc.addService(Service.Switch, "Presence").getCharacteristic(Characteristic.On);
+  const get = () => ctx.presence().on;
+  on.onGet(get);
+
+  // Occupancy can flap; writes run one at a time, in the order HomeKit sent them.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = (fn: () => Promise<void>) => () => {
+    const run = queue.then(fn);
+    queue = run.catch(() => undefined);
+    return run;
+  };
+
+  const arrive = async () => {
+    let holdsTimer = ctx.presence().holdsTimer;
+    if (motionTimer(ctx) !== MOTION_TIMER_OFF) {
+      await ctx.core.updateSetting(MOTION_TIMER_KEY, { case: "enumValue", value: MOTION_TIMER_OFF });
+      holdsTimer = true;
+    }
+    await ctx.setPresence({ on: true, holdsTimer });
+    try {
+      await lightPanel(ctx, id);
+    } catch (err) {
+      // The timer is held, which is what keeps art on; lighting is the TV's to refuse.
+      ctx.log.warn({ accessory: id, err: errMsg(err) }, "lighting the panel failed");
+    }
+  };
+
+  on.onSet(async (value) => {
+    try {
+      await write(ctx, id, `presence=${JSON.stringify(value)}`, serial(value ? arrive : () => releasePresence(ctx)));
+    } finally {
+      setImmediate(() => push(on, get));
+    }
   });
   return { accessory: acc, refresh: () => push(on, get) };
 }
@@ -311,6 +409,7 @@ export function buildArtBrightness(ctx: AccessoryContext): BuiltAccessory {
 
 export const BRIDGED_BUILDERS: Record<Exclude<AccessoryId, "television">, (ctx: AccessoryContext) => BuiltAccessory> = {
   keep_art_on: buildKeepArtOn,
+  presence: buildPresence,
   art_mode: buildArtMode,
   art_brightness: buildArtBrightness,
 };

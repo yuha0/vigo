@@ -58,7 +58,8 @@ export const ProviderSchema: GenMessage<Provider> = /*@__PURE__*/
  */
 export type Accessory = Message<"vigo.home.v1.Accessory"> & {
   /**
-   * Stable id: "television", "keep_art_on", "art_mode", "art_brightness".
+   * Stable id: "television", "keep_art_on", "presence", "art_mode",
+   * "art_brightness".
    *
    * @generated from field: string id = 1;
    */

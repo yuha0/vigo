@@ -8,9 +8,23 @@ export interface HomeState {
   enabled: Partial<Record<AccessoryId, boolean>>;
   /** Last motion_timer value other than "off", restored when keep_art_on turns off. */
   lastMotionTimer?: string;
+  /** The presence switch. Absent means off. */
+  presence?: PresenceState;
   /** Remote button → target, as stored; validated by parseRemoteMapping. Absent means defaults. */
   remote?: unknown;
 }
+
+export interface PresenceState {
+  on: boolean;
+  /**
+   * Presence turned motion_timer off, so turning presence off restores it. False when the timer
+   * was already off, and cleared when anything else sets the timer or Keep Art On is written, so
+   * presence never undoes a timer someone else chose.
+   */
+  holdsTimer: boolean;
+}
+
+export const PRESENCE_OFF: PresenceState = { on: false, holdsTimer: false };
 
 const USERNAME = /^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/;
 const SETUP_ID = /^[0-9A-Z]{4}$/;
@@ -30,6 +44,10 @@ export function parseHomeState(raw: unknown): HomeState {
     }
   }
   if (typeof r.lastMotionTimer === "string" && r.lastMotionTimer !== "") state.lastMotionTimer = r.lastMotionTimer;
+  if (r.presence && typeof r.presence === "object") {
+    const p = r.presence as Record<string, unknown>;
+    if (typeof p.on === "boolean" && typeof p.holdsTimer === "boolean") state.presence = { on: p.on, holdsTimer: p.holdsTimer };
+  }
   if (r.remote !== undefined) state.remote = r.remote;
   return state;
 }

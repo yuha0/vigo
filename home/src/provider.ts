@@ -5,7 +5,7 @@ import type { RemoteBindingView, RemoteMappingView } from "./remote";
 
 export type ProtocolName = "homekit" | "matter";
 
-export type AccessoryId = "television" | "keep_art_on" | "art_mode" | "art_brightness";
+export type AccessoryId = "television" | "keep_art_on" | "presence" | "art_mode" | "art_brightness";
 export type PairingGroupId = "tv" | "bridge";
 export type AccessoryKindName = "television" | "switch" | "lightbulb";
 
@@ -69,6 +69,15 @@ export const ACCESSORY_CATALOG: readonly Omit<AccessoryView, "enabled">[] = [
     id: "keep_art_on",
     name: "Keep Art On",
     description: "On turns the motion timer off so the panel stays lit; off restores the previous timer.",
+    kind: "switch",
+    canDisable: true,
+    pairingGroupId: "bridge",
+  },
+  {
+    id: "presence",
+    name: "Presence",
+    description:
+      "For Home automations on occupancy sensors: on keeps art on and lights the panel, as the TV's own motion sensor would; off hands the panel back to the motion timer.",
     kind: "switch",
     canDisable: true,
     pairingGroupId: "bridge",

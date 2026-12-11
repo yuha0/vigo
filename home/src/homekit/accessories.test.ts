@@ -11,11 +11,13 @@ import {
   buildArtBrightness,
   buildArtMode,
   buildKeepArtOn,
+  buildPresence,
   buildTelevision,
   type AccessoryContext,
 } from "./accessories";
 import { DEFAULT_REMOTE_MAPPING, type RemoteMapping } from "../remote";
 import { DEFAULT_MOTION_TIMER, REMOTE_KEY_BUTTONS, percentToRange, rangeToPercent } from "./mapping";
+import { PRESENCE_OFF, type PresenceState } from "./state";
 
 let core: Core | undefined;
 afterEach(async () => {
@@ -29,14 +31,20 @@ async function setup(lastMotionTimer?: string) {
   const metrics = new Metrics({ defaultMetrics: false });
   let last = lastMotionTimer;
   const remote: RemoteMapping = { ...DEFAULT_REMOTE_MAPPING };
+  const store: { presence: PresenceState } = { presence: PRESENCE_OFF };
   const ctx: AccessoryContext = {
     core: c.core,
     log: silentLogger(),
     metrics,
     lastMotionTimer: () => last ?? DEFAULT_MOTION_TIMER,
+    presence: () => store.presence,
+    setPresence: (p) => {
+      store.presence = p;
+      return Promise.resolve();
+    },
     remoteTarget: (b) => remote[b],
   };
-  return { ...c, ctx, metrics, remote, setLast: (v: string) => (last = v) };
+  return { ...c, ctx, metrics, remote, store, setLast: (v: string) => (last = v) };
 }
 
 function char(acc: Accessory, service: typeof Service.Television | typeof Service.Switch, c: typeof Characteristic.On) {
@@ -277,6 +285,105 @@ describe("keep_art_on", () => {
     const on = char(buildKeepArtOn(ctx).accessory, Service.Switch, Characteristic.On);
     await on.handleSetRequest(false);
     expect(calls(tv, "updateSetting")[0]).toEqual(expect.objectContaining({ value: { case: "enumValue", value: "5" } }));
+  });
+});
+
+describe("presence", () => {
+  const timer = (value: string) =>
+    create(SettingSchema, { key: "motion_timer", kind: { case: "enum", value: { value, options: [] } } });
+  const timerIs = (value: string) => () => {
+    const s = core!.setting("motion_timer");
+    return s?.kind.case === "enum" && s.kind.value.value === value;
+  };
+  const setStatus = async (tv: FakeTV, power: PowerState, artMode: ArtModeState) => {
+    tv.status = create(StatusSchema, { ...tv.status, power, artMode });
+    tv.emit({ case: "status", value: tv.status });
+    await until(() => core!.status?.power === power && core!.status?.artMode === artMode);
+  };
+
+  it("on holds the timer off and re-selects the current artwork; off restores the timer", async () => {
+    const { tv, ctx, store } = await setup("15");
+    const on = char(buildPresence(ctx).accessory, Service.Switch, Characteristic.On);
+    expect(await on.handleGetRequest()).toBe(false);
+
+    await on.handleSetRequest(true);
+    expect(store.presence).toEqual({ on: true, holdsTimer: true });
+    expect(await on.handleGetRequest()).toBe(true);
+    expect(calls(tv, "selectArt")).toEqual([expect.objectContaining({ contentId: "SAM-S2701" })]);
+    expect(calls(tv, "showArt")).toHaveLength(0);
+
+    await on.handleSetRequest(false);
+    expect(store.presence).toEqual(PRESENCE_OFF);
+    expect(calls(tv, "updateSetting")).toEqual([
+      expect.objectContaining({ value: { case: "enumValue", value: "off" } }),
+      expect.objectContaining({ value: { case: "enumValue", value: "15" } }),
+    ]);
+  });
+
+  it("leaves a timer it did not turn off alone", async () => {
+    const { tv, ctx, store } = await setup("15");
+    tv.setSetting(timer("off"));
+    await until(timerIs("off"));
+    const on = char(buildPresence(ctx).accessory, Service.Switch, Characteristic.On);
+
+    await on.handleSetRequest(true);
+    expect(store.presence).toEqual({ on: true, holdsTimer: false });
+    await on.handleSetRequest(false);
+    expect(calls(tv, "updateSetting")).toHaveLength(0);
+  });
+
+  it("hands the timer over when Keep Art On is written", async () => {
+    const { tv, ctx, store } = await setup("15");
+    const presence = char(buildPresence(ctx).accessory, Service.Switch, Characteristic.On);
+    const keep = char(buildKeepArtOn(ctx).accessory, Service.Switch, Characteristic.On);
+
+    await presence.handleSetRequest(true);
+    await keep.handleSetRequest(true);
+    expect(store.presence).toEqual({ on: true, holdsTimer: false });
+    await presence.handleSetRequest(false);
+    expect(calls(tv, "updateSetting").map((r) => (r.value as { value: string }).value)).toEqual(["off", "off"]);
+  });
+
+  it("wakes motion-sleep with ShowArt", async () => {
+    const { tv, ctx } = await setup();
+    await setStatus(tv, PowerState.STANDBY, ArtModeState.ON);
+    await char(buildPresence(ctx).accessory, Service.Switch, Characteristic.On).handleSetRequest(true);
+    expect(calls(tv, "showArt")).toHaveLength(1);
+    expect(calls(tv, "selectArt")).toHaveLength(0);
+  });
+
+  it.each([
+    ["TV mode", PowerState.ON, ArtModeState.OFF],
+    ["power-off standby", PowerState.STANDBY, ArtModeState.OFF],
+  ])("never touches the panel in %s", async (_name, power, artMode) => {
+    const { tv, ctx, store } = await setup();
+    await setStatus(tv, power, artMode);
+    await char(buildPresence(ctx).accessory, Service.Switch, Characteristic.On).handleSetRequest(true);
+    expect(store.presence.on).toBe(true);
+    expect(calls(tv, "showArt")).toHaveLength(0);
+    expect(calls(tv, "selectArt")).toHaveLength(0);
+    expect(calls(tv, "setArtMode")).toHaveLength(0);
+  });
+
+  it("stays on when lighting the panel fails", async () => {
+    const { ctx, store, metrics } = await setup();
+    const on = char(buildPresence(ctx).accessory, Service.Switch, Characteristic.On);
+    // Hold the timer first, then make only SelectArt fail.
+    const select = ctx.core.selectArt.bind(ctx.core);
+    ctx.core.selectArt = () => Promise.reject(new ConnectError("no reply", Code.Unavailable));
+    await on.handleSetRequest(true);
+    ctx.core.selectArt = select;
+    expect(store.presence).toEqual({ on: true, holdsTimer: true });
+    expect(await writes(metrics, "presence", "ok")).toBe(1);
+  });
+
+  it("stays off and reports failure when the timer cannot be set", async () => {
+    const { tv, ctx, store, metrics } = await setup();
+    const on = char(buildPresence(ctx).accessory, Service.Switch, Characteristic.On);
+    tv.fail = new ConnectError("down", Code.Unavailable);
+    await expect(on.handleSetRequest(true)).rejects.toBe(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+    expect(store.presence).toEqual(PRESENCE_OFF);
+    expect(await writes(metrics, "presence", "error")).toBe(1);
   });
 });
 

@@ -337,9 +337,20 @@ Each group has its own setup code and `X-HM://` setup URI; the web UI renders th
 | id | Group | HomeKit service | Behaviour |
 |---|---|---|---|
 | `television` | `tv` | Television + TelevisionSpeaker + InputSources | Active (the power button), RemoteKey and the speaker go through the remote mapping below. Active reads `power == ON`. Inputs: `art` (Art Mode) → `SetArtMode(true)`; `tv` → `SetArtMode(false)`. |
-| `keep_art_on` | `bridge` | Switch | On → `motion_timer = off`. Off → restore the last non-off value (default `5`). Reads on iff `motion_timer == off` |
+| `keep_art_on` | `bridge` | Switch | On → `motion_timer = off`. Off → restore the last non-off value (default `5`). Reads on iff `motion_timer == off`. Either write ends presence's hold on the timer |
+| `presence` | `bridge` | Switch | For Home automations on occupancy sensors (see below). On → `motion_timer = off` and light the panel. Off → restore the timer, if presence still holds it. Reads its stored state |
 | `art_mode` | `bridge` | Switch | `SetArtMode` |
 | `art_brightness` | `bridge` | Lightbulb (brightness only) | 0–100% ↔ setting `brightness` range, rounded |
+
+### Presence
+
+The TV's motion sensor can miss people who sit still. `presence` lets other HomeKit sensors (e.g. an mmWave occupancy sensor) keep art on. An accessory cannot read other accessories, so Home automations drive it: "Detects Occupancy" → on, "Stops Detecting Occupancy" → off. No request is known that renews the TV's motion countdown, so presence holds the timer off instead of pulsing.
+
+- **On** sets `motion_timer = off` unless it already is, and then holds the timer: off restores it. It then lights the panel where the TV's own sensor would. Awake in Art Mode (the panel may be dark) it calls `SelectArt` with the selected artwork, which lights the panel and keeps the selection. In motion-sleep it calls `ShowArt`. In TV mode and power-off standby it leaves the panel alone, so a presence signal never interrupts what is being watched or turns on a TV that was turned off. A failure to light the panel is logged; the switch stays on, because the held timer is what keeps art on.
+- **Off** restores the last non-off timer (as `keep_art_on` does) if presence holds it. Once the timer is back, the TV's motion sensor decides again.
+- **Presence never undoes someone else's timer.** It does not hold a timer that was already off, and it lets go of its hold when the timer is set to anything but `off` from elsewhere, or when `keep_art_on` is written.
+- **State** (`on`, `holdsTimer`) is stored in vigo-home's state, so it survives restarts and failover. Disabling the accessory restores a held timer first.
+- Writes run one at a time, so a flapping sensor's on/off pairs apply in order.
 
 The iOS remote's buttons are drawn by Apple and cannot be added or removed, so each one is remappable (`HomeService.GetRemoteMapping` / `UpdateRemoteMapping`, stored in vigo-home's state). The mappable controls are the RemoteKeys iOS draws (arrows, select, back, play/pause, information), the speaker's volume (the phone's hardware buttons while the remote is open) and mute, and the power button, which HomeKit delivers as the Television's `Active`: a press while the tile shows off is "power on", while it shows on is "power off". HomeKit has no press, release or hold events, so each control has one action. A control can do nothing, toggle Art Mode, show art, or send a Samsung key from the allow-list in `home/src/homekit/mapping.ts`: the keys [samsungtvws documents](https://github.com/xchwarze/samsung-tv-ws-api/blob/1b7302b1509d62f6c375d8ca401b100ee55670dc/samsungtvws/shortcuts.py), except `KEY_POWER`, which from motion-sleep powers the TV fully off. There is no verified remote power-off, so "power off" can at most switch to TV mode. After a power press the tile reports the TV's real state, not the requested one.
 
